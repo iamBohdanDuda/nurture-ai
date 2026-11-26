@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { corsHeaders, gemini, getCaller, isPremium, json, weeklyUsage } from '../_shared/auth.ts';
+import { checkRateLimit, corsHeaders, corsHeadersFor, gemini, getCaller, isPremium, json, weeklyUsage } from '../_shared/auth.ts';
 
 const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
 const MAX_IMAGE_BASE64 = 8_000_000; // ~6 MB JPEG
@@ -32,11 +32,16 @@ const RESPONSE_SCHEMA = {
 };
 
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeadersFor(req) });
 
   try {
     const caller = await getCaller(req);
     if (!caller) return json({ error: 'Unauthorized' }, 401);
+
+    // Rate limit: 3 scans per minute per user
+    if (!(await checkRateLimit(caller.supabase, 'meal-scanner', 3))) {
+      return json({ error: 'Too many requests. Please wait a moment.' }, 429);
+    }
 
     const { image_base64 } = await req.json();
     if (typeof image_base64 !== 'string' || !image_base64) return json({ error: 'Missing image_base64' }, 400);

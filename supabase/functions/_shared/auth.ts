@@ -1,9 +1,39 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
-export const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+// ---------------------------------------------------------------------------
+// CORS — restrict to known origins; mobile clients send no Origin header
+// ---------------------------------------------------------------------------
+// Set ALLOWED_ORIGINS (comma-separated) as an edge-function secret for web deployments.
+// Falls back to SUPABASE_URL so dev/mobile works out of the box.
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || Deno.env.get('SUPABASE_URL') || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+/**
+ * Default CORS headers using the first allowed origin.
+ * Used by `json()` for every response — mobile clients ignore CORS anyway.
+ */
+export const corsHeaders: Record<string, string> = {
+  'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0] ?? '',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+/**
+ * Dynamic CORS headers for the OPTIONS preflight handler.
+ * Reflects the request's Origin only if it is on the allowlist.
+ */
+export function corsHeadersFor(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin');
+  const reflected = origin && ALLOWED_ORIGINS.includes(origin)
+    ? origin
+    : (ALLOWED_ORIGINS[0] ?? '');
+  return {
+    'Access-Control-Allow-Origin': reflected,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    ...(origin ? { Vary: 'Origin' } : {}),
+  };
+}
 
 export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -11,6 +41,10 @@ export function json(body: unknown, status = 200) {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Auth — resolve the calling user from their JWT
+// ---------------------------------------------------------------------------
 
 /**
  * Resolves the calling user from their JWT and returns a Supabase client that
@@ -30,12 +64,27 @@ export async function getCaller(req: Request) {
   return { supabase, user: data.user };
 }
 
-/** Gemini generateContent call. Key goes in a header, never the URL. */
-export async function gemini(model: string, payload: unknown) {
+// ---------------------------------------------------------------------------
+// Gemini — with mandatory safety settings
+// ---------------------------------------------------------------------------
+
+const GEMINI_SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+];
+
+/** Gemini generateContent call with enforced safety settings. Key goes in a header, never the URL. */
+export async function gemini(model: string, payload: Record<string, unknown>) {
+  const safePayload = {
+    ...payload,
+    safetySettings: payload.safetySettings ?? GEMINI_SAFETY_SETTINGS,
+  };
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(safePayload),
   });
   const data = await res.json();
   if (!res.ok || data.error) {
@@ -43,6 +92,10 @@ export async function gemini(model: string, payload: unknown) {
   }
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// RevenueCat
+// ---------------------------------------------------------------------------
 
 /** RevenueCat is the source of truth for Pro (the app logs in to RevenueCat with the Supabase user id). */
 export async function isPremium(userId: string): Promise<boolean> {
@@ -68,6 +121,10 @@ export async function isPremium(userId: string): Promise<boolean> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Usage metering
+// ---------------------------------------------------------------------------
+
 /**
  * This week's free-tier counters. The counters live in a table users can't write, so deleting
  * chats or reinstalling doesn't reset them. Callers increment only after the model answered.
@@ -77,4 +134,61 @@ export async function weeklyUsage(supabase: SupabaseClient) {
   if (error) throw error;
   const row = data as { messages: number; scans: number } | null;
   return { messages: row?.messages ?? 0, scans: row?.scans ?? 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Rate limiting
+// ---------------------------------------------------------------------------
+
+/**
+ * Checks and records a rate-limited request. Returns true if allowed, false if blocked.
+ * Uses the server-side `check_rate_limit` SECURITY DEFINER function so users can't
+ * tamper with or reset their own counters.
+ */
+export async function checkRateLimit(
+  supabase: SupabaseClient,
+  endpoint: string,
+  maxRequests = 5,
+  windowSeconds = 60
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc('check_rate_limit', {
+    p_endpoint: endpoint,
+    p_max_requests: maxRequests,
+    p_window_seconds: windowSeconds,
+  });
+  if (error) {
+    // Fail open: a broken rate limiter shouldn't block legitimate users.
+    console.error('check_rate_limit error (allowing request):', error);
+    return true;
+  }
+  return data === true;
+}
+
+// ---------------------------------------------------------------------------
+// Input sanitization — prompt injection defense
+// ---------------------------------------------------------------------------
+
+// Strips structural delimiters that LLMs interpret as role/instruction boundaries.
+// Does NOT block the message — over-blocking loses users. The hardened system prompt
+// and Gemini's safety settings handle behavioral jailbreaks.
+const INJECTION_DELIMITERS = [
+  /\[SYSTEM\]/gi,
+  /\[INST\]/gi,
+  /\[\/INST\]/gi,
+  /<\|im_start\|>/gi,
+  /<\|im_end\|>/gi,
+  /<\|system\|>/gi,
+  /<\|user\|>/gi,
+  /<\|assistant\|>/gi,
+  /<<SYS>>/gi,
+  /<<\/SYS>>/gi,
+];
+
+/** Strips known prompt-injection delimiters from user text. */
+export function sanitizeInput(text: string): string {
+  let clean = text;
+  for (const re of INJECTION_DELIMITERS) {
+    clean = clean.replace(re, '');
+  }
+  return clean.trim();
 }
