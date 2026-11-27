@@ -7,9 +7,42 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { useAuth } from '../hooks/useAuth';
 import { registerSchema } from '@/utils/validation';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckIcon, EnvelopeIcon, LockIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
+import { LEGAL_POLICY_VERSION } from '@/content/legalDocuments';
+
+function ConsentCheckbox({
+  checked,
+  onToggle,
+  children,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme<Theme>();
+  return (
+    <Box flexDirection="row" alignItems="flex-start" gap="s">
+      <Touchable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+        <Box
+          width={22}
+          height={22}
+          borderRadius="s"
+          borderWidth={1.5}
+          borderColor={checked ? 'primary' : 'border'}
+          backgroundColor={checked ? 'primary' : 'surfaceElevated'}
+          alignItems="center"
+          justifyContent="center"
+          marginTop="xs"
+        >
+          {checked && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+        </Box>
+      </Touchable>
+      <Box flex={1}>{children}</Box>
+    </Box>
+  );
+}
 
 export function RegisterScreen() {
   const theme = useTheme<Theme>();
@@ -17,6 +50,10 @@ export function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [healthAiConsent, setHealthAiConsent] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
@@ -24,6 +61,7 @@ export function RegisterScreen() {
     clearError();
     setInfoMessage(null);
     setFieldErrors({});
+    setConsentError(null);
 
     const result = registerSchema.safeParse({ email, password, confirmPassword });
     if (!result.success) {
@@ -36,8 +74,22 @@ export function RegisterScreen() {
       return;
     }
 
+    if (!ageConfirmed || !termsAccepted || !healthAiConsent) {
+      setConsentError(
+        'Please confirm your age, accept the Terms & Privacy Policy, and provide explicit consent for health & AI processing to continue.'
+      );
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
     try {
-      const data = await signUp(email, password);
+      const data = await signUp(email, password, {
+        accepted_terms_at: nowIso,
+        accepted_privacy_at: nowIso,
+        accepted_health_ai_consent_at: nowIso,
+        age_confirmed_at: nowIso,
+        legal_policy_version: LEGAL_POLICY_VERSION,
+      });
       if (data?.session) {
         router.replace('/(auth)/onboarding');
       } else if (data?.user) {
@@ -90,7 +142,7 @@ export function RegisterScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           leftIcon={
-            <Ionicons name="mail-outline" size={20} color={theme.colors.textMuted} />
+            <EnvelopeIcon size={20} color={theme.colors.textMuted} />
           }
         />
 
@@ -102,7 +154,7 @@ export function RegisterScreen() {
           error={fieldErrors.password}
           secureTextEntry
           leftIcon={
-            <Ionicons name="lock-closed-outline" size={20} color={theme.colors.textMuted} />
+            <LockIcon size={20} color={theme.colors.textMuted} />
           }
         />
 
@@ -114,9 +166,74 @@ export function RegisterScreen() {
           error={fieldErrors.confirmPassword}
           secureTextEntry
           leftIcon={
-            <Ionicons name="lock-closed-outline" size={20} color={theme.colors.textMuted} />
+            <LockIcon size={20} color={theme.colors.textMuted} />
           }
         />
+
+        {/* Age Gate & Explicit Consents */}
+        <Box
+          backgroundColor="surfaceElevated"
+          borderRadius="l"
+          padding="m"
+          borderWidth={1}
+          borderColor={consentError ? 'error' : 'border'}
+          gap="m"
+          marginBottom="m"
+        >
+          <ConsentCheckbox checked={ageConfirmed} onToggle={() => setAgeConfirmed((v) => !v)}>
+            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+              I confirm that I am at least 18 years old (or the age of majority in my jurisdiction).
+            </Text>
+          </ConsentCheckbox>
+
+          <ConsentCheckbox checked={termsAccepted} onToggle={() => setTermsAccepted((v) => !v)}>
+            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+              I agree to the{' '}
+              <Text
+                variant="caption"
+                color="primary"
+                fontFamily="Inter_600SemiBold"
+                style={{ textDecorationLine: 'underline' }}
+                onPress={() => router.push('/(modals)/legal?doc=terms')}
+              >
+                Terms of Service
+              </Text>{' '}
+              and{' '}
+              <Text
+                variant="caption"
+                color="primary"
+                fontFamily="Inter_600SemiBold"
+                style={{ textDecorationLine: 'underline' }}
+                onPress={() => router.push('/(modals)/legal?doc=privacy')}
+              >
+                Privacy Policy
+              </Text>
+              .
+            </Text>
+          </ConsentCheckbox>
+
+          <ConsentCheckbox checked={healthAiConsent} onToggle={() => setHealthAiConsent((v) => !v)}>
+            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+              I explicitly consent to NurtureAI processing my pregnancy & wellness data and sending chat and meal-photo inputs to third-party AI providers (Google Gemini / Groq) for informational guidance, and I acknowledge the{' '}
+              <Text
+                variant="caption"
+                color="primary"
+                fontFamily="Inter_600SemiBold"
+                style={{ textDecorationLine: 'underline' }}
+                onPress={() => router.push('/(modals)/legal?doc=disclaimer')}
+              >
+                Medical & AI Disclaimer
+              </Text>
+              .
+            </Text>
+          </ConsentCheckbox>
+
+          {consentError && (
+            <Text variant="caption" color="error">
+              {consentError}
+            </Text>
+          )}
+        </Box>
 
         <Button
           title="Create Account"

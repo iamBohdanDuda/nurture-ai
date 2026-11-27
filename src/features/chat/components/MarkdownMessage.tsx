@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, Text as RNText, ScrollView } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
-import { Ionicons } from '@expo/vector-icons';
 
 interface MarkdownMessageProps {
   text: string;

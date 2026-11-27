@@ -5,19 +5,28 @@ import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
+import {
+  BabyIcon,
+  ForkKnifeIcon,
+  HeartbeatIcon,
+  MoonIcon,
+  PillIcon,
+  SparkleIcon,
+  type Icon,
+} from 'phosphor-react-native';
 
 interface SuggestedQuestionsProps {
   onSelect: (question: string) => void;
   visible: boolean;
 }
 
-const SUGGESTIONS = [
-  { icon: '🍎', text: "What's safe to eat this week?" },
-  { icon: '✨', text: 'How to soothe morning sickness?' },
-  { icon: '💊', text: 'Which vitamins should I take today?' },
-  { icon: '🧘', text: 'Safe stretches for my trimester' },
-  { icon: '🌙', text: 'Tips for peaceful sleep' },
-  { icon: '👶', text: "How is my baby growing?" },
+const SUGGESTIONS: { icon: Icon; text: string }[] = [
+  { icon: ForkKnifeIcon, text: "What's safe to eat this week?" },
+  { icon: SparkleIcon, text: 'How to soothe morning sickness?' },
+  { icon: PillIcon, text: 'Which vitamins should I take today?' },
+  { icon: HeartbeatIcon, text: 'Safe stretches for my trimester' },
+  { icon: MoonIcon, text: 'Tips for peaceful sleep' },
+  { icon: BabyIcon, text: "How is my baby growing?" },
 ];
 
 export function SuggestedQuestions({ onSelect, visible }: SuggestedQuestionsProps) {
@@ -61,9 +70,7 @@ export function SuggestedQuestions({ onSelect, visible }: SuggestedQuestionsProp
                   elevation: 1,
                 }}
               >
-                <Text style={{ fontSize: 14, marginRight: 6 }}>
-                  {suggestion.icon}
-                </Text>
+                <suggestion.icon size={16} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
                 <Text variant="caption" color="textPrimary" fontFamily="Inter_500Medium">
                   {suggestion.text}
                 </Text>

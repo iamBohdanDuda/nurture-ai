@@ -25,7 +25,7 @@ export function useRevenueCat() {
       const apiKey = isTestStore ? (testKey.startsWith('test_') ? testKey : platformKey) : platformKey;
 
       if (!apiKey || apiKey.includes('your_key_here')) {
-        console.warn('⚠️ RevenueCat API key is missing or unconfigured.');
+        console.warn('RevenueCat API key is missing or unconfigured.');
         setTier('free');
         return;
       }
@@ -40,7 +40,7 @@ export function useRevenueCat() {
 
       try {
         if (isTestStore) {
-          console.log(`🚀 RevenueCat Test Store mode initialized with key: ${apiKey.slice(0, 8)}...`);
+          console.log(`RevenueCat Test Store mode initialized with key: ${apiKey.slice(0, 8)}...`);
         }
 
         Purchases.configure({ apiKey });

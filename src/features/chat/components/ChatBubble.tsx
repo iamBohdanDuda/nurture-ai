@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, Text as RNText } from 'react-native';
+import { View, StyleSheet, Text as RNText, TouchableOpacity, Alert } from 'react-native';
 import { Bubble, type BubbleProps, type IMessage } from 'react-native-gifted-chat';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
-import { Ionicons } from '@expo/vector-icons';
+import { FlagIcon, SparkleIcon, WrenchIcon } from 'phosphor-react-native';
 import { MarkdownMessage } from './MarkdownMessage';
 
 /**
@@ -31,12 +31,20 @@ export function ChatBubble(props: BubbleProps<IMessage>) {
             },
           ]}
         >
-          <Ionicons
-            name={isMemoryHint ? 'sparkles' : 'build-outline'}
-            size={11}
-            color={isMemoryHint ? (theme.colors.primaryDark || '#D53F8C') : theme.colors.textMuted}
-            style={{ marginRight: 4 }}
-          />
+          {isMemoryHint ? (
+            <SparkleIcon
+              size={11}
+              color={theme.colors.primaryDark || '#D53F8C'}
+              weight="fill"
+              style={{ marginRight: 4 }}
+            />
+          ) : (
+            <WrenchIcon
+              size={11}
+              color={theme.colors.textMuted}
+              style={{ marginRight: 4 }}
+            />
+          )}
           <RNText
             style={[
               styles.hintText,
@@ -88,11 +96,51 @@ export function ChatBubble(props: BubbleProps<IMessage>) {
           },
         }}
       />
+      {isAI && (
+        <View style={styles.aiFooterRow}>
+          <RNText style={[styles.aiFooterText, { color: theme.colors.textMuted }]}>
+            AI-generated • Informational only
+          </RNText>
+          <TouchableOpacity
+            onPress={() =>
+              Alert.alert(
+                'Report AI Response',
+                'Thank you for flagging this response. If you have urgent symptoms or medical concerns, please contact your healthcare provider or emergency services immediately.',
+                [{ text: 'OK' }]
+              )
+            }
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            style={styles.reportButton}
+            accessibilityLabel="Report inaccurate or unsafe AI response"
+          >
+            <FlagIcon size={11} color={theme.colors.textMuted} />
+            <RNText style={[styles.aiFooterText, { color: theme.colors.textMuted, marginLeft: 3 }]}>
+              Report
+            </RNText>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  aiFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginLeft: 8,
+    marginBottom: 4,
+  },
+  aiFooterText: {
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+  },
+  reportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   hintPill: {
     flexDirection: 'row',
     alignItems: 'center',

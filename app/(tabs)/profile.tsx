@@ -13,7 +13,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { formatDate } from '@/utils/date';
-import { Ionicons } from '@expo/vector-icons';
+import { CameraIcon, CaretRightIcon, DiamondIcon, GearIcon, IdentificationCardIcon, LeafIcon, SparkleIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
@@ -55,8 +55,8 @@ export default function ProfileScreen() {
   const isPremium = tier === 'premium';
 
   const menuItems = [
-    { icon: 'card-outline' as const, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
-    { icon: 'settings-outline' as const, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
+    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
+    { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
   ];
 
   return (
@@ -126,7 +126,7 @@ export default function ProfileScreen() {
                 borderColor: '#FFFFFF',
               }}
             >
-              <Ionicons name="camera" size={15} color="#FFFFFF" />
+              <CameraIcon size={15} color="#FFFFFF" weight="fill" />
             </Box>
           </Box>
         </Touchable>
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
               flexDirection="row"
               alignItems="center"
             >
-              <Ionicons name="sparkles" size={13} color={theme.colors.gold} style={{ marginRight: 5 }} />
+              <SparkleIcon size={13} color={theme.colors.gold} weight="fill" style={{ marginRight: 5 }} />
               <Text variant="caption" color="textPrimary" fontFamily="Inter_700Bold">
                 Nurture Pro Member
               </Text>
@@ -167,7 +167,7 @@ export default function ProfileScreen() {
               flexDirection="row"
               alignItems="center"
             >
-              <Ionicons name="leaf-outline" size={13} color={theme.colors.secondary} style={{ marginRight: 5 }} />
+              <LeafIcon size={13} color={theme.colors.secondary} style={{ marginRight: 5 }} />
               <Text variant="caption" color="secondary" fontFamily="Inter_600SemiBold">
                 Free Plan
               </Text>
@@ -257,12 +257,12 @@ export default function ProfileScreen() {
                   justifyContent="center"
                   style={{ backgroundColor: item.bg }}
                 >
-                  <Ionicons name={item.icon} size={20} color={item.color} />
+                  <item.icon size={20} color={item.color} />
                 </Box>
                 <Text variant="body" marginLeft="m" flex={1} fontFamily="Inter_500Medium">
                   {item.label}
                 </Text>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                <CaretRightIcon size={18} color={theme.colors.textMuted} weight="bold" />
               </Box>
             </Touchable>
           ))}
@@ -293,16 +293,16 @@ export default function ProfileScreen() {
                   backgroundColor: isPremium ? theme.colors.goldLight : theme.colors.primaryLight,
                 }}
               >
-                <Ionicons
-                  name={isPremium ? 'sparkles' : 'diamond-outline'}
-                  size={20}
-                  color={isPremium ? theme.colors.gold : theme.colors.primary}
-                />
+                {isPremium ? (
+                  <SparkleIcon size={20} color={theme.colors.gold} weight="fill" />
+                ) : (
+                  <DiamondIcon size={20} color={theme.colors.primary} />
+                )}
               </Box>
               <Text variant="body" marginLeft="m" flex={1} fontFamily="Inter_500Medium">
                 {isPremium ? 'Manage Membership' : 'Upgrade to Nurture Pro'}
               </Text>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              <CaretRightIcon size={18} color={theme.colors.textMuted} weight="bold" />
             </Box>
           </Touchable>
         </Box>

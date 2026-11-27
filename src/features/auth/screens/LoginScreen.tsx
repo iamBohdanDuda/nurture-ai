@@ -7,7 +7,7 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { useAuth } from '../hooks/useAuth';
 import { loginSchema } from '@/utils/validation';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { EnvelopeIcon, LockIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
 
@@ -80,7 +80,7 @@ export function LoginScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           leftIcon={
-            <Ionicons name="mail-outline" size={20} color={theme.colors.textMuted} />
+            <EnvelopeIcon size={20} color={theme.colors.textMuted} />
           }
         />
 
@@ -92,7 +92,7 @@ export function LoginScreen() {
           error={fieldErrors.password}
           secureTextEntry={!showPassword}
           leftIcon={
-            <Ionicons name="lock-closed-outline" size={20} color={theme.colors.textMuted} />
+            <LockIcon size={20} color={theme.colors.textMuted} />
           }
         />
 
@@ -115,6 +115,34 @@ export function LoginScreen() {
           <Touchable onPress={() => router.push('/(auth)/register')}>
             <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
               Sign Up
+            </Text>
+          </Touchable>
+        </Box>
+
+        {/* Legal Links */}
+        <Box
+          flexDirection="row"
+          justifyContent="center"
+          alignItems="center"
+          flexWrap="wrap"
+          gap="s"
+          marginTop="xl"
+        >
+          <Touchable onPress={() => router.push('/(modals)/legal?doc=terms')}>
+            <Text variant="caption" color="textMuted" style={{ textDecorationLine: 'underline' }}>
+              Terms of Service
+            </Text>
+          </Touchable>
+          <Text variant="caption" color="textMuted">•</Text>
+          <Touchable onPress={() => router.push('/(modals)/legal?doc=privacy')}>
+            <Text variant="caption" color="textMuted" style={{ textDecorationLine: 'underline' }}>
+              Privacy Policy
+            </Text>
+          </Touchable>
+          <Text variant="caption" color="textMuted">•</Text>
+          <Touchable onPress={() => router.push('/(modals)/legal?doc=disclaimer')}>
+            <Text variant="caption" color="textMuted" style={{ textDecorationLine: 'underline' }}>
+              Medical Disclaimer
             </Text>
           </Touchable>
         </Box>

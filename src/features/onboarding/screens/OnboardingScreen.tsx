@@ -18,6 +18,15 @@ import { useAuthStore } from '@/stores/authStore';
 import { authService } from '@/features/auth/services/authService';
 import { DIETARY_PREFERENCES, HEALTH_CONDITIONS } from '@/utils/pregnancy';
 import { type Theme, GRADIENTS } from '@/theme/theme';
+import {
+  BowlFoodIcon,
+  CalendarIcon,
+  CheckIcon,
+  FirstAidIcon,
+  FlowerLotusIcon,
+  HeartIcon,
+  IdentificationCardIcon,
+} from 'phosphor-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -75,6 +84,7 @@ export function OnboardingScreen() {
       if (!session?.user) return;
 
       const startDate = data.pregnancyStartDate ?? new Date();
+      const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
       const profile = await authService.createUserProfile({
         id: session.user.id,
         email: session.user.email ?? '',
@@ -82,6 +92,11 @@ export function OnboardingScreen() {
         pregnancy_start_date: format(startDate, 'yyyy-MM-dd'),
         blood_type: data.bloodType || null,
         emergency_contact: data.emergencyContact || null,
+        accepted_terms_at: typeof meta.accepted_terms_at === 'string' ? meta.accepted_terms_at : null,
+        accepted_privacy_at: typeof meta.accepted_privacy_at === 'string' ? meta.accepted_privacy_at : null,
+        accepted_health_ai_consent_at: typeof meta.accepted_health_ai_consent_at === 'string' ? meta.accepted_health_ai_consent_at : null,
+        age_confirmed_at: typeof meta.age_confirmed_at === 'string' ? meta.age_confirmed_at : null,
+        legal_policy_version: typeof meta.legal_policy_version === 'string' ? meta.legal_policy_version : null,
       });
 
       await authService.initUserMemory(session.user.id);
@@ -119,14 +134,17 @@ export function OnboardingScreen() {
                 justifyContent: 'center',
               }}
             >
-              <Text style={{ fontSize: 72, lineHeight: 84, textAlign: 'center' }}>🌸</Text>
+              <FlowerLotusIcon size={64} color={theme.colors.primary} weight="fill" />
             </LinearGradient>
           </Box>
         </Box>
 
-        <Text variant="h1" color="primary" textAlign="center" marginBottom="s">
-          Welcome! 💖
-        </Text>
+        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
+          <Text variant="h1" color="primary" textAlign="center">
+            Welcome!
+          </Text>
+          <HeartIcon size={24} color={theme.colors.primary} weight="fill" />
+        </Box>
         <Text variant="body" textAlign="center" marginBottom="xl" color="textSecondary">
           Let's personalize your journey. What should we call you?
         </Text>
@@ -143,9 +161,12 @@ export function OnboardingScreen() {
     // Step 2: Pregnancy Start Date
     <Box key="date" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
-        <Text variant="h2" textAlign="center" marginBottom="xs">
-          When did your pregnancy begin? 🗓️
-        </Text>
+        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="xs">
+          <Text variant="h2" textAlign="center">
+            When did your pregnancy begin?
+          </Text>
+          <CalendarIcon size={20} color={theme.colors.primary} weight="fill" />
+        </Box>
         <Text variant="bodySmall" textAlign="center" marginBottom="m" color="textSecondary">
           Select date on the calendar below. We'll calculate your due date.
         </Text>
@@ -159,9 +180,12 @@ export function OnboardingScreen() {
     // Step 3: Dietary Preferences (multi-hue chips)
     <Box key="diet" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
-        <Text variant="h2" textAlign="center" marginBottom="s">
-          Dietary Preferences 🥗
-        </Text>
+        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
+          <Text variant="h2" textAlign="center">
+            Dietary Preferences
+          </Text>
+          <BowlFoodIcon size={20} color={theme.colors.primary} weight="fill" />
+        </Box>
         <Text variant="bodySmall" textAlign="center" marginBottom="l" color="textSecondary">
           Select all that apply. This helps our AI give better nutrition advice.
         </Text>
@@ -189,15 +213,18 @@ export function OnboardingScreen() {
                     borderColor: colorPair.border,
                   }}
                 >
-                  <Text
-                    variant="bodySmall"
-                    fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
-                    style={{
-                      color: selected ? '#FFFFFF' : theme.colors.textPrimary,
-                    }}
-                  >
-                    {selected ? `✓ ${pref}` : pref}
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+                    <Text
+                      variant="bodySmall"
+                      fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
+                      style={{
+                        color: selected ? '#FFFFFF' : theme.colors.textPrimary,
+                      }}
+                    >
+                      {pref}
+                    </Text>
+                  </Box>
                 </Box>
               </Touchable>
             );
@@ -209,9 +236,12 @@ export function OnboardingScreen() {
     // Step 4: Health Conditions (multi-hue chips)
     <Box key="health" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
-        <Text variant="h2" textAlign="center" marginBottom="s">
-          Any Health Conditions? 💊
-        </Text>
+        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
+          <Text variant="h2" textAlign="center">
+            Any Health Conditions?
+          </Text>
+          <FirstAidIcon size={20} color={theme.colors.primary} weight="fill" />
+        </Box>
         <Text variant="bodySmall" textAlign="center" marginBottom="l" color="textSecondary">
           This helps us provide safer recommendations.
         </Text>
@@ -239,15 +269,18 @@ export function OnboardingScreen() {
                     borderColor: colorPair.border,
                   }}
                 >
-                  <Text
-                    variant="bodySmall"
-                    fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
-                    style={{
-                      color: selected ? '#FFFFFF' : theme.colors.textPrimary,
-                    }}
-                  >
-                    {selected ? `✓ ${condition}` : condition}
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+                    <Text
+                      variant="bodySmall"
+                      fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
+                      style={{
+                        color: selected ? '#FFFFFF' : theme.colors.textPrimary,
+                      }}
+                    >
+                      {condition}
+                    </Text>
+                  </Box>
                 </Box>
               </Touchable>
             );
@@ -259,9 +292,12 @@ export function OnboardingScreen() {
     // Step 5: Emergency & Health Pass Info
     <Box key="health_card" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
-        <Text variant="h2" textAlign="center" marginBottom="s">
-          Pregnancy Card Info 💳
-        </Text>
+        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
+          <Text variant="h2" textAlign="center">
+            Pregnancy Card Info
+          </Text>
+          <IdentificationCardIcon size={20} color={theme.colors.primary} weight="fill" />
+        </Box>
         <Text variant="bodySmall" textAlign="center" marginBottom="m" color="textSecondary">
           Optional emergency details for your digital health pass.
         </Text>
@@ -309,7 +345,7 @@ export function OnboardingScreen() {
 
         <Touchable onPress={handleComplete} style={{ marginTop: 12, alignItems: 'center' }}>
           <Text variant="caption" color="textMuted">
-            Skip this step ⏭️
+            Skip this step
           </Text>
         </Touchable>
       </Animated.View>
@@ -412,7 +448,7 @@ export function OnboardingScreen() {
             <Box style={{ overflow: 'hidden', borderRadius: 16, opacity: canProceed ? 1 : 0.5 }}>
               <GradientButton preset="primary" height={56} borderRadius={16}>
                 <Text variant="button" color="textInverse">
-                  {isLastStep ? "Let's Go! 🎉" : 'Continue'}
+                  {isLastStep ? "Let's Go!" : 'Continue'}
                 </Text>
               </GradientButton>
             </Box>

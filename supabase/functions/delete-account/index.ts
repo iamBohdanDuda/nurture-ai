@@ -18,12 +18,37 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  // These tables predate the repo's migrations, so don't rely on their FK cascading.
-  for (const [table, column] of [['chat_history', 'user_id'], ['user_memory', 'user_id'], ['users', 'id']]) {
+  // These tables predate the repo's migrations (or lack FK cascades in older deployments),
+  // so delete them explicitly before removing the auth user.
+  for (const [table, column] of [
+    ['edge_rate_limits', 'user_id'],
+    ['chat_history', 'user_id'],
+    ['user_memory', 'user_id'],
+    ['users', 'id'],
+  ]) {
     const { error } = await admin.from(table).delete().eq(column, userId);
     if (error) {
       console.error(`delete-account: ${table}`, error);
       return json({ error: 'Could not delete account data' }, 500);
+    }
+  }
+
+  // Best-effort RevenueCat subscriber deletion when secret key is configured.
+  const rcKey = Deno.env.get('REVENUECAT_SECRET_KEY');
+  if (rcKey) {
+    try {
+      const rcRes = await fetch(
+        `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${rcKey}` },
+        }
+      );
+      if (!rcRes.ok && rcRes.status !== 404) {
+        console.warn(`delete-account: revenuecat status ${rcRes.status}`);
+      }
+    } catch (rcErr) {
+      console.warn('delete-account: revenuecat request failed', rcErr);
     }
   }
 

@@ -27,11 +27,21 @@ export function useAuth() {
     }
   }, [setSession, setUser]);
 
-  const signUp = useCallback(async (email: string, password: string) => {
+  const signUp = useCallback(async (
+    email: string,
+    password: string,
+    consentMetadata?: {
+      accepted_terms_at: string;
+      accepted_privacy_at: string;
+      accepted_health_ai_consent_at: string;
+      age_confirmed_at: string;
+      legal_policy_version: string;
+    }
+  ) => {
     try {
       setLocalLoading(true);
       setError(null);
-      const data = await authService.signUpWithEmail(email, password);
+      const data = await authService.signUpWithEmail(email, password, consentMetadata);
       if (data.session) {
         setSession(data.session);
       }

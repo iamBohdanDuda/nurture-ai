@@ -4,6 +4,7 @@ import { GiftedChat, Message, type IMessage } from 'react-native-gifted-chat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { Box, Text } from '@/theme/restyleComponents';
 import { ChatBubble } from '../components/ChatBubble';
 import { ChatInputBar } from '../components/ChatInputBar';
@@ -15,7 +16,7 @@ import { UserMemoryModal } from '../components/UserMemoryModal';
 import { useChat } from '../hooks/useChat';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { type ChatMessageUI } from '@/types/common';
-import { Ionicons } from '@expo/vector-icons';
+import { ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, HeartIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
 
 const CURRENT_USER_ID = 'current-user';
 
@@ -124,7 +125,7 @@ export function ChatScreen() {
             shadowRadius: 12,
           }}
         >
-          <Ionicons name="heart" size={40} color={theme.colors.primary} />
+          <HeartIcon size={40} color={theme.colors.primary} weight="fill" />
         </Box>
         <Text variant="h2" textAlign="center" color="textPrimary">
           How can I support you, Mama?
@@ -137,7 +138,7 @@ export function ChatScreen() {
           paddingHorizontal="l"
           style={{ lineHeight: 22 }}
         >
-          I'm your maternal doula companion. Ask me anything about nutrition safety, symptom relief, body changes, or upload a photo of your meal!
+          I'm your AI pregnancy wellness companion. Ask me about general nutrition, daily tracking, or upload a meal photo — always consult your healthcare provider for medical advice.
         </Text>
       </View>
     );
@@ -179,7 +180,7 @@ export function ChatScreen() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <Ionicons name="sparkles" size={20} color={theme.colors.primary} />
+                <SparkleIcon size={20} color={theme.colors.primary} weight="fill" />
               </Box>
               <Box flex={1}>
                 <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
@@ -194,7 +195,7 @@ export function ChatScreen() {
                     marginRight="xs"
                   />
                   <Text variant="caption" color="textMuted">
-                    {isStreaming ? 'Thinking...' : '24/7 Doula & Wellness Guide'}
+                    {isStreaming ? 'Thinking...' : 'AI Wellness Companion • Not Medical Advice'}
                   </Text>
                 </Box>
               </Box>
@@ -219,7 +220,7 @@ export function ChatScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Ionicons name="sparkles" size={13} color={theme.colors.primary} style={{ marginRight: 4 }} />
+                  <SparkleIcon size={13} color={theme.colors.primary} weight="fill" style={{ marginRight: 4 }} />
                   <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
                     Memory
                   </Text>
@@ -242,7 +243,7 @@ export function ChatScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Ionicons name="time-outline" size={18} color={theme.colors.textSecondary} />
+                  <ClockIcon size={18} color={theme.colors.textSecondary} weight="bold" />
                 </Box>
               </TouchableOpacity>
             </Box>
@@ -254,6 +255,29 @@ export function ChatScreen() {
             selectedModel={selectedModel}
             onSelectProvider={setSelectedProvider}
           />
+
+          {/* Persistent Medical & Emergency Notice */}
+          <TouchableOpacity
+            onPress={() => router.push('/(modals)/legal?doc=disclaimer')}
+            activeOpacity={0.8}
+          >
+            <Box
+              marginTop="xs"
+              paddingHorizontal="s"
+              paddingVertical="xs"
+              borderRadius="m"
+              backgroundColor="warmSurfaceSoft"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <Text variant="caption" color="textMuted" style={{ fontSize: 10.5, lineHeight: 14 }}>
+                Informational AI only—not medical advice. For emergencies or urgent symptoms, contact your OB-GYN or emergency services.{' '}
+                <Text variant="caption" color="primary" style={{ fontSize: 10.5, textDecorationLine: 'underline' }}>
+                  Disclaimer
+                </Text>
+              </Text>
+            </Box>
+          </TouchableOpacity>
 
           {/* Inline message limit progress card */}
           {!isPremium && (
@@ -273,7 +297,7 @@ export function ChatScreen() {
                 marginBottom="xs"
               >
                 <Box flexDirection="row" alignItems="center">
-                  <Ionicons name="chatbubbles-outline" size={13} color={theme.colors.textSecondary} style={{ marginRight: 6 }} />
+                  <ChatsCircleIcon size={13} color={theme.colors.textSecondary} style={{ marginRight: 6 }} />
                   <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold">
                     {weeklyMessageCount}/{weeklyMessageLimit} messages this week
                   </Text>
@@ -365,7 +389,7 @@ export function ChatScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 20 }}>🤱</Text>
+                  <SparkleIcon size={20} color={theme.colors.primary} weight="fill" />
                 </LinearGradient>
               </View>
             );
@@ -399,7 +423,7 @@ export function ChatScreen() {
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
               <Text variant="h2">Previous Chats</Text>
               <TouchableOpacity onPress={() => setChatListVisible(false)}>
-                <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
+                <XIcon size={24} color={theme.colors.textPrimary} weight="bold" />
               </TouchableOpacity>
             </Box>
 
@@ -417,7 +441,7 @@ export function ChatScreen() {
                 borderRadius="m"
                 marginBottom="m"
               >
-                <Ionicons name="add" size={24} color={theme.colors.accent} />
+                <PlusIcon size={24} color={theme.colors.accent} weight="bold" />
                 <Text variant="body" color="accent" marginLeft="s" fontFamily="Inter_600SemiBold">
                   Start New Chat
                 </Text>
@@ -436,7 +460,7 @@ export function ChatScreen() {
                     justifyContent="center"
                     marginBottom="m"
                   >
-                    <Ionicons name="chatbubbles-outline" size={28} color={theme.colors.accent} />
+                    <ChatsCircleIcon size={28} color={theme.colors.accent} />
                   </Box>
                   <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary" textAlign="center">
                     No Previous Chats Yet
@@ -483,8 +507,7 @@ export function ChatScreen() {
                           justifyContent="center"
                           marginRight="m"
                         >
-                          <Ionicons
-                            name="chatbubble-ellipses-outline"
+                          <ChatCircleDotsIcon
                             size={18}
                             color={isActive ? theme.colors.primaryDark : theme.colors.textMuted}
                           />
@@ -548,7 +571,7 @@ export function ChatScreen() {
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         style={{ padding: 4 }}
                       >
-                        <Ionicons name="trash-outline" size={18} color={theme.colors.textMuted} />
+                        <TrashIcon size={18} color={theme.colors.textMuted} />
                       </TouchableOpacity>
                     </Box>
                   );

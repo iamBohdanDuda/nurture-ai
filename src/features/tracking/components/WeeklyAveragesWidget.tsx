@@ -2,7 +2,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { ChartBarIcon, DropIcon, ForkKnifeIcon, HandIcon, PersonIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { GradientBadge } from '@/components/ui/GradientComponents';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -74,10 +74,10 @@ export function WeeklyAveragesWidget() {
   const averages = calculateAverages();
 
   const metrics = [
-    { label: 'Avg Water', value: averages.avgWater, unit: 'ml/day', icon: 'water-outline' as const, color: theme.colors.info },
-    { label: 'Avg Calories', value: averages.avgCal, unit: 'kcal/day', icon: 'restaurant-outline' as const, color: theme.colors.secondary },
-    { label: 'Weight Today', value: averages.avgWeight, unit: '', icon: 'fitness-outline' as const, color: theme.colors.accent },
-    { label: 'Avg Kicks', value: averages.avgKicks, unit: '/ session', icon: 'hand-left-outline' as const, color: theme.colors.primary },
+    { label: 'Avg Water', value: averages.avgWater, unit: 'ml/day', icon: DropIcon, color: theme.colors.info },
+    { label: 'Avg Calories', value: averages.avgCal, unit: 'kcal/day', icon: ForkKnifeIcon, color: theme.colors.secondary },
+    { label: 'Weight Today', value: averages.avgWeight, unit: '', icon: PersonIcon, color: theme.colors.accent },
+    { label: 'Avg Kicks', value: averages.avgKicks, unit: '/ session', icon: HandIcon, color: theme.colors.primary },
   ];
 
   return (
@@ -97,7 +97,7 @@ export function WeeklyAveragesWidget() {
             alignItems="center"
             justifyContent="center"
           >
-            <Ionicons name="stats-chart" size={16} color={theme.colors.primary} />
+            <ChartBarIcon size={16} color={theme.colors.primary} weight="fill" />
           </Box>
           <Text variant="h3" marginLeft="s">7-Day Averages</Text>
         </Box>
@@ -128,7 +128,7 @@ export function WeeklyAveragesWidget() {
             style={{ borderRadius: 16 }}
           >
             <Box flexDirection="row" alignItems="center" marginBottom="xs">
-              <Ionicons name={metric.icon} size={15} color={metric.color} />
+              <metric.icon size={15} color={metric.color} />
               <Text variant="caption" color="textMuted" marginLeft="xs" style={{ fontSize: 11, letterSpacing: 0.3 }}>
                 {metric.label}
               </Text>

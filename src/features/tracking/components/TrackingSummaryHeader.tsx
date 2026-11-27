@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { DropIcon, ForkKnifeIcon, PersonIcon, PillIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -24,7 +24,7 @@ export function TrackingSummaryHeader() {
       unit: 'ml',
       percent: waterPercent,
       color: theme.colors.info,
-      icon: 'water' as const,
+      icon: DropIcon,
       bgColor: theme.colors.mintLight,
     },
     {
@@ -33,7 +33,7 @@ export function TrackingSummaryHeader() {
       unit: '',
       percent: vitaminsPercent,
       color: theme.colors.secondary,
-      icon: 'medkit' as const,
+      icon: PillIcon,
       bgColor: theme.colors.secondaryLight,
     },
     {
@@ -42,7 +42,7 @@ export function TrackingSummaryHeader() {
       unit: 'kcal',
       percent: caloriesPercent,
       color: theme.colors.accent,
-      icon: 'restaurant' as const,
+      icon: ForkKnifeIcon,
       bgColor: theme.colors.accentLight,
     },
     {
@@ -51,7 +51,7 @@ export function TrackingSummaryHeader() {
       unit: todayWeight ? 'kg' : '',
       percent: todayWeight ? 100 : 0,
       color: theme.colors.coral,
-      icon: 'fitness' as const,
+      icon: PersonIcon,
       bgColor: theme.colors.coralLight,
     },
   ];
@@ -84,7 +84,7 @@ export function TrackingSummaryHeader() {
               color={metric.color}
               trackColor={metric.bgColor}
             >
-              <Ionicons name={metric.icon} size={18} color={metric.color} />
+              <metric.icon size={18} color={metric.color} weight="fill" />
             </ProgressRing>
             <Text variant="caption" color="textMuted" marginTop="xs" style={{ fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' }}>
               {metric.label}

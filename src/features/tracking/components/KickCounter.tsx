@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckCircleIcon, ClockIcon, FootprintsIcon, SparkleIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { Touchable } from '@/components/primitives/Touchable';
@@ -104,7 +104,7 @@ export function KickCounter() {
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
         <Box flexDirection="row" alignItems="center">
-          <Text style={{ fontSize: 24, lineHeight: 30, marginRight: 8 }}>🦶</Text>
+          <FootprintsIcon size={24} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
           <Text variant="h3">Kick Counter</Text>
         </Box>
         <Box
@@ -123,9 +123,21 @@ export function KickCounter() {
         </Box>
       </Box>
 
-      <Text variant="bodySmall" color="textSecondary" marginBottom="m">
-        Count your baby's movements. 10–12 kicks in 2 hours is healthy 🟢
-      </Text>
+      <Box flexDirection="row" alignItems="flex-start" gap="xs" marginBottom="m">
+        <CheckCircleIcon
+          size={16}
+          color={theme.colors.secondary}
+          weight="fill"
+          style={{ marginTop: 2 }}
+        />
+        <Text
+          variant="bodySmall"
+          color="textSecondary"
+          style={{ flex: 1 }}
+        >
+          General reference: 10–12 movements in 2 hours. Normal patterns vary—contact your care provider right away if you notice any decrease in movement, regardless of count.
+        </Text>
+      </Box>
 
       {/* Large Pulsing Kick Button */}
       <Box alignItems="center" my="m">
@@ -182,9 +194,12 @@ export function KickCounter() {
             paddingVertical="s"
             marginBottom="m"
           >
-            <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
-              ⏱ {formatTimer(seconds)}
-            </Text>
+            <Box flexDirection="row" alignItems="center" gap="xs">
+              <ClockIcon size={16} color={theme.colors.textPrimary} weight="bold" />
+              <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
+                {formatTimer(seconds)}
+              </Text>
+            </Box>
           </Box>
 
           <Box flexDirection="row" gap="s" width="100%">
@@ -198,7 +213,7 @@ export function KickCounter() {
             </Box>
             <Box flex={1}>
               <Button
-                title="Save Session 💾"
+                title="Save Session"
                 onPress={handleFinishSession}
                 variant="primary"
                 size="sm"
@@ -227,7 +242,7 @@ export function KickCounter() {
                 paddingVertical="s"
               >
                 <Box flexDirection="row" alignItems="center">
-                  <Ionicons name="sparkles" size={16} color={theme.colors.primary} />
+                  <SparkleIcon size={16} color={theme.colors.primary} weight="fill" />
                   <Text variant="bodySmall" marginLeft="xs" fontFamily="Inter_600SemiBold">
                     {log.kick_count} Kicks in {Math.round(log.duration_seconds / 60)} mins
                   </Text>

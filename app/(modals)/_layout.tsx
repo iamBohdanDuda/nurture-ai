@@ -13,6 +13,7 @@ export default function ModalsLayout() {
       <Stack.Screen name="pregnancy-card" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="calendar" />
+      <Stack.Screen name="legal" />
     </Stack>
   );
 }

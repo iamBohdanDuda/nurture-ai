@@ -61,7 +61,6 @@ export interface ChatMessageUI {
 export interface PregnancyWeekInfo {
   week: number;
   fruitName: string;
-  fruitEmoji: string;
   babyLength: string;
   babyWeight: string;
   description: string;

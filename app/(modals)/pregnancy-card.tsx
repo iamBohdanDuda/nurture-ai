@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Image, Share, Alert, Modal } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
-import { Ionicons } from '@expo/vector-icons';
+import { FirstAidIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
@@ -57,15 +57,15 @@ export default function PregnancyCardScreen() {
 
   const handleShareCard = async () => {
     try {
-      const shareMessage = `🎀 NurtureAI Digital Pregnancy Card 🎀\n\n` +
+      const shareMessage = `NurtureAI Digital Pregnancy Card\n\n` +
         `Mother: ${user?.first_name ?? 'Mama'}\n` +
         `Status: Week ${currentWeek} (${trimester}nd Trimester)\n` +
-        `Baby Size: ${weekInfo.fruitName} ${weekInfo.fruitEmoji}\n` +
+        `Baby Size: ${weekInfo.fruitName}\n` +
         `Expected Due Week: ${dueWeekText}\n` +
         `Blood Type: ${user?.blood_type ?? 'Not set'}\n` +
         `Emergency Contact: ${user?.emergency_contact ?? 'Not set'}\n` +
         `Days Remaining: ${daysRemaining} days\n\n` +
-        `Logged with NurtureAI 🤱✨`;
+        `Logged with NurtureAI`;
 
       await Share.share({
         message: shareMessage,
@@ -92,7 +92,7 @@ export default function PregnancyCardScreen() {
             justifyContent="center"
             marginRight="m"
           >
-            <Ionicons name="close" size={20} color={theme.colors.textPrimary} />
+            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </Box>
         </Touchable>
         <Text variant="h2">Pregnancy Card</Text>
@@ -115,9 +115,9 @@ export default function PregnancyCardScreen() {
         {/* Pass Top Banner */}
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
           <Box flexDirection="row" alignItems="center">
-            <Ionicons name="sparkles" size={18} color="#FEF3D1" style={{ marginRight: 6 }} />
+            <SparkleIcon size={18} color="#FEF3D1" weight="fill" style={{ marginRight: 6 }} />
             <Text variant="caption" color="white" fontFamily="Inter_700Bold" style={{ letterSpacing: 1.5 }}>
-              NURTURE HEALTH PASS
+              NURTURE WELLNESS CARD
             </Text>
           </Box>
           <Box
@@ -192,7 +192,7 @@ export default function PregnancyCardScreen() {
             <Box flex={1}>
               <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>BABY SIZE</Text>
               <Text variant="bodySmall" fontFamily="Inter_700Bold" color="textPrimary">
-                {weekInfo.fruitName} {weekInfo.fruitEmoji}
+                {weekInfo.fruitName}
               </Text>
             </Box>
 
@@ -250,7 +250,7 @@ export default function PregnancyCardScreen() {
             PASS ID: {passIdSlug}
           </Text>
           <Text variant="caption" style={{ color: '#FFE6EC', marginTop: 2, fontSize: 10 }}>
-            Scan to verify maternal clinical pass
+            Personal pregnancy summary card (not a medical record)
           </Text>
         </Box>
       </Box>
@@ -259,7 +259,7 @@ export default function PregnancyCardScreen() {
       <Card variant="elevated" marginBottom="l" padding="m" style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}>
         <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
           <Box flexDirection="row" alignItems="center">
-            <Ionicons name="medical" size={18} color={theme.colors.primary} />
+            <FirstAidIcon size={18} color={theme.colors.primary} weight="fill" />
             <Text variant="h3" marginLeft="s">Medical & Emergency Info</Text>
           </Box>
           <Touchable onPress={() => setIsEditing(true)}>
@@ -309,7 +309,7 @@ export default function PregnancyCardScreen() {
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
               <Text variant="h3">Edit Health Details</Text>
               <Touchable onPress={() => setIsEditing(false)}>
-                <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
+                <XIcon size={24} color={theme.colors.textPrimary} weight="bold" />
               </Touchable>
             </Box>
 

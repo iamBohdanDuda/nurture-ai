@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { DropIcon, LightbulbIcon, PlusIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { ProgressRing } from '@/components/ui/ProgressRing';
@@ -51,7 +51,7 @@ export function WaterTracker() {
               alignItems="center"
               justifyContent="center"
             >
-              <Ionicons name="water" size={19} color={theme.colors.info} />
+              <DropIcon size={19} color={theme.colors.info} weight="fill" />
             </Box>
             <Text variant="h3" marginLeft="s">Daily Hydration</Text>
           </Box>
@@ -78,7 +78,7 @@ export function WaterTracker() {
               justifyContent="center"
               style={{ opacity: 0.9 }}
             >
-              <Ionicons name="add" size={24} color="#FFFFFF" />
+              <PlusIcon size={24} color="#FFFFFF" weight="bold" />
             </Box>
           </ProgressRing>
         </Touchable>
@@ -105,9 +105,12 @@ export function WaterTracker() {
         />
       </Box>
 
-      <Text variant="caption" color="textMuted" marginTop="s">
-        💡 250 ml ≈ 1 glass of water (+1 glass per tap)
-      </Text>
+      <Box flexDirection="row" alignItems="center" gap="xs" marginTop="s">
+        <LightbulbIcon size={14} color={theme.colors.textMuted} />
+        <Text variant="caption" color="textMuted">
+          250 ml ≈ 1 glass of water (+1 glass per tap)
+        </Text>
+      </Box>
     </Card>
   );
 }

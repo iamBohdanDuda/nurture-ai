@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Box, Text } from '@/theme/restyleComponents';
 import { type AIProvider } from '@/types/common';
-import { Ionicons } from '@expo/vector-icons';
+import { AtomIcon, LightningIcon, LockIcon, SparkleIcon } from 'phosphor-react-native';
 
 interface AIProviderSelectorProps {
   selectedProvider: AIProvider;
@@ -29,23 +29,23 @@ export function AIProviderSelector({
   const isOpenAIDeactivated = true;
 
   return (
-    <Box
-      flexDirection="row"
-      borderRadius="full"
-      alignSelf="flex-start"
-      marginTop="xs"
-      style={styles.container}
-    >
+    <Box marginTop="xs">
+      <Box
+        flexDirection="row"
+        borderRadius="full"
+        alignSelf="flex-start"
+        style={styles.container}
+      >
       {/* 1. Google Gemini */}
       <TouchableOpacity
         style={[styles.chip, isGemini ? styles.activeChip : styles.inactiveChip]}
         onPress={() => onSelectProvider('gemini', GEMINI_MODEL_ID)}
         activeOpacity={0.8}
       >
-        <Ionicons
-          name="sparkles"
+        <SparkleIcon
           size={13}
           color={isGemini ? '#FFFFFF' : '#64748B'}
+          weight="fill"
           style={{ marginRight: 5 }}
         />
         <Text
@@ -62,10 +62,10 @@ export function AIProviderSelector({
         onPress={() => onSelectProvider('groq', 'openai/gpt-oss-120b')}
         activeOpacity={0.8}
       >
-        <Ionicons
-          name="flash"
+        <LightningIcon
           size={13}
           color={isGroq ? '#FFFFFF' : '#64748B'}
+          weight="fill"
           style={{ marginRight: 5 }}
         />
         <Text
@@ -92,12 +92,11 @@ export function AIProviderSelector({
         disabled={isOpenAIDeactivated}
         activeOpacity={0.8}
       >
-        <Ionicons
-          name={isOpenAIDeactivated ? 'lock-closed-outline' : 'logo-electron'}
-          size={12}
-          color="#94A3B8"
-          style={{ marginRight: 4 }}
-        />
+        {isOpenAIDeactivated ? (
+          <LockIcon size={12} color="#94A3B8" style={{ marginRight: 4 }} />
+        ) : (
+          <AtomIcon size={12} color="#94A3B8" style={{ marginRight: 4 }} />
+        )}
         <Text
           variant="caption"
           style={[styles.chipText, styles.deactivatedText]}
@@ -105,6 +104,10 @@ export function AIProviderSelector({
           GPT-4o Mini
         </Text>
       </TouchableOpacity>
+      </Box>
+      <Text variant="caption" color="textMuted" style={{ fontSize: 10, marginTop: 4, marginLeft: 4 }}>
+        External AI provider: {isGroq ? 'Groq' : 'Google Gemini'}
+      </Text>
     </Box>
   );
 }

@@ -68,4 +68,4 @@ export function isUrgent(text: string): boolean {
 }
 
 export const URGENT_NOTICE =
-  '⚠️ **What you describe can be a warning sign in pregnancy. Please contact your healthcare provider now, or call your local emergency number if it feels severe.**';
+  '**What you describe can be a warning sign in pregnancy. Please contact your healthcare provider now, or call your local emergency number if it feels severe.**';

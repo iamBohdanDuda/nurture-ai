@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTheme } from '@shopify/restyle';
-import { Ionicons } from '@expo/vector-icons';
+import { CalendarIcon, CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { type Theme } from '@/theme/theme';
@@ -151,7 +151,7 @@ export function CalendarPicker({
             justifyContent="center"
             opacity={isPrevDisabled ? 0.3 : 1}
           >
-            <Ionicons name="chevron-back" size={20} color={theme.colors.textPrimary} />
+            <CaretLeftIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </Box>
         </Touchable>
 
@@ -168,7 +168,7 @@ export function CalendarPicker({
             alignItems="center"
             justifyContent="center"
           >
-            <Ionicons name="chevron-forward" size={20} color={theme.colors.textPrimary} />
+            <CaretRightIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </Box>
         </Touchable>
       </Box>
@@ -272,10 +272,13 @@ export function CalendarPicker({
           padding="s"
           alignItems="center"
         >
-          <Text variant="bodySmall" color="primaryDark" fontFamily="Inter_600SemiBold">
-            📅 {validSelectedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-            {weeksPregnant ? ` • Approx. Week ${weeksPregnant}` : ''}
-          </Text>
+          <Box flexDirection="row" alignItems="center" gap="xs">
+            <CalendarIcon size={16} color={theme.colors.primaryDark} weight="fill" />
+            <Text variant="bodySmall" color="primaryDark" fontFamily="Inter_600SemiBold">
+              {validSelectedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+              {weeksPregnant ? ` • Approx. Week ${weeksPregnant}` : ''}
+            </Text>
+          </Box>
         </Box>
       )}
     </Box>

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { ChartLineUpIcon, ChatCircleDotsIcon, HouseIcon, UserIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { BlurView } from 'expo-blur';
 import { Platform, View, StyleSheet } from 'react-native';
@@ -67,11 +67,7 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={24}
-              color={color}
-            />
+            <HouseIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -80,11 +76,7 @@ export default function TabLayout() {
         options={{
           title: 'Chat',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
-              size={24}
-              color={color}
-            />
+            <ChatCircleDotsIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -93,11 +85,7 @@ export default function TabLayout() {
         options={{
           title: 'Track',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'analytics' : 'analytics-outline'}
-              size={24}
-              color={color}
-            />
+            <ChartLineUpIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -106,11 +94,7 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={24}
-              color={color}
-            />
+            <UserIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />

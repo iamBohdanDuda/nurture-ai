@@ -2,7 +2,18 @@ import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  BatteryLowIcon,
+  BrainIcon,
+  CookieIcon,
+  FireIcon,
+  FootprintsIcon,
+  HeartbeatIcon,
+  MoonIcon,
+  PersonSimpleIcon,
+  SmileyNervousIcon,
+  SmileyIcon,
+} from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
@@ -14,16 +25,16 @@ import { type Theme } from '@/theme/theme';
 import { formatLogTimestamp } from '@/utils/date';
 
 const COMMON_SYMPTOMS = [
-  { name: 'Nausea 🤢', bg: '#FFF5F7', border: '#FBB6CE' },
-  { name: 'Fatigue 😴', bg: '#FAF5FF', border: '#D6BCFA' },
-  { name: 'Backache ⚡', bg: '#FFF8F0', border: '#FFD8A8' },
-  { name: 'Heartburn 🔥', bg: '#FFF0ED', border: '#FFC4B4' },
-  { name: 'Headache 🤕', bg: '#EBF8FF', border: '#90CDF4' },
-  { name: 'Cramps 😣', bg: '#F0FFF4', border: '#9AE6B4' },
-  { name: 'Swelling 🦶', bg: '#FFFDF0', border: '#FFECB3' },
-  { name: 'Cravings 🍫', bg: '#FFF8E1', border: '#FFD54F' },
-  { name: 'Mood Swings 🎭', bg: '#E9D8FD', border: '#B794F4' },
-  { name: 'Insomnia 🌙', bg: '#E0F7FA', border: '#80DEEA' },
+  { name: 'Nausea', icon: SmileyNervousIcon, bg: '#FFF5F7', border: '#FBB6CE' },
+  { name: 'Fatigue', icon: BatteryLowIcon, bg: '#FAF5FF', border: '#D6BCFA' },
+  { name: 'Backache', icon: PersonSimpleIcon, bg: '#FFF8F0', border: '#FFD8A8' },
+  { name: 'Heartburn', icon: FireIcon, bg: '#FFF0ED', border: '#FFC4B4' },
+  { name: 'Headache', icon: BrainIcon, bg: '#EBF8FF', border: '#90CDF4' },
+  { name: 'Cramps', icon: HeartbeatIcon, bg: '#F0FFF4', border: '#9AE6B4' },
+  { name: 'Swelling', icon: FootprintsIcon, bg: '#FFFDF0', border: '#FFECB3' },
+  { name: 'Cravings', icon: CookieIcon, bg: '#FFF8E1', border: '#FFD54F' },
+  { name: 'Mood Swings', icon: SmileyIcon, bg: '#E9D8FD', border: '#B794F4' },
+  { name: 'Insomnia', icon: MoonIcon, bg: '#E0F7FA', border: '#80DEEA' },
 ];
 
 const SEVERITY_LEVELS = [
@@ -45,7 +56,7 @@ export function SymptomLogger() {
 
   const handleSaveSymptom = async () => {
     if (!activeSymptom) return;
-    const symptomNameClean = activeSymptom.split(' ')[0];
+    const symptomNameClean = activeSymptom;
 
     if (user?.id) {
       try {
@@ -97,7 +108,7 @@ export function SymptomLogger() {
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="pulse" size={18} color="#FFFFFF" />
+            <HeartbeatIcon size={18} color="#FFFFFF" />
           </LinearGradient>
         </Box>
         <Text variant="h3" marginLeft="s">Log Symptoms</Text>
@@ -113,6 +124,9 @@ export function SymptomLogger() {
           return (
             <Touchable key={symp.name} onPress={() => setActiveSymptom(symp.name)}>
               <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="xs"
                 paddingVertical="s"
                 paddingHorizontal="m"
                 borderRadius="full"
@@ -122,6 +136,11 @@ export function SymptomLogger() {
                   borderColor: symp.border,
                 }}
               >
+                <symp.icon
+                  size={16}
+                  color={isSelected ? '#FFFFFF' : theme.colors.textPrimary}
+                  weight="regular"
+                />
                 <Text
                   variant="label"
                   style={{
@@ -192,7 +211,7 @@ export function SymptomLogger() {
           </Box>
 
           <Button
-            title={`Log ${activeSymptom.split(' ')[0]} (${selectedSeverity}/5) 📝`}
+            title={`Log ${activeSymptom} (${selectedSeverity}/5)`}
             onPress={handleSaveSymptom}
             variant="secondary"
             size="sm"

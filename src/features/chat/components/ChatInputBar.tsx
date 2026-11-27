@@ -3,7 +3,7 @@ import { View, StyleSheet, TextInput, Pressable } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@shopify/restyle';
-import { Ionicons } from '@expo/vector-icons';
+import { ArrowUpIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 interface ChatInputBarProps {
@@ -81,7 +81,7 @@ export function ChatInputBar({
                 end={{ x: 1, y: 1 }}
                 style={styles.sendButton}
               >
-                <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
+                <ArrowUpIcon size={20} color="#FFFFFF" weight="bold" />
               </LinearGradient>
             ) : (
               <View
@@ -90,10 +90,10 @@ export function ChatInputBar({
                   { backgroundColor: theme.colors.border },
                 ]}
               >
-                <Ionicons
-                  name="arrow-up"
+                <ArrowUpIcon
                   size={20}
                   color={theme.colors.textMuted}
+                  weight="bold"
                 />
               </View>
             )}

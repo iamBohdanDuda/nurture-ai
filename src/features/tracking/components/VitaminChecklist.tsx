@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TextInput, Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckIcon, PillIcon, TrashIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
@@ -68,7 +68,7 @@ export function VitaminChecklist() {
             alignItems="center"
             justifyContent="center"
           >
-            <Ionicons name="medkit" size={18} color={theme.colors.secondary} />
+            <PillIcon size={18} color={theme.colors.secondary} weight="fill" />
           </Box>
           <Text variant="h3" marginLeft="s">Daily Vitamins</Text>
         </Box>
@@ -115,7 +115,7 @@ export function VitaminChecklist() {
                       backgroundColor: isTaken ? theme.colors.accent : 'transparent',
                     }}
                   >
-                    {isTaken && <Ionicons name="checkmark" size={16} color="white" />}
+                    {isTaken && <CheckIcon size={16} color="white" weight="bold" />}
                   </Box>
                   <Text
                     variant="body"
@@ -135,7 +135,7 @@ export function VitaminChecklist() {
                     backgroundColor="coralLight"
                     borderRadius="full"
                   >
-                    <Ionicons name="trash-outline" size={18} color={theme.colors.coral} />
+                    <TrashIcon size={18} color={theme.colors.coral} />
                   </Box>
                 </Touchable>
               )}

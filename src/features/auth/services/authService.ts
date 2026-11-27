@@ -17,11 +17,22 @@ export const authService = {
     return data;
   },
 
-  async signUpWithEmail(email: string, password: string) {
+  async signUpWithEmail(
+    email: string,
+    password: string,
+    consentMetadata?: {
+      accepted_terms_at: string;
+      accepted_privacy_at: string;
+      accepted_health_ai_consent_at: string;
+      age_confirmed_at: string;
+      legal_policy_version: string;
+    }
+  ) {
     console.log(`[DB: authService] SIGN UP with email: ${email}`);
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
+      options: consentMetadata ? { data: consentMetadata } : undefined,
     });
     if (error) throw error;
     return data;
@@ -67,6 +78,11 @@ export const authService = {
     pregnancy_start_date: string;
     blood_type?: string | null;
     emergency_contact?: string | null;
+    accepted_terms_at?: string | null;
+    accepted_privacy_at?: string | null;
+    accepted_health_ai_consent_at?: string | null;
+    age_confirmed_at?: string | null;
+    legal_policy_version?: string | null;
   }) {
     const { data, error } = await supabase
       .from('users')

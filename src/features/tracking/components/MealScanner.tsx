@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { BowlFoodIcon, CameraIcon, FlagIcon, ForkKnifeIcon, ImagesIcon, WarningCircleIcon, XIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { GradientButton } from '@/components/ui/GradientComponents';
@@ -145,7 +145,7 @@ export function MealScanner() {
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="camera" size={18} color="#FFFFFF" />
+            <CameraIcon size={18} color="#FFFFFF" weight="fill" />
           </LinearGradient>
         </Box>
         <Text variant="h3" marginLeft="s">Meal Scanner</Text>
@@ -167,7 +167,7 @@ export function MealScanner() {
           <Touchable onPress={pickImage} activeScale={0.95} disabled={isAnalyzing}>
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
               <GradientButton preset="coral" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
-                <Ionicons name="images" size={20} color="#FFFFFF" />
+                <ImagesIcon size={20} color="#FFFFFF" weight="fill" />
               </GradientButton>
             </Box>
           </Touchable>
@@ -175,7 +175,7 @@ export function MealScanner() {
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
               <GradientButton preset="lavender" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
                 <Box flexDirection="row" alignItems="center">
-                  <Ionicons name="camera" size={20} color="#FFFFFF" />
+                  <CameraIcon size={20} color="#FFFFFF" weight="fill" />
                   <Text variant="buttonSmall" color="textInverse" marginLeft="s">
                     {isAnalyzing ? "Scanning..." : "Scan Meal"}
                   </Text>
@@ -237,15 +237,44 @@ export function MealScanner() {
                   </Text>
                 )}
                 {meal.is_pregnancy_safe === false && (
-                  <Text variant="caption" color="error" fontFamily="Inter_600SemiBold" marginTop="xs" numberOfLines={2}>
-                    ⚠️ {meal.safety_analysis}
-                  </Text>
+                  <Box flexDirection="row" alignItems="flex-start" gap="xs" marginTop="xs">
+                    <WarningCircleIcon size={16} color={theme.colors.error} weight="fill" />
+                    <Text variant="caption" color="error" fontFamily="Inter_600SemiBold" numberOfLines={2}>
+                      {meal.safety_analysis}
+                    </Text>
+                  </Box>
                 )}
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginTop="xs">
+                  <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                    AI estimate • Verify ingredients directly
+                  </Text>
+                  <Touchable
+                    onPress={() =>
+                      Alert.alert(
+                        'Report Meal Scan',
+                        'Thank you for flagging this AI scan result. Photo estimates cannot detect hidden ingredients, cross-contamination, or personal allergies.',
+                        [{ text: 'OK' }]
+                      )
+                    }
+                  >
+                    <Box flexDirection="row" alignItems="center" gap="xs">
+                      <FlagIcon size={11} color={theme.colors.textMuted} />
+                      <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                        Report
+                      </Text>
+                    </Box>
+                  </Touchable>
+                </Box>
               </Box>
             ))}
           </Box>
         </Box>
       )}
+
+      {/* AI Meal Scanner Disclaimer */}
+      <Text variant="caption" color="textMuted" marginTop="s" style={{ fontSize: 10.5, lineHeight: 14 }}>
+        AI photo estimates are informational only and cannot detect hidden ingredients, cross-contamination, pasteurization, pathogens, or allergies.
+      </Text>
 
       {/* Full History Modal */}
       <Modal visible={isHistoryModalOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsHistoryModalOpen(false)}>
@@ -271,7 +300,7 @@ export function MealScanner() {
                 justifyContent="center"
                 marginRight="s"
               >
-                <Ionicons name="restaurant" size={18} color={theme.colors.primary} />
+                <ForkKnifeIcon size={18} color={theme.colors.primary} weight="fill" />
               </Box>
               <Box>
                 <Text variant="h3" color="textPrimary">Meal History</Text>
@@ -288,7 +317,7 @@ export function MealScanner() {
                 alignItems="center"
                 justifyContent="center"
               >
-                <Ionicons name="close" size={18} color={theme.colors.textPrimary} />
+                <XIcon size={18} color={theme.colors.textPrimary} weight="bold" />
               </Box>
             </Touchable>
           </Box>
@@ -305,7 +334,7 @@ export function MealScanner() {
                   justifyContent="center"
                   marginBottom="m"
                 >
-                  <Ionicons name="nutrition-outline" size={28} color={theme.colors.textMuted} />
+                  <BowlFoodIcon size={28} color={theme.colors.textMuted} />
                 </Box>
                 <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
                   No Meals Logged Yet
@@ -362,9 +391,12 @@ export function MealScanner() {
                   )}
 
                   {meal.is_pregnancy_safe === false && (
-                    <Text variant="bodySmall" color="error" fontFamily="Inter_600SemiBold" marginBottom="s">
-                      ⚠️ {meal.safety_analysis}
-                    </Text>
+                    <Box flexDirection="row" alignItems="flex-start" gap="xs" marginBottom="s">
+                      <WarningCircleIcon size={18} color={theme.colors.error} weight="fill" />
+                      <Text variant="bodySmall" color="error" fontFamily="Inter_600SemiBold">
+                        {meal.safety_analysis}
+                      </Text>
+                    </Box>
                   )}
 
                   {(meal.protein_g !== undefined && meal.protein_g !== null) && (
@@ -399,7 +431,7 @@ export function MealScanner() {
                       padding="s"
                       borderRadius="full"
                     >
-                      <Ionicons name="close" size={32} color={theme.colors.textPrimary} />
+                      <XIcon size={32} color={theme.colors.textPrimary} weight="bold" />
                     </Box>
                   </Touchable>
                 </Box>

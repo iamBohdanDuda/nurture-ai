@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TextInput, Keyboard, Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckCircleIcon, PersonIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -71,7 +71,7 @@ export function WeightLogger() {
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="scale" size={18} color="#FFFFFF" />
+            <PersonIcon size={18} color="#FFFFFF" weight="fill" />
           </LinearGradient>
         </Box>
         <Text variant="h3" marginLeft="s">Weight Log</Text>
@@ -130,7 +130,7 @@ export function WeightLogger() {
           paddingVertical="xs"
           alignSelf="flex-start"
         >
-          <Ionicons name="checkmark-circle" size={16} color={theme.colors.secondary} />
+          <CheckCircleIcon size={16} color={theme.colors.secondary} weight="fill" />
           <Text variant="caption" color="secondary" fontFamily="Inter_600SemiBold" marginLeft="xs">
             Logged today: {todayWeight} kg
           </Text>

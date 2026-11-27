@@ -4,7 +4,7 @@ import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { FREE_MESSAGE_LIMIT } from '@/core/constants';
-import { Ionicons } from '@expo/vector-icons';
+import { LockIcon, WarningCircleIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
 
@@ -44,12 +44,11 @@ export function MessageLimitBanner({
         flexDirection="row"
         alignItems="center"
       >
-        <Ionicons
-          name={isBlocked ? 'lock-closed' : 'alert-circle'}
-          size={20}
-          color={isBlocked ? '#FFFFFF' : '#7C5A00'}
-          style={{ marginRight: 8 }}
-        />
+        {isBlocked ? (
+          <LockIcon size={20} color="#FFFFFF" weight="fill" style={{ marginRight: 8 }} />
+        ) : (
+          <WarningCircleIcon size={20} color="#7C5A00" weight="fill" style={{ marginRight: 8 }} />
+        )}
         <Box flex={1}>
           {isBlocked ? (
             <Text variant="bodySmall" color="textInverse">

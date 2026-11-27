@@ -15,6 +15,11 @@ export interface Database {
           blood_type: string | null;
           emergency_contact: string | null;
           subscription_tier: 'free' | 'premium';
+          accepted_terms_at: string | null;
+          accepted_privacy_at: string | null;
+          accepted_health_ai_consent_at: string | null;
+          age_confirmed_at: string | null;
+          legal_policy_version: string | null;
           created_at: string;
         };
         Insert: {
@@ -25,6 +30,11 @@ export interface Database {
           blood_type?: string | null;
           emergency_contact?: string | null;
           subscription_tier?: 'free' | 'premium';
+          accepted_terms_at?: string | null;
+          accepted_privacy_at?: string | null;
+          accepted_health_ai_consent_at?: string | null;
+          age_confirmed_at?: string | null;
+          legal_policy_version?: string | null;
           created_at?: string;
         };
         Update: {
@@ -35,6 +45,11 @@ export interface Database {
           blood_type?: string | null;
           emergency_contact?: string | null;
           subscription_tier?: 'free' | 'premium';
+          accepted_terms_at?: string | null;
+          accepted_privacy_at?: string | null;
+          accepted_health_ai_consent_at?: string | null;
+          age_confirmed_at?: string | null;
+          legal_policy_version?: string | null;
           created_at?: string;
         };
         Relationships: [];

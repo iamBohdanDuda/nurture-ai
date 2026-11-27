@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, ScrollView, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases, { type PurchasesOffering } from 'react-native-purchases';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { CameraIcon, ChatCircleDotsIcon, HeartbeatIcon, LockIcon, ShieldCheckIcon, SparkleIcon, XIcon, type Icon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
@@ -13,31 +13,31 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 interface FeatureItem {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: Icon;
   title: string;
   subtitle: string;
 }
 
 const PRO_FEATURES: FeatureItem[] = [
   {
-    icon: 'chatbubble-ellipses',
-    title: 'Unlimited AI Consultations',
-    subtitle: '24/7 empathetic obstetric advice & symptom reassurance',
+    icon: ChatCircleDotsIcon,
+    title: 'Unlimited AI Wellness Chat',
+    subtitle: '24/7 supportive pregnancy guidance & informational Q&A',
   },
   {
-    icon: 'camera',
+    icon: CameraIcon,
     title: 'Smart Meal & Nutrition Scanner',
-    subtitle: 'Instant food safety checks, macros & micronutrient breakdown',
+    subtitle: 'AI-assisted food safety checks, macros & micronutrient estimates',
   },
   {
-    icon: 'fitness',
-    title: 'Clinical Kick & Contraction Logs',
-    subtitle: 'Track fetal movement velocity & export charts for your OB-GYN',
+    icon: HeartbeatIcon,
+    title: 'Complete Movement & Wellness Logs',
+    subtitle: 'Track kick counts, symptoms, hydration, vitamins & weight daily',
   },
   {
-    icon: 'sparkles',
+    icon: SparkleIcon,
     title: 'Tailored Week-by-Week Roadmap',
-    subtitle: 'Personalized clinical milestones & doctor-vetted advice',
+    subtitle: 'Personalized wellness milestones & prenatal checkup reminders',
   },
 ];
 
@@ -48,14 +48,16 @@ export default function PaywallScreen() {
 
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
+  const [offeringsLoaded, setOfferingsLoaded] = useState(false);
 
   useEffect(() => {
     Purchases.getOfferings()
       .then((o) => setOffering(o.current))
-      .catch(() => {}); // not configured (Expo Go / dev): keep the preview prices
+      .catch(() => {}) // not configured (Expo Go / dev): keep the preview prices
+      .finally(() => setOfferingsLoaded(true));
   }, []);
 
-  // Prices and trial come from the store; the fallbacks only preview the design without RevenueCat
+  // Prices and trial come from the store; the fallbacks only preview the design in dev without RevenueCat
   const annual = offering?.annual?.product;
   const monthly = offering?.monthly?.product;
   const annualPrice = annual?.priceString ?? '$59.99';
@@ -64,10 +66,12 @@ export default function PaywallScreen() {
   const savePercent = annual && monthly ? Math.round((1 - annual.price / (monthly.price * 12)) * 100) : 45;
   const intro = annual?.introPrice;
   const trial = !offering
-    ? '7 days'
+    ? (__DEV__ ? '7 days' : null)
     : intro?.price === 0
       ? `${intro.periodNumberOfUnits} ${intro.periodUnit.toLowerCase()}${intro.periodNumberOfUnits === 1 ? '' : 's'}`
       : null;
+  const isStoreReady = Boolean(offering && (selectedPlan === 'annual' ? annual : monthly));
+  const canPurchase = __DEV__ || isStoreReady;
 
   const handleDismiss = () => {
     router.back();
@@ -139,7 +143,7 @@ export default function PaywallScreen() {
             alignItems="center"
             justifyContent="center"
           >
-            <Ionicons name="close" size={20} color={theme.colors.textPrimary} />
+            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </Box>
         </Touchable>
       </Box>
@@ -160,7 +164,7 @@ export default function PaywallScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.logoBadge}
           >
-            <Ionicons name="sparkles" size={24} color="#FFFFFF" />
+            <SparkleIcon size={24} color="#FFFFFF" weight="fill" />
           </LinearGradient>
 
           <Box
@@ -177,7 +181,7 @@ export default function PaywallScreen() {
               fontFamily="Inter_700Bold"
               style={{ fontSize: 11, letterSpacing: 1 }}
             >
-              NURTURE+ CLINICAL PASS
+              NURTURE+ WELLNESS PASS
             </Text>
           </Box>
 
@@ -227,7 +231,7 @@ export default function PaywallScreen() {
                     justifyContent="center"
                     marginRight="m"
                   >
-                    <Ionicons name={feat.icon} size={20} color={theme.colors.primary} />
+                    <feat.icon size={20} color={theme.colors.primary} weight="fill" />
                   </Box>
                   <Box flex={1}>
                     <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
@@ -367,11 +371,16 @@ export default function PaywallScreen() {
         <Box gap="s" marginBottom="m">
           <Button
             title={
-              selectedPlan === 'annual'
-                ? trial ? 'Start Free Trial' : `Subscribe for ${annualPrice}/year`
-                : `Subscribe for ${monthlyPrice}/month`
+              !canPurchase
+                ? offeringsLoaded
+                  ? 'Subscription Unavailable'
+                  : 'Loading Plans...'
+                : selectedPlan === 'annual'
+                  ? trial ? `Start ${trial} Free Trial` : `Subscribe for ${annualPrice}/year`
+                  : `Subscribe for ${monthlyPrice}/month`
             }
             onPress={handleSubscribe}
+            disabled={!canPurchase}
             variant="primary"
             size="lg"
           />
@@ -382,7 +391,12 @@ export default function PaywallScreen() {
             color="textMuted"
             style={{ fontSize: 11, lineHeight: 15 }}
           >
-            No commitment. Cancel anytime in App Store settings with one tap.
+            {selectedPlan === 'annual' && trial
+              ? `After your ${trial} free trial, your subscription automatically renews at ${annualPrice}/year unless cancelled at least 24 hours before the end of the current period.`
+              : `Subscription automatically renews at ${selectedPlan === 'annual' ? `${annualPrice}/year` : `${monthlyPrice}/month`} unless cancelled at least 24 hours before the end of the current period.`}{' '}
+            {Platform.OS === 'ios'
+              ? 'Manage or cancel anytime in your Apple ID App Store Account Settings.'
+              : 'Manage or cancel anytime in Google Play Subscriptions.'}
           </Text>
         </Box>
 
@@ -395,13 +409,13 @@ export default function PaywallScreen() {
           paddingVertical="m"
         >
           <Box flexDirection="row" alignItems="center">
-            <Ionicons name="shield-checkmark" size={16} color={theme.colors.secondary} style={{ marginRight: 6 }} />
+            <ShieldCheckIcon size={16} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
             <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold" style={{ fontSize: 11 }}>
-              OB-GYN Reviewed
+              Informational Guide
             </Text>
           </Box>
           <Box flexDirection="row" alignItems="center">
-            <Ionicons name="lock-closed" size={14} color={theme.colors.secondary} style={{ marginRight: 6 }} />
+            <LockIcon size={14} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
             <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold" style={{ fontSize: 11 }}>
               Private & Encrypted
             </Text>
@@ -422,14 +436,14 @@ export default function PaywallScreen() {
             </Text>
           </Touchable>
           <Text variant="caption" color="textMuted">•</Text>
-          <Touchable onPress={handleDismiss}>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 11 }}>
+          <Touchable onPress={() => router.push('/(modals)/legal?doc=terms')}>
+            <Text variant="caption" color="textMuted" style={{ fontSize: 11, textDecorationLine: 'underline' }}>
               Terms of Service
             </Text>
           </Touchable>
           <Text variant="caption" color="textMuted">•</Text>
-          <Touchable onPress={handleDismiss}>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 11 }}>
+          <Touchable onPress={() => router.push('/(modals)/legal?doc=privacy')}>
+            <Text variant="caption" color="textMuted" style={{ fontSize: 11, textDecorationLine: 'underline' }}>
               Privacy Policy
             </Text>
           </Touchable>

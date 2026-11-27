@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { CalendarIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleIcon, ClockIcon, FlagIcon, PlantIcon, SparkleIcon, StarIcon, XIcon } from 'phosphor-react-native';
 import { router } from 'expo-router';
 import {
   format,
@@ -72,7 +72,7 @@ const TRIMESTER_THEMES = {
     border: '#FACC15',
     text: '#854D0E',
     dot: '#CA8A04',
-    description: 'Baby Arrival Goal Day! 🎉',
+    description: 'Baby Arrival Goal Day!',
   },
 };
 
@@ -291,7 +291,7 @@ export function PregnancyCalendarScreen() {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityLabel="Close calendar"
           >
-            <Ionicons name="close" size={20} color={theme.colors.textPrimary} />
+            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </TouchableOpacity>
 
           <Box
@@ -303,7 +303,7 @@ export function PregnancyCalendarScreen() {
             justifyContent="center"
             marginRight="s"
           >
-            <Ionicons name="calendar" size={18} color={theme.colors.accent} />
+            <CalendarIcon size={18} color={theme.colors.accent} weight="fill" />
           </Box>
           <Box flex={1}>
             <Text variant="h2" color="textPrimary">
@@ -338,7 +338,7 @@ export function PregnancyCalendarScreen() {
                 paddingVertical="xs"
                 borderRadius="full"
               >
-                <Ionicons name="flag" size={13} color="#9D174D" style={{ marginRight: 5 }} />
+                <FlagIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
                 <Text variant="caption" fontFamily="Inter_700Bold" color="primaryDark" style={{ letterSpacing: 0.5 }}>
                   GOAL: BABY ARRIVAL
                 </Text>
@@ -357,9 +357,12 @@ export function PregnancyCalendarScreen() {
             </Box>
 
             {/* Current Stage */}
-            <Text variant="h1" color="textInverse" style={{ fontSize: 26, lineHeight: 32 }}>
-              Week {currentWeek} · {currentWeekInfo.fruitName} {currentWeekInfo.fruitEmoji}
-            </Text>
+            <Box flexDirection="row" alignItems="center" gap="xs">
+              <PlantIcon size={22} color="#FFFFFF" weight="fill" />
+              <Text variant="h1" color="textInverse" style={{ fontSize: 26, lineHeight: 32 }}>
+                Week {currentWeek} · {currentWeekInfo.fruitName}
+              </Text>
+            </Box>
 
             <Text variant="bodySmall" color="textInverse" style={{ opacity: 0.9, marginTop: 4 }}>
               Due Date: {format(calculatedDueDate, 'MMMM d, yyyy')} ({trimester === 1 ? '1st' : trimester === 2 ? '2nd' : '3rd'} Trimester)
@@ -451,7 +454,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Ionicons name="star" size={12} color="#CA8A04" style={{ marginRight: 4 }} />
+              <StarIcon size={12} color="#CA8A04" weight="fill" style={{ marginRight: 4 }} />
               <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
                 Due Date
               </Text>
@@ -477,7 +480,7 @@ export function PregnancyCalendarScreen() {
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityLabel="Previous month"
               >
-                <Ionicons name="chevron-back" size={20} color={theme.colors.textPrimary} />
+                <CaretLeftIcon size={20} color={theme.colors.textPrimary} weight="bold" />
               </TouchableOpacity>
 
               <Box alignItems="center">
@@ -512,7 +515,7 @@ export function PregnancyCalendarScreen() {
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Next month"
                 >
-                  <Ionicons name="chevron-forward" size={20} color={theme.colors.textPrimary} />
+                  <CaretRightIcon size={20} color={theme.colors.textPrimary} weight="bold" />
                 </TouchableOpacity>
               </Box>
             </Box>
@@ -582,10 +585,10 @@ export function PregnancyCalendarScreen() {
                       >
                         {/* Due Date Star */}
                         {gest.isDueDate && (
-                          <Ionicons
-                            name="star"
+                          <StarIcon
                             size={10}
                             color="#CA8A04"
+                            weight="fill"
                             style={{ position: 'absolute', top: 2, right: 3 }}
                           />
                         )}
@@ -689,7 +692,7 @@ export function PregnancyCalendarScreen() {
                 marginBottom="s"
               >
                 <Box flexDirection="row" alignItems="center" marginBottom="xs">
-                  <Text style={{ fontSize: 22, marginRight: 8 }}>{selectedWeekInfo.fruitEmoji}</Text>
+                  <PlantIcon size={22} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
                   <Box flex={1}>
                     <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
                       Baby is a {selectedWeekInfo.fruitName} ({selectedWeekInfo.babyLength}, {selectedWeekInfo.babyWeight})
@@ -704,12 +707,12 @@ export function PregnancyCalendarScreen() {
 
             {/* Distance to Goal */}
             <Box flexDirection="row" alignItems="center" marginTop="xs" marginBottom="m">
-              <Ionicons name="flag-outline" size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
+              <FlagIcon size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text variant="bodySmall" color="textSecondary">
                 {differenceInDays(calculatedDueDate, selectedDate) > 0
                   ? `${differenceInDays(calculatedDueDate, selectedDate)} days until Baby Arrival Goal`
                   : isSameDay(selectedDate, calculatedDueDate)
-                  ? '🎉 Due Date reached!'
+                  ? 'Due Date reached!'
                   : `${Math.abs(differenceInDays(calculatedDueDate, selectedDate))} days past due date`}
               </Text>
             </Box>
@@ -733,7 +736,7 @@ export function PregnancyCalendarScreen() {
                 paddingHorizontal="m"
                 borderRadius="m"
               >
-                <Ionicons name="sparkles" size={16} color={theme.colors.accent} style={{ marginRight: 6 }} />
+                <SparkleIcon size={16} color={theme.colors.accent} weight="fill" style={{ marginRight: 6 }} />
                 <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="accent">
                   Ask NurtureAI about Week {selectedInfo.week || currentWeek}
                 </Text>
@@ -747,10 +750,10 @@ export function PregnancyCalendarScreen() {
           <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
             <Box>
               <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
-                Clinical Milestones & Scans
+                Prenatal Milestones & Checkups
               </Text>
               <Text variant="caption" color="textMuted">
-                Key medical checkups throughout your 40 weeks
+                General prenatal checkup timeline — confirm your schedule with your provider
               </Text>
             </Box>
           </Box>
@@ -779,24 +782,13 @@ export function PregnancyCalendarScreen() {
               >
                 <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="xs">
                   <Box flexDirection="row" alignItems="center" flex={1} marginRight="s">
-                    <Ionicons
-                      name={
-                        isCompleted
-                          ? 'checkmark-circle'
-                          : isCurrent
-                          ? 'time'
-                          : 'radio-button-off'
-                      }
-                      size={18}
-                      color={
-                        isCompleted
-                          ? theme.colors.success
-                          : isCurrent
-                          ? theme.colors.primary
-                          : theme.colors.textMuted
-                      }
-                      style={{ marginRight: 6 }}
-                    />
+                    {isCompleted ? (
+                      <CheckCircleIcon size={18} color={theme.colors.success} weight="fill" style={{ marginRight: 6 }} />
+                    ) : isCurrent ? (
+                      <ClockIcon size={18} color={theme.colors.primary} weight="bold" style={{ marginRight: 6 }} />
+                    ) : (
+                      <CircleIcon size={18} color={theme.colors.textMuted} style={{ marginRight: 6 }} />
+                    )}
                     <Text
                       variant="body"
                       fontFamily="Inter_600SemiBold"

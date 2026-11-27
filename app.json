@@ -44,15 +44,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "NurtureAI needs access to your photos to log meals.",
-          "cameraPermission": "NurtureAI needs access to your camera to take meal photos."
+          "photosPermission": "NurtureAI accesses your selected meal photos and sends them securely to our cloud AI service to estimate nutrition and pregnancy food safety.",
+          "cameraPermission": "NurtureAI uses your camera to capture meal photos and send them securely to our cloud AI service for nutrition and pregnancy food-safety estimates."
         }
       ],
       "expo-image",
       [
         "expo-camera",
         {
-          "cameraPermission": "NurtureAI needs camera access to scan your meals."
+          "cameraPermission": "NurtureAI uses your camera to capture meal photos and send them securely to our cloud AI service for nutrition and pregnancy food-safety estimates."
         }
       ]
     ]

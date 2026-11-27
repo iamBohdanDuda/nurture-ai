@@ -7,7 +7,7 @@ import { chatService } from '../services/chatService';
 import { type ChatMessageUI } from '@/types/common';
 import { type ChatMessage } from '@/types/database';
 
-const AI_USER = { _id: 'nurtureai', name: 'NurtureAI', avatar: '🤱' };
+const AI_USER = { _id: 'nurtureai', name: 'NurtureAI' };
 const CURRENT_USER_ID = 'current-user';
 
 /**

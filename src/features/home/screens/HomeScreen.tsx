@@ -13,7 +13,7 @@ import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { getWeekInfo } from '@/utils/pregnancy';
 import { formatDate, getDueDate, getDueDateWeekRange } from '@/utils/date';
-import { Ionicons } from '@expo/vector-icons';
+import { CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, RulerIcon, SparkleIcon, XCircleIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 export function HomeScreen() {
@@ -104,7 +104,7 @@ export function HomeScreen() {
                 elevation: 1,
               }}
             >
-              <Ionicons name="calendar-outline" size={17} color={theme.colors.primary} style={{ marginRight: 6 }} />
+              <CalendarIcon size={17} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text variant="caption" fontFamily="Inter_600SemiBold" color="textPrimary">
                 Week {currentWeek}
               </Text>
@@ -199,9 +199,7 @@ export function HomeScreen() {
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 52, lineHeight: 62, textAlign: 'center' }}>
-                      {weekInfo.fruitEmoji}
-                    </Text>
+                    <PlantIcon size={52} color={theme.colors.primary} weight="fill" />
                   </LinearGradient>
                 </Box>
               </Box>
@@ -210,15 +208,19 @@ export function HomeScreen() {
               <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
                 Your baby is the size of a
               </Text>
-              <Text
-                variant="h2"
-                color="textPrimary"
-                fontFamily="Inter_700Bold"
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                justifyContent="center"
+                gap="xs"
                 marginTop="xs"
                 marginBottom="s"
               >
-                {weekInfo.fruitName}
-              </Text>
+                <PlantIcon size={20} color={theme.colors.primary} weight="fill" />
+                <Text variant="h2" color="textPrimary" fontFamily="Inter_700Bold">
+                  {weekInfo.fruitName}
+                </Text>
+              </Box>
 
               {/* Baby Measurements Row */}
               <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
@@ -230,9 +232,12 @@ export function HomeScreen() {
                   borderWidth={1}
                   borderColor="border"
                 >
-                  <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
-                    📏 {weekInfo.babyLength}
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <RulerIcon size={14} color={theme.colors.textPrimary} />
+                    <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+                      {weekInfo.babyLength}
+                    </Text>
+                  </Box>
                 </Box>
                 <Box
                   backgroundColor="warmSurfaceSoft"
@@ -242,9 +247,12 @@ export function HomeScreen() {
                   borderWidth={1}
                   borderColor="border"
                 >
-                  <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
-                    ⚖️ {weekInfo.babyWeight}
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="xs">
+                    <PersonIcon size={14} color={theme.colors.textPrimary} weight="fill" />
+                    <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+                      {weekInfo.babyWeight}
+                    </Text>
+                  </Box>
                 </Box>
               </Box>
 
@@ -338,7 +346,7 @@ export function HomeScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Ionicons name="water" size={17} color={theme.colors.info} />
+                  <DropIcon size={17} color={theme.colors.info} weight="fill" />
                 </Box>
                 <Touchable
                   onPress={addWater}
@@ -397,7 +405,7 @@ export function HomeScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Ionicons name="medkit" size={17} color={theme.colors.secondary} />
+                  <PillIcon size={17} color={theme.colors.secondary} weight="fill" />
                 </Box>
                 <Touchable
                   onPress={togglePrenatal}
@@ -413,10 +421,10 @@ export function HomeScreen() {
                     alignItems="center"
                     justifyContent="center"
                   >
-                    <Ionicons
-                      name="checkmark"
+                    <CheckIcon
                       size={15}
                       color={isPrenatalTaken ? '#FFFFFF' : theme.colors.secondary}
+                      weight="bold"
                     />
                   </Box>
                 </Touchable>
@@ -464,9 +472,9 @@ export function HomeScreen() {
                     alignItems="center"
                     justifyContent="center"
                   >
-                    <Ionicons name="restaurant" size={17} color={theme.colors.coral} />
+                    <ForkKnifeIcon size={17} color={theme.colors.coral} weight="fill" />
                   </Box>
-                  <Ionicons name="chevron-forward" size={15} color={theme.colors.textMuted} />
+                  <CaretRightIcon size={15} color={theme.colors.textMuted} weight="bold" />
                 </Box>
 
                 <Text variant="h3" color="textPrimary" marginTop="xs">
@@ -499,15 +507,15 @@ export function HomeScreen() {
           <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" rowGap="s" marginBottom="l">
             {[
               {
-                icon: 'chatbubble-ellipses' as const,
+                icon: ChatCircleDotsIcon,
                 title: 'Ask NurtureAI',
-                subtitle: 'Doula & Nutrition advice',
+                subtitle: 'AI wellness & nutrition info',
                 route: '/(tabs)/chat',
                 color: theme.colors.primary,
                 bg: theme.colors.primaryLight,
               },
               {
-                icon: 'camera' as const,
+                icon: CameraIcon,
                 title: 'Scan Meal',
                 subtitle: 'Instant safety check',
                 route: '/(tabs)/track?tab=meals',
@@ -515,7 +523,7 @@ export function HomeScreen() {
                 bg: theme.colors.secondaryLight,
               },
               {
-                icon: 'hand-left' as const,
+                icon: HandIcon,
                 title: 'Kick Counter',
                 subtitle: 'Record baby movement',
                 route: '/(tabs)/track?tab=kicks',
@@ -523,7 +531,7 @@ export function HomeScreen() {
                 bg: theme.colors.accentLight,
               },
               {
-                icon: 'fitness' as const,
+                icon: PersonIcon,
                 title: 'Weight & Body',
                 subtitle: 'Log pregnancy metrics',
                 route: '/(tabs)/track',
@@ -550,7 +558,7 @@ export function HomeScreen() {
                       marginBottom="s"
                       style={{ backgroundColor: action.bg }}
                     >
-                      <Ionicons name={action.icon} size={22} color={action.color} />
+                      <action.icon size={22} color={action.color} weight="fill" />
                     </Box>
                     <Text variant="label" fontFamily="Inter_600SemiBold">
                       {action.title}
@@ -589,7 +597,7 @@ export function HomeScreen() {
                   justifyContent="center"
                   marginRight="m"
                 >
-                  <Ionicons name="gift-outline" size={24} color={theme.colors.primary} />
+                  <GiftIcon size={24} color={theme.colors.primary} />
                 </Box>
                 <Box flex={1}>
                   <Text variant="caption" color="textMuted" style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>
@@ -601,7 +609,7 @@ export function HomeScreen() {
                       : 'Tap to configure'}
                   </Text>
                 </Box>
-                <Ionicons name="information-circle-outline" size={22} color={theme.colors.primary} />
+                <InfoIcon size={22} color={theme.colors.primary} />
               </Box>
             </Card>
           </Touchable>
@@ -631,12 +639,12 @@ export function HomeScreen() {
                   justifyContent="center"
                   marginRight="s"
                 >
-                  <Ionicons name="sparkles" size={18} color={theme.colors.primary} />
+                  <SparkleIcon size={18} color={theme.colors.primary} weight="fill" />
                 </Box>
                 <Text variant="h3">Due Date Guide</Text>
               </Box>
               <Touchable onPress={() => setShowDueModal(false)} hitSlop={10}>
-                <Ionicons name="close-circle" size={26} color={theme.colors.textMuted} />
+                <XCircleIcon size={26} color={theme.colors.textMuted} weight="fill" />
               </Touchable>
             </Box>
 
@@ -703,7 +711,7 @@ export function HomeScreen() {
                 alignItems="center"
               >
                 <Text variant="buttonSmall" color="textInverse">
-                  Understood 💕
+                  Understood
                 </Text>
               </Box>
             </Touchable>

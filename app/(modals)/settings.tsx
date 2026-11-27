@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
-import { Alert, Modal, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { Alert, Modal, Platform, ScrollView, Share, StyleSheet, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
-import { Ionicons } from '@expo/vector-icons';
+import { CalendarIcon, ExportIcon, GearIcon, ScalesIcon, SparkleIcon, UserIcon, XIcon } from 'phosphor-react-native';
+import { supabase } from '@/config/supabase';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
@@ -37,11 +38,74 @@ export default function SettingsScreen() {
   const initialStartDate = user?.pregnancy_start_date ? new Date(user.pregnancy_start_date) : new Date();
   const [selectedDate, setSelectedDate] = useState<Date>(initialStartDate);
   const [isSavingDate, setIsSavingDate] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportData = async () => {
+    if (!user?.id) return;
+    try {
+      setIsExporting(true);
+      const userId = user.id;
+      const [
+        profileRes,
+        memoryRes,
+        chatsRes,
+        chatHistoryRes,
+        hydrationRes,
+        symptomsRes,
+        mealsRes,
+        vitaminsRes,
+        weightRes,
+        kicksRes,
+      ] = await Promise.all([
+        supabase.from('users').select('*').eq('id', userId).maybeSingle(),
+        supabase.from('user_memory').select('*').eq('user_id', userId).maybeSingle(),
+        supabase.from('chats').select('*').eq('user_id', userId),
+        supabase.from('chat_history').select('*').eq('user_id', userId),
+        supabase.from('hydration_logs').select('*').eq('user_id', userId),
+        supabase.from('symptom_logs').select('*').eq('user_id', userId),
+        supabase.from('meal_logs').select('*').eq('user_id', userId),
+        supabase.from('vitamin_logs').select('*').eq('user_id', userId),
+        supabase.from('weight_logs').select('*').eq('user_id', userId),
+        supabase.from('kick_logs').select('*').eq('user_id', userId),
+      ]);
+
+      const exportPayload = {
+        exported_at: new Date().toISOString(),
+        profile: profileRes.data ?? null,
+        ai_memory: memoryRes.data ?? null,
+        chats: chatsRes.data ?? [],
+        chat_history: chatHistoryRes.data ?? [],
+        tracking_logs: {
+          hydration: hydrationRes.data ?? [],
+          symptoms: symptomsRes.data ?? [],
+          meals: mealsRes.data ?? [],
+          vitamins: vitaminsRes.data ?? [],
+          weight: weightRes.data ?? [],
+          kicks: kicksRes.data ?? [],
+        },
+      };
+
+      await Share.share({
+        title: 'NurtureAI Data Export',
+        message: JSON.stringify(exportPayload, null, 2),
+      });
+    } catch (err: any) {
+      Alert.alert('Export Failed', err?.message ?? 'Could not export your data right now.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleDeleteAccount = () => {
+    const storeName = Platform.OS === 'ios' ? 'Apple App Store' : 'Google Play';
+    const subWarning =
+      tier === 'premium'
+        ? `\n\nImportant: You currently have an active Nurture+ subscription. Deleting your app account does NOT cancel your ${storeName} billing—please cancel your subscription in ${storeName} settings.`
+        : `\n\nNote: If you have an active ${storeName} subscription, deleting your app account does not cancel store billing.`;
+
     Alert.alert(
       'Delete Account',
-      'Are you sure you want to delete your account? All your pregnancy tracking history, health metrics, and saved memory will be permanently removed. This action cannot be undone.',
+      `Are you sure you want to delete your account? All your pregnancy tracking history, chat history, and saved memory will be permanently removed. This action cannot be undone.${subWarning}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -120,7 +184,7 @@ export default function SettingsScreen() {
             justifyContent="center"
             marginRight="m"
           >
-            <Ionicons name="close" size={20} color={theme.colors.textPrimary} />
+            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
           </Box>
         </Touchable>
 
@@ -136,7 +200,7 @@ export default function SettingsScreen() {
             justifyContent="center"
             marginRight="s"
           >
-            <Ionicons name="settings" size={20} color={theme.colors.primary} />
+            <GearIcon size={20} color={theme.colors.primary} weight="fill" />
           </Box>
           <Box>
             <Text variant="h2" color="textPrimary">
@@ -169,7 +233,7 @@ export default function SettingsScreen() {
               justifyContent="center"
               marginRight="s"
             >
-              <Ionicons name="calendar" size={18} color={theme.colors.accent} />
+              <CalendarIcon size={18} color={theme.colors.accent} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
@@ -239,7 +303,7 @@ export default function SettingsScreen() {
               justifyContent="center"
               marginRight="s"
             >
-              <Ionicons name="person" size={18} color={theme.colors.primary} />
+              <UserIcon size={18} color={theme.colors.primary} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
@@ -341,14 +405,14 @@ export default function SettingsScreen() {
               justifyContent="center"
               marginRight="s"
             >
-              <Ionicons name="sparkles" size={18} color={theme.colors.coral} />
+              <SparkleIcon size={18} color={theme.colors.coral} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
                 Subscription Plan
               </Text>
               <Text variant="caption" color="textMuted">
-                Unlock clinical AI and meal scanning
+                Unlock unlimited AI companion & meal scanning
               </Text>
             </Box>
           </Box>
@@ -393,6 +457,72 @@ export default function SettingsScreen() {
             variant={tier === 'premium' ? 'outline' : 'primary'}
             size="sm"
           />
+        </Card>
+
+        {/* Legal, Privacy & Data Card */}
+        <Card variant="elevated" style={styles.card}>
+          <Box flexDirection="row" alignItems="center" marginBottom="m">
+            <Box
+              width={34}
+              height={34}
+              borderRadius="full"
+              backgroundColor="secondaryLight"
+              alignItems="center"
+              justifyContent="center"
+              marginRight="s"
+            >
+              <ScalesIcon size={18} color={theme.colors.secondary} weight="fill" />
+            </Box>
+            <Box>
+              <Text variant="h3" color="textPrimary">
+                Privacy, Legal & Data
+              </Text>
+              <Text variant="caption" color="textMuted">
+                Policies, disclaimers & data portability
+              </Text>
+            </Box>
+          </Box>
+
+          <Box gap="s" marginBottom="m">
+            <Button
+              title="Export My Data (JSON)"
+              onPress={handleExportData}
+              loading={isExporting}
+              variant="outline"
+              size="sm"
+            />
+          </Box>
+
+          <Box gap="xs">
+            {[
+              { label: 'Terms of Service', doc: 'terms' },
+              { label: 'Privacy Policy', doc: 'privacy' },
+              { label: 'Medical & AI Disclaimer', doc: 'disclaimer' },
+              { label: 'Open Source Licenses', doc: 'licenses' },
+            ].map((item) => (
+              <Touchable
+                key={item.doc}
+                onPress={() => router.push(`/(modals)/legal?doc=${item.doc}`)}
+              >
+                <Box
+                  backgroundColor="mainBackground"
+                  borderRadius="m"
+                  paddingHorizontal="m"
+                  paddingVertical="s"
+                  borderWidth={1}
+                  borderColor="border"
+                  flexDirection="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                >
+                  <Text variant="bodySmall" color="textPrimary" fontFamily="Inter_600SemiBold">
+                    {item.label}
+                  </Text>
+                  <ExportIcon size={15} color={theme.colors.textMuted} />
+                </Box>
+              </Touchable>
+            ))}
+          </Box>
         </Card>
 
         {/* Account Actions */}
@@ -454,7 +584,7 @@ export default function SettingsScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Ionicons name="close" size={18} color={theme.colors.textPrimary} />
+                  <XIcon size={18} color={theme.colors.textPrimary} weight="bold" />
                 </Box>
               </Touchable>
             </Box>

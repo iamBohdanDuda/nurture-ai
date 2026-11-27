@@ -14,7 +14,7 @@ import {
 import { Box, Text } from '@/theme/restyleComponents';
 import { useTheme } from '@shopify/restyle';
 import { type Theme, GRADIENTS } from '@/theme/theme';
-import { Ionicons } from '@expo/vector-icons';
+import { BookmarkSimpleIcon, CheckIcon, InfoIcon, NotePencilIcon, PencilSimpleIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MarkdownMessage } from './MarkdownMessage';
 
@@ -132,7 +132,7 @@ export function UserMemoryModal({
                 colors={GRADIENTS.primary}
                 style={styles.headerIconContainer}
               >
-                <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+                <SparkleIcon size={18} color="#FFFFFF" weight="fill" />
               </LinearGradient>
               <Box marginLeft="s">
                 <Text variant="h3" color="textPrimary" style={{ fontSize: 17, lineHeight: 22 }}>
@@ -149,7 +149,7 @@ export function UserMemoryModal({
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               style={styles.closeButton}
             >
-              <Ionicons name="close" size={22} color={theme.colors.textMuted} />
+              <XIcon size={22} color={theme.colors.textMuted} weight="bold" />
             </TouchableOpacity>
           </Box>
 
@@ -170,8 +170,7 @@ export function UserMemoryModal({
               }}
             >
               <Box flexDirection="row" alignItems="flex-start">
-                <Ionicons
-                  name="information-circle-outline"
+                <InfoIcon
                   size={18}
                   color={theme.colors.primary}
                   style={{ marginRight: 8, marginTop: 1 }}
@@ -236,7 +235,7 @@ export function UserMemoryModal({
                         <ActivityIndicator size="small" color="#FFFFFF" />
                       ) : (
                         <>
-                          <Ionicons name="checkmark" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                          <CheckIcon size={16} color="#FFFFFF" weight="bold" style={{ marginRight: 6 }} />
                           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                             Save Notes
                           </Text>
@@ -265,7 +264,7 @@ export function UserMemoryModal({
                   justifyContent="center"
                   marginBottom="m"
                 >
-                  <Ionicons name="bookmark-outline" size={28} color={theme.colors.primary} />
+                  <BookmarkSimpleIcon size={28} color={theme.colors.primary} />
                 </Box>
                 <Text variant="h3" color="textPrimary" style={{ fontSize: 17 }} marginBottom="xs">
                   No notes saved yet
@@ -288,7 +287,7 @@ export function UserMemoryModal({
                     colors={GRADIENTS.primary}
                     style={styles.gradientButton}
                   >
-                    <Ionicons name="create-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <NotePencilIcon size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                     <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
                       Add Notes Manually
                     </Text>
@@ -322,7 +321,7 @@ export function UserMemoryModal({
                     onPress={() => setIsEditing(true)}
                     style={[styles.btnSecondary, { borderColor: theme.colors.primary }]}
                   >
-                    <Ionicons name="pencil" size={14} color={theme.colors.primary} style={{ marginRight: 6 }} />
+                    <PencilSimpleIcon size={14} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
                     <Text variant="bodySmall" color="primary" fontWeight="700">
                       Edit Notes
                     </Text>
@@ -332,7 +331,7 @@ export function UserMemoryModal({
                     onPress={handleClear}
                     style={styles.btnClear}
                   >
-                    <Ionicons name="trash-outline" size={15} color={theme.colors.errorDark || '#E53E3E'} style={{ marginRight: 4 }} />
+                    <TrashIcon size={15} color={theme.colors.errorDark || '#E53E3E'} style={{ marginRight: 4 }} />
                     <Text style={{ color: theme.colors.errorDark || '#E53E3E', fontSize: 13, fontWeight: '600' }}>
                       Clear Memory
                     </Text>
