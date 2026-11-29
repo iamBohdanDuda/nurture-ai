@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useAuthStore } from '@/stores/authStore';
+import * as Linking from 'expo-linking';
 import { authService } from '../services/authService';
 
 export function useAuth() {
@@ -60,6 +61,44 @@ export function useAuth() {
     }
   }, [setSession]);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    try {
+      setLocalLoading(true);
+      setError(null);
+      await authService.resetPasswordForEmail(email, Linking.createURL('/reset-password'));
+    } catch (err: any) {
+      let message = err.message ?? 'Unable to send password reset email';
+      if (err.message?.toLowerCase().includes('rate limit') || err.status === 429) {
+        message = 'Too many reset emails have been requested. Please wait before trying again.';
+      } else if (err.message === 'Network request failed') {
+        message = 'Network request failed. Please check your internet connection and try again.';
+      }
+      setError(message);
+      throw err;
+    } finally {
+      setLocalLoading(false);
+    }
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    try {
+      setLocalLoading(true);
+      setError(null);
+      return await authService.updatePassword(newPassword);
+    } catch (err: any) {
+      let message = err.message ?? 'Unable to update password';
+      if (err.message?.toLowerCase().includes('rate limit') || err.status === 429) {
+        message = 'Too many attempts. Please wait before trying again.';
+      } else if (err.message === 'Network request failed') {
+        message = 'Network request failed. Please check your internet connection and try again.';
+      }
+      setError(message);
+      throw err;
+    } finally {
+      setLocalLoading(false);
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await authService.signOut();
@@ -89,6 +128,8 @@ export function useAuth() {
     loading,
     signIn,
     signUp,
+    requestPasswordReset,
+    updatePassword,
     signOut,
     deleteAccount,
     clearError: () => setError(null),

@@ -54,6 +54,11 @@ export default function ProfileScreen() {
 
   const isPremium = tier === 'premium';
 
+  const handleSignOut = async () => {
+    await signOut();
+    router.replace('/(auth)/login');
+  };
+
   const menuItems = [
     { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
     { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
@@ -308,7 +313,7 @@ export default function ProfileScreen() {
         </Box>
 
         {/* Sign Out */}
-        <Touchable onPress={signOut} activeScale={0.97}>
+        <Touchable onPress={handleSignOut} activeScale={0.97}>
           <Box
             alignItems="center"
             paddingVertical="m"

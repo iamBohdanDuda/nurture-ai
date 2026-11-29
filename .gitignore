@@ -10,6 +10,8 @@ web-build/
 *.apk
 *.aab
 *.ipa
+ios/
+android/
 
 # Environment & Secrets
 .env

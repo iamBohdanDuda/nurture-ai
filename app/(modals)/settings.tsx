@@ -529,8 +529,8 @@ export default function SettingsScreen() {
         <Box marginTop="s" gap="s">
           <Button
             title="Sign Out"
-            onPress={() => {
-              signOut();
+            onPress={async () => {
+              await signOut();
               router.replace('/(auth)/login');
             }}
             variant="ghost"

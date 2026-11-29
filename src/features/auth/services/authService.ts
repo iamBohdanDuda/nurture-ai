@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Linking from 'expo-linking';
 import { supabase, invokeFunction } from '@/config/supabase';
 import { type User } from '@/types/database';
 import { useChatStore } from '@/stores/chatStore';
@@ -36,6 +37,68 @@ export const authService = {
     });
     if (error) throw error;
     return data;
+  },
+
+  async resetPasswordForEmail(email: string, redirectTo: string) {
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    return data;
+  },
+
+  async updatePassword(newPassword: string) {
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Finishes recovery with a local-only sign-out, which also works without a network connection. */
+  async finishPasswordRecovery() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    await this.clearLocalData();
+  },
+
+  /** Exchanges the supported Supabase recovery callback credentials for a session. */
+  async completeRecoveryFromUrl(url: string) {
+    const { queryParams } = Linking.parse(url);
+    const hash = url.split('#')[1] ?? '';
+    const fragmentParams = new URLSearchParams(hash);
+    const getParam = (key: string) => {
+      const queryValue = queryParams?.[key];
+      return Array.isArray(queryValue) ? queryValue[0] : queryValue ?? fragmentParams.get(key) ?? undefined;
+    };
+
+    const code = getParam('code');
+    const callbackError = getParam('error_description') ?? getParam('error');
+    if (callbackError) throw new Error(callbackError);
+
+    const tokenHash = getParam('token_hash');
+    const type = getParam('type');
+    const accessToken = getParam('access_token');
+    const refreshToken = getParam('refresh_token');
+
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error) throw error;
+      return data;
+    }
+
+    if (tokenHash && type === 'recovery') {
+      const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+      if (error) throw error;
+      return data;
+    }
+
+    if (accessToken && refreshToken) {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (error) throw error;
+      return data;
+    }
+
+    throw new Error('This password reset link is invalid or incomplete. Please request a new link.');
   },
 
   async signOut() {
@@ -92,7 +155,13 @@ export const authService = {
     // A killed earlier attempt already created the row. Update it instead: upsert would need
     // UPDATE on id/email, which clients don't have (20260807000002_lock_users_billing_columns).
     if (error?.code === '23505') {
-      const { id, email, ...fields } = profile;
+      const { id } = profile;
+      const fields = {
+        first_name: profile.first_name,
+        pregnancy_start_date: profile.pregnancy_start_date,
+        blood_type: profile.blood_type,
+        emergency_contact: profile.emergency_contact,
+      };
       return this.updateUserProfile(id, fields);
     }
     if (error) throw error;

@@ -17,7 +17,10 @@ DDL lives in `supabase/migrations/`, and its versions match the remote history e
 - `ai_usage`: `user_id`, `week_start` (Monday), `messages`. Users can read it but not write it; bumped by the `increment_ai_usage()` SECURITY DEFINER function, which chat-orchestrator calls to enforce the free weekly limit.
 
 ## Users & Profiles
-- `users`: `id` (references auth.users), `email`, `first_name`, `pregnancy_start_date` (local `yyyy-MM-dd`), `blood_type`, `emergency_contact`, `subscription_tier`, `created_at`
+- `users`: `id` (references auth.users), `email`, `first_name`, `pregnancy_start_date` (local `yyyy-MM-dd`), `blood_type`, `emergency_contact`, `subscription_tier`, `accepted_terms_at`, `accepted_privacy_at`, `accepted_health_ai_consent_at`, `age_confirmed_at`, `legal_policy_version`, `created_at`
 - `subscription_tier` is not used for access decisions. RevenueCat entitlements are the source of truth (the client checks any active entitlement; the server checks via the REST API with `REVENUECAT_SECRET_KEY`).
 
-Note: RLS is on for every table (`auth.uid() = user_id`, or `= id` for users); the only exception is `domain_knowledge`, which is public read-only by design. `user_memory` and `chat_history` reference `public.users`, which cascades from `auth.users`. Account deletion goes through the `delete-account` edge function (service role, `auth.admin.deleteUser`).
+## Rate Limiting
+- `edge_rate_limits`: `id`, `user_id` (references `auth.users` with `ON DELETE CASCADE`), `endpoint`, `requested_at`. RLS is enabled with no client policies; only the `check_rate_limit(p_endpoint, p_max_requests, p_window_seconds)` `SECURITY DEFINER` function (executable by `authenticated`) reads/writes it.
+
+Note: RLS is on for every table (`auth.uid() = user_id`, or `= id` for users); exceptions are `domain_knowledge` (public read-only by design) and `edge_rate_limits` (no client RLS policies, `SECURITY DEFINER` access only). `user_memory` and `chat_history` reference `public.users`, which cascades from `auth.users`. Account deletion goes through the `delete-account` edge function (service role, `auth.admin.deleteUser`).

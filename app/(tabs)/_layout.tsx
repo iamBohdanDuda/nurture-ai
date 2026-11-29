@@ -1,12 +1,25 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { ChartLineUpIcon, ChatCircleDotsIcon, HouseIcon, UserIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { BlurView } from 'expo-blur';
 import { Platform, View, StyleSheet } from 'react-native';
 import { type Theme } from '@/theme/theme';
+import { useAuthStore } from '@/stores/authStore';
 
 export default function TabLayout() {
   const theme = useTheme<Theme>();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hasCompletedOnboarding = useAuthStore((s) => s.hasCompletedOnboarding);
+
+  // Auth guard: never render the authenticated tabs for a signed-out or
+  // not-yet-onboarded user. Any sign-out / session loss bounces to login.
+  if (!isAuthenticated) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  if (!hasCompletedOnboarding) {
+    return <Redirect href="/(auth)/onboarding" />;
+  }
 
   return (
     <Tabs
