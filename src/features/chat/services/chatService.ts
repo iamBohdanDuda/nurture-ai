@@ -149,13 +149,17 @@ export const chatService = {
    */
   async deleteChat(userId: string, chatId: string): Promise<void> {
     console.log(`[DB: chatService] DELETE chat: ${chatId}`);
-    await this.deleteLocalChat(userId, chatId);
+    const { error } = await supabase
+      .from('chats')
+      .delete()
+      .eq('id', chatId)
+      .eq('user_id', userId);
 
-    try {
-      await supabase.from('chats').delete().eq('id', chatId);
-    } catch (err: any) {
-      console.warn('[ChatService] Remote delete notice:', err?.message || err);
+    if (error) {
+      throw new Error(`Could not delete the chat: ${error.message}`);
     }
+
+    await this.deleteLocalChat(userId, chatId);
   },
 
   /**
@@ -265,22 +269,87 @@ export const chatService = {
       .map((m) => ({ role: m.role, content: m.content }));
     const healthContext = await trackingService.getAggregatedAIContext(userId);
 
-    const result = await invokeFunction<{ reply: string; tool_call_hint: string | null }>('chat-orchestrator', {
+    const result = await invokeFunction<{
+      reply: string;
+      tool_call_hint: string | null;
+      suggested_questions?: string[];
+    }>('chat-orchestrator', {
       messages: history,
       health_context: healthContext,
       utc_offset_minutes: -new Date().getTimezoneOffset(),
       provider,
       model,
     });
-    return this.saveAndReturnAIResponse(userId, chatId, result.reply, result.tool_call_hint ?? undefined);
+    return this.saveAndReturnAIResponse(
+      userId,
+      chatId,
+      result.reply,
+      result.tool_call_hint ?? undefined,
+      result.suggested_questions
+    );
   },
 
   /**
-   * Save AI response to DB and return ChatMessage object with toolCallHint.
+   * Replace the latest user turn: delete it and the reply after it, then send `content`
+   * (the same text to regenerate, new text to edit and resubmit).
    */
-  async saveAndReturnAIResponse(userId: string, chatId: string, content: string, toolCallHint?: string): Promise<ChatMessage> {
+  async regenerateMessage(
+    userId: string,
+    chatId: string,
+    content: string,
+    provider: string = 'gemini',
+    model?: string
+  ): Promise<ChatMessage> {
+    const messages = await this.getMessages(userId, chatId, AI_HISTORY_LIMIT);
+    const targetIndex = messages.findIndex((message) => message.role === 'user');
+    if (targetIndex < 0) {
+      throw new Error('Could not find a message to regenerate.');
+    }
+
+    // getMessages is newest-first: index 0 through the latest user turn is replaced.
+    const discardedMessages = messages.slice(0, targetIndex + 1);
+    const discardedIds = discardedMessages
+      .map((message) => message.id)
+      .filter((id) => !id.startsWith('user-') && !id.startsWith('ai-'));
+
+    if (discardedIds.length > 0) {
+      const { error } = await supabase
+        .from('chat_history')
+        .delete()
+        .in('id', discardedIds)
+        .eq('chat_id', chatId)
+        .eq('user_id', userId);
+
+      if (error) {
+        throw new Error(`Could not reset the chat branch: ${error.message}`);
+      }
+    }
+
+    const localMessages = await this.getLocalMessages(chatId);
+    const discardedLocalIds = new Set(discardedMessages.map((message) => message.id));
+    await AsyncStorage.setItem(
+      `${LOCAL_MESSAGES_KEY_PREFIX}${chatId}`,
+      JSON.stringify(
+        localMessages.filter((message) => !discardedLocalIds.has(message.id))
+      )
+    );
+
+    return this.sendMessage(userId, chatId, content, undefined, provider, model);
+  },
+
+  /**
+   * Save AI response to DB and return ChatMessage object with toolCallHint and follow-up questions.
+   */
+  async saveAndReturnAIResponse(
+    userId: string,
+    chatId: string,
+    content: string,
+    toolCallHint?: string,
+    suggestedQuestions?: string[]
+  ): Promise<ChatMessage> {
     console.log(`[DB: chatService] saveAndReturnAIResponse (chatId: ${chatId}, toolHint: ${toolCallHint || 'none'})`);
 
+    const questions = suggestedQuestions?.length ? suggestedQuestions : null;
     let finalMsg: ChatMessage = {
       id: `ai-${Date.now()}`,
       user_id: userId,
@@ -289,6 +358,7 @@ export const chatService = {
       content,
       image_url: null,
       tool_call_hint: toolCallHint ?? null,
+      suggested_questions: questions,
       created_at: new Date().toISOString(),
     };
 
@@ -302,12 +372,15 @@ export const chatService = {
           content,
           image_url: null,
           tool_call_hint: toolCallHint ?? null,
+          suggested_questions: questions,
         })
         .select()
         .single();
 
       if (!error && data) {
         finalMsg = data;
+      } else if (error) {
+        console.warn('[ChatService] save AI response failed:', error.message);
       }
     } catch (err: any) {
       console.warn('[ChatService] save AI response remote insert error:', err?.message || err);

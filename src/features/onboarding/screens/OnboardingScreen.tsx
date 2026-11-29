@@ -105,7 +105,7 @@ export function OnboardingScreen() {
       complete();
       router.replace('/(tabs)/home');
     } catch (err: any) {
-      console.error('Onboarding completion failed:', err);
+      console.warn('Onboarding completion failed:', err);
       Alert.alert('Could not finish setup', err?.message ?? 'Please check your connection and try again.');
     }
   };
@@ -435,17 +435,26 @@ export function OnboardingScreen() {
         gap="m"
       >
         {currentStep > 0 && (
-          <Box flex={1}>
-            <Button title="Back" onPress={handleBack} variant="ghost" />
+          <Box flex={1} style={{ minWidth: 0 }}>
+            <Button title="Back" onPress={handleBack} variant="ghost" size="lg" />
           </Box>
         )}
-        <Box flex={currentStep > 0 ? 1 : undefined} width={currentStep === 0 ? '100%' : undefined}>
+        <Box
+          flex={currentStep > 0 ? 1 : undefined}
+          width={currentStep === 0 ? '100%' : undefined}
+          style={{ minWidth: 0 }}
+        >
           <Touchable
             onPress={isLastStep ? handleComplete : handleNext}
             disabled={!canProceed}
             activeScale={0.97}
+            width="100%"
+            style={{ width: '100%' }}
           >
-            <Box style={{ overflow: 'hidden', borderRadius: 16, opacity: canProceed ? 1 : 0.5 }}>
+            <Box
+              width="100%"
+              style={{ overflow: 'hidden', borderRadius: 16, opacity: canProceed ? 1 : 0.5 }}
+            >
               <GradientButton preset="primary" height={56} borderRadius={16}>
                 <Text variant="button" color="textInverse">
                   {isLastStep ? "Let's Go!" : 'Continue'}

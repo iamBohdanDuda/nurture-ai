@@ -1,12 +1,49 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { ChartLineUpIcon, ChatCircleDotsIcon, HouseIcon, UserIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
-import { BlurView } from 'expo-blur';
 import { Platform, View, StyleSheet } from 'react-native';
 import { type Theme } from '@/theme/theme';
+import { useAuthStore } from '@/stores/authStore';
+
+// Phosphor glyphs as template PNGs (regenerate with `node scripts/build-tab-icons.mjs`).
+const TAB_ICONS = {
+  home: { default: require('../../assets/tab-icons/home.png'), selected: require('../../assets/tab-icons/home-fill.png') },
+  chat: { default: require('../../assets/tab-icons/chat.png'), selected: require('../../assets/tab-icons/chat-fill.png') },
+  track: { default: require('../../assets/tab-icons/track.png'), selected: require('../../assets/tab-icons/track-fill.png') },
+  profile: { default: require('../../assets/tab-icons/profile.png'), selected: require('../../assets/tab-icons/profile-fill.png') },
+};
 
 export default function TabLayout() {
   const theme = useTheme<Theme>();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hasCompletedOnboarding = useAuthStore((s) => s.hasCompletedOnboarding);
+
+  // Auth guard: never render the authenticated tabs for a signed-out or
+  // not-yet-onboarded user. Any sign-out / session loss bounces to login.
+  if (!isAuthenticated) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  if (!hasCompletedOnboarding) {
+    return <Redirect href="/(auth)/onboarding" />;
+  }
+
+  // iOS: the system tab bar (UITabBarController), which iOS 26 renders as Liquid Glass with
+  // lensing and the morphing selection. Unselected colors are left to the system so they adapt
+  // to whatever content is behind the glass.
+  if (Platform.OS === 'ios') {
+    return (
+      <NativeTabs tintColor={theme.colors.primary}>
+        {(Object.keys(TAB_ICONS) as (keyof typeof TAB_ICONS)[]).map((name) => (
+          <NativeTabs.Trigger key={name} name={name}>
+            <NativeTabs.Trigger.Icon src={TAB_ICONS[name]} renderingMode="template" />
+            <NativeTabs.Trigger.Label>{TAB_LABELS[name]}</NativeTabs.Trigger.Label>
+          </NativeTabs.Trigger>
+        ))}
+      </NativeTabs>
+    );
+  }
 
   return (
     <Tabs
@@ -19,12 +56,10 @@ export default function TabLayout() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: Platform.OS === 'ios' ? 86 : 68,
-          paddingBottom: Platform.OS === 'ios' ? 26 : 10,
+          height: 68,
+          paddingBottom: 10,
           paddingTop: 8,
-          backgroundColor: Platform.OS === 'ios'
-            ? 'transparent'
-            : theme.colors.surfaceFrosted,
+          backgroundColor: theme.colors.surfaceFrosted,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.border,
           elevation: 8,
@@ -33,24 +68,9 @@ export default function TabLayout() {
           shadowOffset: { width: 0, height: -3 },
           shadowRadius: 10,
         },
-        tabBarBackground: () =>
-          Platform.OS === 'ios' ? (
-            <BlurView
-              tint="light"
-              intensity={95}
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: 'rgba(250, 247, 242, 0.72)' },
-              ]}
-            />
-          ) : (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: theme.colors.surfaceFrosted },
-              ]}
-            />
-          ),
+        tabBarBackground: () => (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.surfaceFrosted }]} />
+        ),
         tabBarLabelStyle: {
           fontFamily: 'Inter_600SemiBold',
           fontSize: 11,
@@ -65,7 +85,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="home"
         options={{
-          title: 'Home',
+          title: TAB_LABELS.home,
           tabBarIcon: ({ color, focused }) => (
             <HouseIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
@@ -74,7 +94,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="chat"
         options={{
-          title: 'Chat',
+          title: TAB_LABELS.chat,
           tabBarIcon: ({ color, focused }) => (
             <ChatCircleDotsIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
@@ -83,7 +103,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="track"
         options={{
-          title: 'Track',
+          title: TAB_LABELS.track,
           tabBarIcon: ({ color, focused }) => (
             <ChartLineUpIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
@@ -92,7 +112,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: TAB_LABELS.profile,
           tabBarIcon: ({ color, focused }) => (
             <UserIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
           ),
@@ -101,3 +121,5 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const TAB_LABELS = { home: 'Home', chat: 'Chat', track: 'Track', profile: 'Profile' };

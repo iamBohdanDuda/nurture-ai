@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { theme } from '@/theme';
 import { queryClient } from '@/services/api';
 import { useRevenueCat } from '@/hooks/useRevenueCat';
+import { usePasswordRecovery } from '@/features/auth/hooks/usePasswordRecovery';
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -13,6 +14,7 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   useRevenueCat();
+  usePasswordRecovery();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

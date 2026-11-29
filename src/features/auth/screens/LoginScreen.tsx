@@ -96,6 +96,17 @@ export function LoginScreen() {
           }
         />
 
+        <Touchable
+          onPress={() => router.push('/(auth)/forgot-password')}
+          accessibilityRole="link"
+          accessibilityLabel="Forgot password?"
+          style={{ alignSelf: 'flex-end', marginBottom: 16 }}
+        >
+          <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
+            Forgot Password?
+          </Text>
+        </Touchable>
+
         <Button
           title="Sign In"
           onPress={handleLogin}

@@ -12,6 +12,9 @@ interface AuthState {
   isLoading: boolean;
   hasCompletedOnboarding: boolean;
   avatarUri: string | null;
+  isPasswordRecovery: boolean;
+  isPasswordRecoveryReady: boolean;
+  recoveryError: string | null;
 
   // Actions
   setUser: (user: User) => void;
@@ -19,6 +22,9 @@ interface AuthState {
   setLoading: (loading: boolean) => void;
   setOnboardingComplete: (complete: boolean) => void;
   setAvatarUri: (avatarUri: string | null) => void;
+  setPasswordRecovery: (value: boolean) => void;
+  setPasswordRecoveryReady: (value: boolean) => void;
+  setRecoveryError: (error: string | null) => void;
   signOut: () => void;
 }
 
@@ -31,6 +37,9 @@ export const useAuthStore = create<AuthState>()(
       isLoading: true,
       hasCompletedOnboarding: false,
       avatarUri: null,
+      isPasswordRecovery: false,
+      isPasswordRecoveryReady: false,
+      recoveryError: null,
 
       setUser: (user) => set({ user, isAuthenticated: true }),
 
@@ -47,6 +56,13 @@ export const useAuthStore = create<AuthState>()(
 
       setAvatarUri: (avatarUri) => set({ avatarUri }),
 
+      setPasswordRecovery: (isPasswordRecovery) =>
+        set({ isPasswordRecovery, isPasswordRecoveryReady: false, recoveryError: null }),
+
+      setPasswordRecoveryReady: (isPasswordRecoveryReady) => set({ isPasswordRecoveryReady }),
+
+      setRecoveryError: (recoveryError) => set({ recoveryError }),
+
       signOut: () =>
         set({
           user: null,
@@ -54,6 +70,9 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           hasCompletedOnboarding: false,
           avatarUri: null,
+          isPasswordRecovery: false,
+          isPasswordRecoveryReady: false,
+          recoveryError: null,
         }),
     }),
     {
