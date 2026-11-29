@@ -12,7 +12,7 @@ DDL lives in `supabase/migrations/`, and its versions match the remote history e
 
 ## Chat & Memory Tables
 - `chats`: `id`, `user_id`, `title`, `created_at`, `updated_at`
-- `chat_history`: `id`, `user_id`, `chat_id`, `role` (`user` | `assistant`), `content`, `image_url`, `tool_call_hint`, `created_at`
+- `chat_history`: `id`, `user_id`, `chat_id`, `role` (`user` | `assistant`), `content`, `image_url`, `tool_call_hint`, `suggested_questions` (TEXT[], follow-up buttons; added 2026-11-29), `created_at`
 - `user_memory`: `user_id` (PK), `markdown_summary`, `last_updated`. The AI appends via the `remember_fact` tool (sections: Profile, Medical & Safety, Preferences & Lifestyle, Ongoing Symptoms); users edit it in UserMemoryModal.
 - `ai_usage`: `user_id`, `week_start` (Monday), `messages`. Users can read it but not write it; bumped by the `increment_ai_usage()` SECURITY DEFINER function, which chat-orchestrator calls to enforce the free weekly limit.
 
