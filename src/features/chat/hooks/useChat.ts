@@ -1,4 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/services/api';
 import { useChatStore } from '@/stores/chatStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -21,6 +23,7 @@ function toUIMessage(dbMsg: ChatMessage): ChatMessageUI {
     user: dbMsg.role === 'assistant' ? AI_USER : { _id: CURRENT_USER_ID },
     image: dbMsg.image_url ?? undefined,
     toolCallHint: dbMsg.tool_call_hint ?? undefined,
+    suggestedQuestions: dbMsg.suggested_questions ?? undefined,
   };
 }
 
@@ -30,6 +33,7 @@ function toUIMessage(dbMsg: ChatMessage): ChatMessageUI {
  */
 export function useChat() {
   const userId = useAuthStore((s) => s.user?.id);
+  const queryClient = useQueryClient();
   const isPremium = useSubscriptionStore((s) => s.isPremium);
   const {
     isStreaming,
@@ -56,13 +60,11 @@ export function useChat() {
   const updateUserMemoryMutation = useUpdateUserMemory();
   const isMidSendRef = useRef(false);
 
-  // Sync messages when activeChatId or dbMessages changes
+  // Sync messages when activeChatId or dbMessages changes. While a chat is still loading the
+  // list is empty, so the loader shows instead of the previous chat's messages.
   useEffect(() => {
-    if (!activeChatId) {
-      setLocalMessages([]);
-    } else if (dbMessages && !isMidSendRef.current) {
-      setLocalMessages(dbMessages.map(toUIMessage));
-    }
+    if (isMidSendRef.current) return;
+    setLocalMessages(activeChatId && dbMessages ? dbMessages.map(toUIMessage) : []);
   }, [activeChatId, dbMessages]);
 
   // Sync memory markdown
@@ -75,12 +77,97 @@ export function useChat() {
   const showSuggestions = localMessages.length === 0 && !isLoadingHistory;
 
   /**
+   * Replace the latest user turn (and its reply) with `content` and ask again.
+   * Same text = regenerate; new text = edit and resubmit.
+   */
+  const handleRegenerate = useCallback(
+    async (content: string) => {
+      if (!activeChatId || isStreaming || isMidSendRef.current) return;
+
+      const thinkingMsg: ChatMessageUI = {
+        _id: `thinking-${Date.now()}`,
+        text: '',
+        createdAt: new Date(),
+        user: AI_USER,
+        pending: true,
+      };
+
+      setLocalMessages((prev) => {
+        const latestUser = prev.findIndex((message) => message.user._id === CURRENT_USER_ID);
+        if (latestUser < 0) return [thinkingMsg, ...prev];
+        return [thinkingMsg, { ...prev[latestUser], text: content }, ...prev.slice(latestUser + 1)];
+      });
+      setStreaming(true);
+      isMidSendRef.current = true;
+
+      try {
+        const aiResponse = await chatService.regenerateMessage(
+          userId || 'current-user',
+          activeChatId,
+          content,
+          selectedProvider,
+          selectedModel
+        );
+
+        incrementMessageCount();
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.chatMessages(userId || 'current-user', activeChatId, 0),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.chats(userId || 'current-user'),
+        });
+        const aiMsg = toUIMessage(aiResponse);
+
+        setLocalMessages((prev) => {
+          const withoutPending = prev.filter((message) => !message.pending);
+          return [aiMsg, ...withoutPending];
+        });
+      } catch (error: any) {
+        console.error('[useChat] handleRegenerate error:', error?.message || error);
+        // Refetch while isMidSendRef is still set: the cache gets the real DB state,
+        // and the sync doesn't wipe the error bubble added below.
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.chatMessages(userId || 'current-user', activeChatId, 0),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.chats(userId || 'current-user'),
+          }),
+        ]);
+        const errorMsg: ChatMessageUI = {
+          _id: `error-${Date.now()}`,
+          text: "I'm sorry, I couldn't process your message. Please try again.",
+          createdAt: new Date(),
+          user: AI_USER,
+        };
+        setLocalMessages((prev) => [
+          errorMsg,
+          ...prev.filter((item) => !item.pending),
+        ]);
+      } finally {
+        setStreaming(false);
+        isMidSendRef.current = false;
+      }
+    },
+    [
+      activeChatId,
+      isStreaming,
+      incrementMessageCount,
+      userId,
+      selectedModel,
+      selectedProvider,
+      setStreaming,
+      queryClient,
+    ]
+  );
+
+  /**
    * Send a message. Handles optimistic UI, limit checks, and AI response.
    */
   const handleSend = useCallback(
     async (messages: ChatMessageUI[]) => {
       const message = messages[0];
-      if (!message) return;
+      if (!message || isMidSendRef.current || isStreaming) return;
 
       console.log('[useChat] handleSend called:', message.text?.substring(0, 50));
 
@@ -99,7 +186,15 @@ export function useChat() {
         image: message.image,
       };
 
-      setLocalMessages((prev) => [userMsg, ...prev]);
+      const thinkingMsg: ChatMessageUI = {
+        _id: `thinking-${Date.now()}`,
+        text: '',
+        createdAt: new Date(),
+        user: AI_USER,
+        pending: true,
+      };
+
+      setLocalMessages((prev) => [thinkingMsg, userMsg, ...prev]);
       setStreaming(true);
       isMidSendRef.current = true;
       console.log('[useChat] Streaming set to true, calling sendMessage...');
@@ -136,7 +231,10 @@ export function useChat() {
 
         // Add AI response to local state
         const aiMsg = toUIMessage(aiResponse);
-        setLocalMessages((prev) => [aiMsg, ...prev]);
+        setLocalMessages((prev) => [
+          aiMsg,
+          ...prev.filter((item) => !item.pending),
+        ]);
       } catch (error: any) {
         console.error('[useChat] handleSend error:', error?.message || error);
         // Add error message
@@ -148,19 +246,20 @@ export function useChat() {
           createdAt: new Date(),
           user: AI_USER,
         };
-        setLocalMessages((prev) => [errorMsg, ...prev]);
+        setLocalMessages((prev) => [
+          errorMsg,
+          ...prev.filter((item) => !item.pending),
+        ]);
       } finally {
         setStreaming(false);
         console.log('[useChat] Streaming set to false');
-        // Allow DB sync to overwrite after a short delay so our local AI message renders first
-        setTimeout(() => {
-          isMidSendRef.current = false;
-        }, 2000);
+        // The post-send refetch lands after this and replaces the optimistic messages with DB rows.
+        isMidSendRef.current = false;
       }
 
       return { blocked: false };
     },
-    [userId, isPremium, canSendMessage, incrementMessageCount, setStreaming, sendMessageMutation, selectedProvider, selectedModel, activeChatId, setActiveChatId]
+    [userId, isPremium, canSendMessage, incrementMessageCount, setStreaming, sendMessageMutation, selectedProvider, selectedModel, activeChatId, setActiveChatId, isStreaming]
   );
 
   /**
@@ -192,6 +291,7 @@ export function useChat() {
     setSelectedProvider,
     isSending: sendMessageMutation.isPending,
     handleSend,
+    handleRegenerate,
     handleSuggestedQuestion,
     canSendMessage: isPremium || canSendMessage(),
     chats: chats ?? [],

@@ -55,6 +55,7 @@ export interface ChatMessageUI {
   provider?: AIProvider;
   model?: AIModel | string;
   toolCallHint?: string;
+  suggestedQuestions?: string[];
 }
 
 // Pregnancy
