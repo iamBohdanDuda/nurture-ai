@@ -164,14 +164,26 @@ export function MealScanner() {
           </Text>
         </Box>
         <Box flexDirection="row" gap="s">
-          <Touchable onPress={pickImage} activeScale={0.95} disabled={isAnalyzing}>
+          <Touchable
+            onPress={pickImage}
+            activeScale={0.95}
+            disabled={isAnalyzing}
+            accessibilityRole="button"
+            accessibilityLabel="Choose meal photo"
+          >
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
               <GradientButton preset="coral" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
                 <ImagesIcon size={20} color="#FFFFFF" weight="fill" />
               </GradientButton>
             </Box>
           </Touchable>
-          <Touchable onPress={openCamera} activeScale={0.95} disabled={isAnalyzing}>
+          <Touchable
+            onPress={openCamera}
+            activeScale={0.95}
+            disabled={isAnalyzing}
+            accessibilityRole="button"
+            accessibilityLabel="Open meal camera"
+          >
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
               <GradientButton preset="lavender" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
                 <Box flexDirection="row" alignItems="center">
@@ -447,7 +459,11 @@ export function MealScanner() {
                       <Text variant="h3">Analyzing nutrition & safety...</Text>
                     </Box>
                   ) : (
-                    <Touchable onPress={takePicture}>
+                    <Touchable
+                      onPress={takePicture}
+                      accessibilityRole="button"
+                      accessibilityLabel="Take meal photo"
+                    >
                       <Box
                         width={80}
                         height={80}

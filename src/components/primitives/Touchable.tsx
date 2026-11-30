@@ -27,7 +27,7 @@ export function Touchable({
   children,
   style,
   hitSlop,
-  ...boxProps
+  ...pressableProps
 }: TouchableProps) {
   const scale = useSharedValue(1);
 
@@ -43,6 +43,27 @@ export function Touchable({
     scale.value = withSpring(1, { damping: 15, stiffness: 150 });
   };
 
+  // Accessibility props land on the Pressable, not on the inner Box: a label on a
+  // non-actionable child is never announced as the control's name. Route the whole
+  // accessibility surface (label, role, state, hint, value, aria-*) there.
+  const boxProps: BoxProps = {};
+  const a11yProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(pressableProps)) {
+    if (
+      key === 'testID' ||
+      key === 'accessible' ||
+      key === 'importantForAccessibility' ||
+      key === 'focusable' ||
+      key.startsWith('accessibility') ||
+      key.startsWith('onAccessibility') ||
+      key.startsWith('aria')
+    ) {
+      a11yProps[key] = value;
+    } else {
+      (boxProps as Record<string, unknown>)[key] = value;
+    }
+  }
+
   return (
     <AnimatedPressable
       onPress={onPress}
@@ -50,6 +71,7 @@ export function Touchable({
       onPressOut={handlePressOut}
       disabled={disabled}
       hitSlop={hitSlop}
+      {...a11yProps}
       style={[animatedStyle, { opacity: disabled ? 0.5 : 1 }, style]}
     >
       <Box {...boxProps}>{children}</Box>

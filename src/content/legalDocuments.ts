@@ -1,6 +1,6 @@
 export type LegalDocumentKey = 'terms' | 'privacy' | 'disclaimer' | 'licenses';
 
-export const LEGAL_POLICY_VERSION = '2026-11-27';
+export const LEGAL_POLICY_VERSION = '2026-11-29';
 
 export interface LegalSection {
   heading: string;
@@ -106,7 +106,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
   licenses: {
     key: 'licenses',
     title: 'Open Source Licenses',
-    lastUpdated: 'November 27, 2026',
+    lastUpdated: 'November 29, 2026',
     summary:
       'NurtureAI is built with open-source software. We gratefully acknowledge the following libraries and their licenses.',
     sections: [
@@ -121,6 +121,10 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       {
         heading: 'State, Data & Backend SDKs',
         body: '• @supabase/supabase-js (MIT License)\n• @tanstack/react-query (MIT License)\n• zustand (MIT License)\n• zod (MIT License)\n• date-fns (MIT License)\n• react-native-purchases (MIT License)',
+      },
+      {
+        heading: 'Testing & Development Tooling',
+        body: '• Jest, jest-expo & @types/jest (MIT License)\n• @testing-library/react-native (MIT License)\n• react-test-renderer (MIT License)\n• Deno (MIT License)',
       },
     ],
   },

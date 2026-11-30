@@ -88,6 +88,9 @@ export function VitaminChecklist() {
               <Touchable
                 style={{ flex: 1 }}
                 onPress={() => handleToggle(vit.id, vit.name)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isTaken }}
+                accessibilityLabel={vit.name}
               >
                 <Box
                   flexDirection="row"
@@ -129,7 +132,13 @@ export function VitaminChecklist() {
               </Touchable>
 
               {isCustom && (
-                <Touchable onPress={() => removeCustomVitamin(vit.id)} hitSlop={8} style={{ marginLeft: 8 }}>
+                <Touchable
+                  onPress={() => removeCustomVitamin(vit.id)}
+                  hitSlop={8}
+                  style={{ marginLeft: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${vit.name}`}
+                >
                   <Box
                     padding="s"
                     backgroundColor="coralLight"

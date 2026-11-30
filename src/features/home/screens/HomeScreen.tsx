@@ -85,7 +85,8 @@ export function HomeScreen() {
           <Touchable
             onPress={() => router.push('/(modals)/calendar' as any)}
             activeScale={0.92}
-            accessibilityLabel="View pregnancy calendar"
+            accessibilityRole="button"
+            accessibilityLabel={`Week ${currentWeek}, view pregnancy calendar`}
           >
             <Box
               flexDirection="row"
@@ -352,7 +353,8 @@ export function HomeScreen() {
                   onPress={addWater}
                   activeScale={0.88}
                   hitSlop={8}
-                  accessibilityLabel="Add 250ml water"
+                  accessibilityRole="button"
+                  accessibilityLabel="Add 250 ml water"
                 >
                   <Box
                     backgroundColor="mintLight"

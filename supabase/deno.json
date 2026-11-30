@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["deno.window", "deno.unstable"]
+  },
+  "test": {
+    "include": ["functions/**/*.test.ts", "tests/**/*.test.ts"]
+  },
+  "lint": {
+    "include": ["functions/", "tests/"]
+  }
+}

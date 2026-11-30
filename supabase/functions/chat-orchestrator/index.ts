@@ -2,6 +2,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { checkRateLimit, corsHeaders, corsHeadersFor, gemini, getCaller, isPremium, json, sanitizeInput, weeklyUsage } from '../_shared/auth.ts';
 import { MEMORY_SECTIONS, URGENT_NOTICE, addFact, isUrgent, pickModel } from './helpers.ts';
+import { parseGeminiReply, parseOpenAIReply } from './parsers.ts';
 
 const DEFAULT_GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
 const OPENAI_COMPATIBLE: Record<string, { url: string; key?: string }> = {
@@ -177,9 +178,7 @@ async function chatGemini(model: string, system: string, history: Turn[], ctx: C
     const calls = parts.filter((p) => p.functionCall);
 
     if (!calls.length) {
-      const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim();
-      if (!text) throw new Error(`Gemini returned no text (finishReason: ${candidate?.finishReason})`);
-      return candidate.finishReason === 'MAX_TOKENS' ? `${text}…` : text;
+      return parseGeminiReply(candidate);
     }
 
     // Answer every call in the turn; Gemini rejects a reply that skips one.
@@ -216,9 +215,7 @@ async function chatOpenAICompatible(provider: string, model: string, system: str
     const choice = data.choices?.[0];
     const msg = choice?.message;
     if (!msg?.tool_calls?.length) {
-      const text = String(msg?.content ?? '').trim();
-      if (!text) throw new Error(`${provider} returned no text`);
-      return choice.finish_reason === 'length' ? `${text}…` : text;
+      return parseOpenAIReply(choice, provider);
     }
 
     messages.push(msg);

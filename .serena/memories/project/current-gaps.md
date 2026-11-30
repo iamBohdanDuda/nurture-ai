@@ -10,7 +10,7 @@ Most findings were resolved on 2026-10-23. What's left is listed under "Open".
 - Calendar dots (`PregnancyCalendarScreen.tsx` `logged_at?.startsWith(dateStr)`) compare a UTC ISO string to a local date, so late-evening logs land on the next day.
 - On-device log history is capped at 500 per type (`trackingStore.ts` MAX_LOGS). The calendar and averages only see the device copy, never server history.
 - Chat titles are fixed at creation (first 30 chars). The local title logic in `chatService.sendMessage` never reaches the server row.
-- No test runner. Only `chat-orchestrator/helpers.test.ts` (run with `node`). Decided 2026-10-23: add jest-expo only when there's more logic worth covering.
+- Test suites exist now (added 2026-11-29 on branch `test/robust-coverage`): Jest for app/store/service code, Deno for edge functions, pgTAP for the local database (`npm run test:db` needs Docker). Screen-level UI coverage is still thin: the chat, home, calendar, paywall and settings screens have no tests; the auth screens (login, register, forgot/reset password) and onboarding are covered. The pgTAP database suite runs green (259 assertions across two files, verified against the local Postgres-only stack with no GoTrue container); it needs Docker, and a developer must re-run it after touching the migrations or the RLS policies.
 
 ## Kept on purpose (decisions)
 - `reminders`/`domain_knowledge` tables, `src/config/notifications.ts`, `expo-notifications`: unused but kept for a planned reminders/RAG feature (user decision 2026-10-23).

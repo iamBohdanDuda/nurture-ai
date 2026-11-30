@@ -61,7 +61,13 @@ export function WaterTracker() {
         </Box>
 
         {/* Add button with ring */}
-        <Touchable onPress={handleAddWater} hitSlop={10} activeScale={0.9}>
+        <Touchable
+          onPress={handleAddWater}
+          hitSlop={10}
+          activeScale={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Add 250 ml water"
+        >
           <ProgressRing
             progress={progress}
             size={64}
