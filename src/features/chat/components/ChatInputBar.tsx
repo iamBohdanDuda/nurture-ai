@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, TextInput, Pressable } from 'react-native';
+import { View, StyleSheet, TextInput, Pressable, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@shopify/restyle';
-import { ArrowUpIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 interface ChatInputBarProps {
@@ -12,6 +12,10 @@ interface ChatInputBarProps {
   onSend: () => void;
   disabled: boolean;
   isSending: boolean;
+  inputRef?: React.Ref<TextInput>;
+  /** Editing an earlier message: shows a banner; sending resubmits it. */
+  isEditing?: boolean;
+  onCancelEdit?: () => void;
 }
 
 /**
@@ -23,12 +27,24 @@ export function ChatInputBar({
   onSend,
   disabled,
   isSending,
+  inputRef,
+  isEditing,
+  onCancelEdit,
 }: ChatInputBarProps) {
   const theme = useTheme<Theme>();
   const canSend = text.trim().length > 0 && !isSending && !disabled;
 
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.container}>
+      {isEditing && (
+        <View style={styles.editBanner}>
+          <PencilSimpleIcon size={14} color={theme.colors.primary} />
+          <Text style={[styles.editText, { color: theme.colors.primary }]}>Editing message</Text>
+          <Pressable onPress={onCancelEdit} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel editing">
+            <XIcon size={16} color={theme.colors.textMuted} />
+          </Pressable>
+        </View>
+      )}
       <View
         style={[
           styles.inputRow,
@@ -47,6 +63,7 @@ export function ChatInputBar({
       >
         {/* Text only: the chat model never receives images; meal photos go through the Meal Scanner */}
         <TextInput
+          ref={inputRef}
           value={text}
           onChangeText={onChangeText}
           placeholder={
@@ -105,6 +122,18 @@ export function ChatInputBar({
 }
 
 const styles = StyleSheet.create({
+  editBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingBottom: 6,
+  },
+  editText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+  },
   container: {
     paddingHorizontal: 12,
     paddingVertical: 8,

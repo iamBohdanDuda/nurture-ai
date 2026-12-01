@@ -20,12 +20,59 @@ export function pickModel(
 export const MEMORY_SECTIONS = ['Profile', 'Medical & Safety', 'Preferences & Lifestyle', 'Ongoing Symptoms'];
 const MEMORY_PLACEHOLDERS = ['', 'No history yet.', 'No notes recorded yet.'];
 
+function factKey(line: string): string {
+  return line
+    .trim()
+    .replace(/^[-*]\s+/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/, '')
+    .toLowerCase();
+}
+
+/** Removes repeated bullet facts within the same memory section. */
+export function dedupeFacts(notes: string): string {
+  if (MEMORY_PLACEHOLDERS.includes(notes.trim())) return notes.trim();
+
+  const seen = new Set<string>();
+  let section = '';
+  return notes
+    .split('\n')
+    .filter((line) => {
+      const heading = /^##\s+(.+)$/.exec(line.trim());
+      if (heading) {
+        section = heading[1].toLowerCase();
+        return true;
+      }
+
+      if (!/^\s*[-*]\s+/.test(line)) return true;
+      const key = `${section}\n${factKey(line)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join('\n');
+}
+
+const MAX_FACT_CHARS = 300;
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+const FENCE_TAGS = /<\s*\/?\s*(user_notes|health_context)\s*>/gi;
+
+/** Wraps untrusted text in a tag the prompt calls data; strips our tags so the text can't close it early. */
+export function fenceData(tag: 'user_notes' | 'health_context', text: string): string {
+  return `<${tag}>\n${text.replace(FENCE_TAGS, '')}\n</${tag}>`;
+}
+
 /**
  * Appends one bullet under `## section`, optionally dropping the first bullet that
  * contains `replaces`. Append-only by design: one bad model call can't wipe the notes.
  */
-export function addFact(notes: string, section: string, fact: string, replaces?: string): string {
-  const lines = MEMORY_PLACEHOLDERS.includes(notes.trim()) ? [] : notes.trim().split('\n');
+export function addFact(notes: string, section: string, rawFact: string, rawReplaces?: string): string {
+  // One line, bounded: notes go into the system prompt, so a fact must not add headings or prompt sections.
+  const fact = oneLine(rawFact).slice(0, MAX_FACT_CHARS);
+  const replaces = rawReplaces === undefined ? undefined : oneLine(rawReplaces);
+  const cleanedNotes = dedupeFacts(notes);
+  const lines = MEMORY_PLACEHOLDERS.includes(cleanedNotes) ? [] : cleanedNotes.trim().split('\n');
 
   if (replaces?.trim()) {
     const i = lines.findIndex((l) => l.trim().startsWith('-') && l.includes(replaces.trim()));
@@ -39,6 +86,14 @@ export function addFact(notes: string, section: string, fact: string, replaces?:
     lines.push(header);
     h = lines.length - 1;
   }
+
+  const normalizedFact = factKey(`- ${fact}`);
+  const sectionEnd = lines.findIndex((line, i) => i > h && /^##\s+/.test(line.trim()));
+  const existingFacts = lines.slice(h + 1, sectionEnd < 0 ? undefined : sectionEnd);
+  if (existingFacts.some((line) => /^\s*[-*]\s+/.test(line) && factKey(line) === normalizedFact)) {
+    return lines.join('\n');
+  }
+
   let end = h + 1;
   while (end < lines.length && !lines[end].startsWith('## ')) end++;
   while (end > h + 1 && lines[end - 1].trim() === '') end--;
@@ -69,3 +124,83 @@ export function isUrgent(text: string): boolean {
 
 export const URGENT_NOTICE =
   '**What you describe can be a warning sign in pregnancy. Please contact your healthcare provider now, or call your local emergency number if it feels severe.**';
+
+// ---------------------------------------------------------------------------
+// Reply parsing — the model is asked for {"answer", "suggested_questions"}
+// ---------------------------------------------------------------------------
+
+export const MAX_QUESTIONS = 3;
+const MAX_QUESTION_CHARS = 120;
+
+export interface Reply {
+  answer: string;
+  suggestedQuestions: string[];
+}
+
+/** Accepts a parsed object only when it has a usable answer; questions are cleaned, never trusted. */
+function asReply(value: unknown): Reply | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.answer !== 'string' || !record.answer.trim()) return null;
+  const suggestedQuestions = Array.isArray(record.suggested_questions)
+    ? record.suggested_questions
+        .filter((q): q is string => typeof q === 'string')
+        .map((q) => {
+          const clean = q.trim();
+          return clean.length > MAX_QUESTION_CHARS ? `${clean.slice(0, MAX_QUESTION_CHARS - 1)}…` : clean;
+        })
+        .filter(Boolean)
+        .filter((q, i, all) => all.indexOf(q) === i)
+        .slice(0, MAX_QUESTIONS)
+    : [];
+  return { answer: record.answer.trim(), suggestedQuestions };
+}
+
+/**
+ * Turns the model's text into an answer + follow-up questions. Tolerates code fences and
+ * prose around the JSON, and salvages a partial answer when the output was cut off.
+ * The UI must never receive raw JSON, so anything unparseable is treated as plain text.
+ */
+export function parseReply(text: string): Reply {
+  const raw = text.trim();
+  const unfenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const firstBrace = raw.indexOf('{');
+  const lastBrace = raw.lastIndexOf('}');
+
+  const candidates = [raw, unfenced];
+  if (firstBrace >= 0 && lastBrace > firstBrace) candidates.push(raw.slice(firstBrace, lastBrace + 1));
+  for (const candidate of candidates) {
+    try {
+      let parsed: unknown = JSON.parse(candidate);
+      if (typeof parsed === 'string') parsed = JSON.parse(parsed); // provider double-encoded the JSON
+      const reply = asReply(parsed);
+      if (reply) return reply;
+    } catch {
+      // try the next shape
+    }
+  }
+
+  // Truncated JSON (hit max output tokens): keep the part of the answer that made it.
+  if (firstBrace >= 0) {
+    const partial = raw.slice(firstBrace);
+    const match = /"answer"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(partial);
+    if (match) {
+      let answer: string;
+      try {
+        answer = JSON.parse(`"${match[1]}"`);
+      } catch {
+        answer = match[1].replace(/\\(.)/g, '$1'); // lone trailing escape from the cut
+      }
+      answer = answer.trim();
+      if (answer) {
+        const closed = partial[match.index + match[0].length] === '"';
+        return { answer: closed ? answer : `${answer}…`, suggestedQuestions: [] };
+      }
+    }
+  }
+
+  // A reply object we could not use is not an answer: fail the request instead of showing raw JSON.
+  if (unfenced.startsWith('{') || /"answer"\s*:/.test(unfenced)) return { answer: '', suggestedQuestions: [] };
+
+  return { answer: raw, suggestedQuestions: [] };
+}

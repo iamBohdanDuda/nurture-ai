@@ -1,5 +1,6 @@
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ActivityIndicator, Alert, Modal, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { View, StyleSheet, ActivityIndicator, Alert, Modal, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, type TextInput } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { GiftedChat, Message, type IMessage } from 'react-native-gifted-chat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
@@ -8,15 +9,16 @@ import { router } from 'expo-router';
 import { Box, Text } from '@/theme/restyleComponents';
 import { ChatBubble } from '../components/ChatBubble';
 import { ChatInputBar } from '../components/ChatInputBar';
-import { TypingIndicator } from '../components/TypingIndicator';
 import { SuggestedQuestions } from '../components/SuggestedQuestions';
+import { MessageActionMenu, type BubbleRect, type MessageMenuAction, type MessageMenuTarget } from '../components/MessageActionMenu';
 import { MessageLimitBanner } from '../components/MessageLimitBanner';
 import { AIProviderSelector } from '../components/AIProviderSelector';
 import { UserMemoryModal } from '../components/UserMemoryModal';
 import { useChat } from '../hooks/useChat';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { type ChatMessageUI } from '@/types/common';
-import { ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, HeartIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
+import { ArrowsClockwiseIcon, ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, CopyIcon, HeartIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
+import { type AnimatedList } from 'react-native-gifted-chat/src/MessagesContainer/types';
 
 const CURRENT_USER_ID = 'current-user';
 
@@ -36,6 +38,7 @@ function toGiftedMessage(msg: ChatMessageUI): IMessage {
     image: msg.image,
     pending: msg.pending,
     toolCallHint: msg.toolCallHint,
+    suggestedQuestions: msg.suggestedQuestions,
   } as any;
 }
 
@@ -55,6 +58,7 @@ export function ChatScreen() {
     selectedModel,
     setSelectedProvider,
     handleSend,
+    handleRegenerate,
     handleSuggestedQuestion,
     canSendMessage,
     chats,
@@ -69,11 +73,42 @@ export function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [isChatListVisible, setChatListVisible] = useState(false);
   const [isMemoryModalVisible, setMemoryModalVisible] = useState(false);
+  const [messageAction, setMessageAction] = useState<MessageMenuTarget | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const inputRef = useRef<TextInput>(null);
+  const messagesListRef = useRef<AnimatedList<IMessage>>(null!);
+  // Set on send; once the reply lands, the user's message is scrolled to the top of the screen.
+  const scrollToReplyRef = useRef(false);
 
-  const giftedMessages = messages.map(toGiftedMessage);
+  // Newest first: the list is inverted.
+  const giftedMessages = useMemo(() => messages.map(toGiftedMessage), [messages]);
+  const latestUserMessageId = giftedMessages.find((m) => m.user._id === CURRENT_USER_ID)?._id;
+
+  const startReplyAnchor = useCallback(() => {
+    scrollToReplyRef.current = true;
+    messagesListRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
+
+  const cancelEdit = useCallback(() => {
+    setIsEditing(false);
+    setInputText('');
+  }, []);
+
+  // An edit belongs to the chat it started in.
+  useEffect(() => {
+    setIsEditing(false);
+  }, [activeChatId]);
 
   const onSend = useCallback(() => {
     if (!inputText.trim()) return;
+
+    if (isEditing) {
+      setIsEditing(false);
+      setInputText('');
+      startReplyAnchor();
+      handleRegenerate(inputText.trim());
+      return;
+    }
 
     const msg: ChatMessageUI = {
       _id: `input-${Date.now()}`,
@@ -83,12 +118,60 @@ export function ChatScreen() {
     };
 
     handleSend([msg]);
+    startReplyAnchor();
     setInputText('');
-  }, [inputText, handleSend]);
+  }, [inputText, isEditing, handleSend, handleRegenerate, startReplyAnchor]);
+
+  const onSuggestedQuestion = useCallback((question: string) => {
+    startReplyAnchor();
+    handleSuggestedQuestion(question);
+  }, [handleSuggestedQuestion, startReplyAnchor]);
+
+  const onLongPressMessage = useCallback((message: IMessage, rect: BubbleRect) => {
+    setMessageAction({ message, rect });
+  }, []);
+
+  const messageActions: MessageMenuAction[] = [];
+  if (messageAction) {
+    const { message } = messageAction;
+    messageActions.push({
+      label: 'Copy',
+      icon: CopyIcon,
+      onPress: () => {
+        setMessageAction(null);
+        void Clipboard.setStringAsync(message.text);
+      },
+    });
+    // Latest message only: editing or regenerating replaces that turn and its reply.
+    if (message._id === latestUserMessageId && canSendMessage && !isStreaming) {
+      messageActions.push(
+        {
+          label: 'Edit',
+          icon: PencilSimpleIcon,
+          onPress: () => {
+            setMessageAction(null);
+            setIsEditing(true);
+            setInputText(message.text);
+            // ponytail: wait for the menu's fade-out; focusing under a closing Modal is ignored on iOS
+            setTimeout(() => inputRef.current?.focus(), 250);
+          },
+        },
+        {
+          label: 'Regenerate response',
+          icon: ArrowsClockwiseIcon,
+          onPress: () => {
+            setMessageAction(null);
+            startReplyAnchor();
+            handleRegenerate(message.text);
+          },
+        }
+      );
+    }
+  }
 
   const renderFooter = useCallback(() => {
-    return <TypingIndicator isVisible={isStreaming} />;
-  }, [isStreaming]);
+    return null;
+  }, []);
 
   // Message limit as percentage for inline progress
   const limitPercent = isPremium ? 100 : Math.min(100, (weeklyMessageCount / weeklyMessageLimit) * 100);
@@ -145,9 +228,12 @@ export function ChatScreen() {
   }, [isLoadingHistory, theme.colors.primary, theme.colors.shadow, theme.colors.border]);
 
   return (
-    <KeyboardAvoidingView 
-      style={{ flex: 1 }} 
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // The input bar already pads by insets.bottom (tab bar + home indicator), which the keyboard
+      // covers; without this the bar floats that far above the keyboard.
+      keyboardVerticalOffset={Platform.OS === 'ios' ? -insets.bottom : 0}
     >
       <Box flex={1} backgroundColor="mainBackground">
         {/* Serene Maternal Header */}
@@ -340,12 +426,16 @@ export function ChatScreen() {
 
       {/* Suggested Questions (shown when no messages) */}
       <SuggestedQuestions
-        onSelect={handleSuggestedQuestion}
+        onSelect={onSuggestedQuestion}
         visible={showSuggestions}
       />
 
       {/* Chat Messages */}
       <GiftedChat
+        messagesContainerRef={messagesListRef}
+        // The screen's KeyboardAvoidingView already moves the list and the input bar (which lives
+        // outside GiftedChat); a second avoider inside GiftedChat pushed the list off screen.
+        keyboardAvoidingViewProps={{ enabled: false }}
         messages={giftedMessages}
         user={{ _id: CURRENT_USER_ID }}
         renderMessage={(props) => (
@@ -363,7 +453,14 @@ export function ChatScreen() {
             }}
           />
         )}
-        renderBubble={(props) => <ChatBubble {...props} />}
+        renderBubble={(props) => (
+          <ChatBubble
+            {...props}
+            isLatest={props.currentMessage?._id === giftedMessages[0]?._id}
+            onQuestionPress={canSendMessage ? onSuggestedQuestion : undefined}
+            onLongPressAt={onLongPressMessage}
+          />
+        )}
         renderFooter={renderFooter}
         renderChatEmpty={renderEmpty}
         renderInputToolbar={() => null}
@@ -373,6 +470,22 @@ export function ChatScreen() {
             messages.length === 0
               ? { flexGrow: 1, justifyContent: 'center' }
               : { paddingTop: 8, paddingBottom: 16 },
+          onContentSizeChange: () => {
+            // Reply (or error) replaced the thinking bubble: index 0 is the reply, index 1 the user's message.
+            if (!scrollToReplyRef.current || giftedMessages.length < 2 || giftedMessages[0].pending) return;
+            scrollToReplyRef.current = false;
+            // Next frame, so the reply cell's layout is measured. viewPosition 1 = top edge of the
+            // viewport in an inverted list; RN clamps to the bottom when the reply is short.
+            requestAnimationFrame(() => {
+              messagesListRef.current?.scrollToIndex({ index: 1, viewPosition: 1, animated: false });
+            });
+          },
+          onScrollToIndexFailed: ({ index, averageItemLength }) => {
+            messagesListRef.current?.scrollToOffset({
+              offset: Math.max(0, index * averageItemLength),
+              animated: true,
+            });
+          },
         }}
         minInputToolbarHeight={0}
         renderAvatar={(props) => {
@@ -398,14 +511,24 @@ export function ChatScreen() {
         }}
       />
 
+      <MessageActionMenu
+        target={messageAction}
+        actions={messageActions}
+        onClose={() => setMessageAction(null)}
+      />
+
       {/* Custom Input Bar */}
-      <Box style={{ paddingBottom: Math.max(insets.bottom, 12) + (Platform.OS === 'ios' ? 70 : 80) }}>
+      {/* iOS native tabs report the tab bar inside insets.bottom; Android's JS tab bar doesn't. */}
+      <Box style={{ paddingBottom: Platform.OS === 'ios' ? insets.bottom + 8 : Math.max(insets.bottom, 12) + 80 }}>
         <ChatInputBar
           text={inputText}
           onChangeText={setInputText}
           onSend={onSend}
           disabled={!canSendMessage}
-          isSending={isSending}
+          isSending={isSending || isStreaming}
+          inputRef={inputRef}
+          isEditing={isEditing}
+          onCancelEdit={cancelEdit}
         />
       </Box>
 
@@ -601,7 +724,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 32,
-    transform: [{ scaleY: -1 }], // GiftedChat inverts the list
+    // gifted-chat renders the empty state inside the flipped list without flipping it back.
+    transform: [{ scaleY: -1 }],
   },
   avatarContainer: {
     width: 36,

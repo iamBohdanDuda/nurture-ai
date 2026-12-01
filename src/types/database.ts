@@ -105,6 +105,7 @@ export interface Database {
           content: string;
           image_url: string | null;
           tool_call_hint?: string | null;
+          suggested_questions?: string[] | null;
           created_at: string;
         };
         Insert: {
@@ -115,6 +116,7 @@ export interface Database {
           content: string;
           image_url?: string | null;
           tool_call_hint?: string | null;
+          suggested_questions?: string[] | null;
           created_at?: string;
         };
         Update: {
@@ -125,6 +127,7 @@ export interface Database {
           content?: string;
           image_url?: string | null;
           tool_call_hint?: string | null;
+          suggested_questions?: string[] | null;
           created_at?: string;
         };
         Relationships: [];

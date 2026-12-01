@@ -19,7 +19,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
   terms: {
     key: 'terms',
     title: 'Terms of Service',
-    lastUpdated: 'November 27, 2026',
+    lastUpdated: 'November 29, 2026',
     summary:
       'These Terms govern your use of the NurtureAI mobile application, AI wellness features, and Nurture+ subscriptions.',
     sections: [
@@ -112,7 +112,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
     sections: [
       {
         heading: 'Core Framework & Runtime',
-        body: '• Expo SDK & Expo Router (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
+        body: '• Expo SDK & Expo Router (MIT License)\n• expo-clipboard (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
       },
       {
         heading: 'UI, Icons & Typography',
