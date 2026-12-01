@@ -79,6 +79,18 @@ Type checks run with:
 npm run typecheck
 ```
 
+### Tests
+
+```bash
+npm test                # Jest: app, store, service and component tests
+npm run test:coverage   # the same suite with a coverage report
+npm run test:edge       # Deno: edge-function helper and parser tests
+npm run check:edge      # Deno: type-check the edge functions
+npm run test:db         # pgTAP: local Supabase database tests (needs Docker)
+```
+
+Jest and the edge tests need no running services — Supabase is mocked, and Deno resolves its pinned dependencies from the local cache (one download on a cold cache). The database suite starts an isolated local Supabase stack, applies the checked-in migrations and rolls back its fixtures; it exits with a "not run" message when Docker is unavailable. Exit codes: `0` passed, `1` failed, `2` skipped (Docker or the Supabase CLI unavailable) — treat `2` as a skip, not a failure.
+
 ---
 
 ## What this project demonstrates

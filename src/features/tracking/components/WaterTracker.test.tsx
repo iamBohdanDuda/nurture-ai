@@ -1,0 +1,60 @@
+import React from 'react';
+import { Alert } from 'react-native';
+import { WaterTracker } from './WaterTracker';
+import { trackingService } from '../services/trackingService';
+import { useAuthStore } from '@/stores/authStore';
+import { useTrackingStore } from '@/stores/trackingStore';
+import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
+
+jest.mock('../services/trackingService', () => ({
+  trackingService: { logWater: jest.fn() },
+}));
+
+const logWater = trackingService.logWater as jest.Mock;
+
+describe('WaterTracker', () => {
+  beforeEach(() => {
+    useAuthStore.setState(useAuthStore.getInitialState(), true);
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
+    useAuthStore.setState({ user: { id: 'user-1' } as never });
+    logWater.mockResolvedValue({ id: 'water-1' });
+  });
+
+  it('updates local hydration only after the server save succeeds', async () => {
+    let finishSave: (value: { id: string }) => void = () => {};
+    logWater.mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
+    const screen = await renderWithProviders(<WaterTracker />);
+    expect(screen.getByText('0 / 2000 ml · 0 glasses')).toBeTruthy();
+
+    const pressed = fireEvent.press(screen.getByRole('button', { name: 'Add 250 ml water' }));
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+    expect(useTrackingStore.getState().hydrationLogs).toHaveLength(0);
+
+    finishSave({ id: 'water-1' });
+    await pressed;
+
+    await waitFor(() => expect(screen.getByText('250 / 2000 ml · 1 glasses')).toBeTruthy());
+    expect(logWater).toHaveBeenCalledWith('user-1', 250);
+    expect(useTrackingStore.getState().hydrationLogs).toHaveLength(1);
+  });
+
+  it('does not count a glass and explains the failure when saving fails', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    logWater.mockRejectedValue(new Error('offline'));
+    const screen = await renderWithProviders(<WaterTracker />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Add 250 ml water' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Not saved', expect.stringContaining('Could not save')));
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+    expect(useTrackingStore.getState().hydrationLogs).toHaveLength(0);
+  });
+
+  it('does not create unowned local logs without a signed-in user', async () => {
+    useAuthStore.setState({ user: null });
+    const screen = await renderWithProviders(<WaterTracker />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add 250 ml water' }));
+    expect(logWater).not.toHaveBeenCalled();
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+  });
+});

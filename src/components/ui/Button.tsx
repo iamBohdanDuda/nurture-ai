@@ -53,6 +53,8 @@ export function Button({
       onPress={onPress}
       disabled={disabled || loading}
       activeScale={0.97}
+      accessibilityRole="button"
+      accessibilityLabel={loading ? 'Loading...' : title}
     >
       <Box
         backgroundColor={bg}

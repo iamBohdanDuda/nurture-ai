@@ -1,5 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { checkRateLimit, corsHeaders, corsHeadersFor, gemini, getCaller, isPremium, json, weeklyUsage } from '../_shared/auth.ts';
+import { parseMealResponse } from './parsers.ts';
 
 const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
 const MAX_IMAGE_BASE64 = 8_000_000; // ~6 MB JPEG
@@ -68,9 +69,7 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    const rawText = data.candidates?.[0]?.content?.parts?.find((p: { text?: string }) => p.text)?.text;
-    if (!rawText) throw new Error('No text returned from Gemini');
-    const result = JSON.parse(rawText);
+    const result = parseMealResponse(data);
 
     // Counted once Gemini answered, non-food photos included (they cost the same tokens).
     const { error: usageError } = await caller.supabase.rpc('increment_ai_scans');

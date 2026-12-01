@@ -15,7 +15,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // ponytail: SecureStore values are capped around 2 KB and the session JSON is larger,
 // so it's split into chunks. Existing sessions in AsyncStorage are not migrated (one re-login).
 const CHUNK_SIZE = 1800;
-const secureSessionStorage = {
+export const secureSessionStorage = {
   async getItem(key: string) {
     const count = Number(await SecureStore.getItemAsync(`${key}.n`));
     if (!count) return null;

@@ -37,6 +37,9 @@ tsc_errors.txt
 # Supabase CLI link state
 supabase/.temp/
 
+# Test output
+coverage/
+
 # Temporary / Patch files
 *.orig.*
 *.rej

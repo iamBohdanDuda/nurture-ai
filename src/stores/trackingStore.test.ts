@@ -1,0 +1,247 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { STORAGE_KEYS } from '@/core/constants';
+import { type HydrationLog, type KickLog, type MealLog, type SymptomLog } from '@/types/database';
+import { useTrackingStore } from './trackingStore';
+
+const NOW = new Date(2026, 5, 10, 12, 0, 0);
+const TODAY = '2026-06-10';
+
+const symptomLog = (id: string): SymptomLog => ({
+  id,
+  user_id: 'user-1',
+  symptom_name: 'Nausea',
+  severity: 3,
+  pregnancy_week: 12,
+  notes: null,
+  logged_at: NOW.toISOString(),
+});
+
+const mealLog = (id: string, calories = 400): MealLog => ({
+  id,
+  user_id: 'user-1',
+  meal_name: 'Lunch',
+  description: 'Soup',
+  calories,
+  protein_g: null,
+  carbs_g: null,
+  fat_g: null,
+  photo_url: null,
+  is_pregnancy_safe: true,
+  safety_analysis: null,
+  logged_at: NOW.toISOString(),
+});
+
+const kickLog = (id: string): KickLog => ({
+  id,
+  user_id: 'user-1',
+  kick_count: 10,
+  duration_seconds: 600,
+  pregnancy_week: 12,
+  notes: null,
+  logged_at: NOW.toISOString(),
+});
+
+const hydrationLog = (id: string, amountMl = 250): HydrationLog => ({
+  id,
+  user_id: 'user-1',
+  amount_ml: amountMl,
+  daily_target_ml: 2300,
+  logged_at: NOW.toISOString(),
+});
+
+describe('trackingStore', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
+    useTrackingStore.setState({ lastResetDate: TODAY });
+    await AsyncStorage.clear();
+  });
+
+  it('tracks the daily water, calorie and weight totals', () => {
+    const store = useTrackingStore.getState();
+
+    store.logCalories(400);
+    store.logCalories(250);
+    expect(useTrackingStore.getState().todayCalories).toBe(650);
+
+    store.logWeight(62.5);
+    store.logWeight(63);
+    expect(useTrackingStore.getState().todayWeight).toBe(63);
+
+    store.logWater(250);
+    expect(useTrackingStore.getState().todayWater).toBe(250);
+    expect(useTrackingStore.getState().hydrationLogs).toEqual([
+      expect.objectContaining({
+        user_id: 'current-user',
+        amount_ml: 250,
+        daily_target_ml: 2300,
+        logged_at: NOW.toISOString(),
+      }),
+    ]);
+    expect(useTrackingStore.getState().hydrationLogs[0].id).toMatch(/^hyd-/);
+  });
+
+  it('prepends the newest hydration log and honours an explicit timestamp', () => {
+    const store = useTrackingStore.getState();
+
+    store.logWater(250);
+    store.logWater(300, '2026-06-10T08:15:00.000Z');
+
+    const logs = useTrackingStore.getState().hydrationLogs;
+    expect(useTrackingStore.getState().todayWater).toBe(550);
+    expect(logs).toHaveLength(2);
+    expect(logs[0]).toMatchObject({ amount_ml: 300, logged_at: '2026-06-10T08:15:00.000Z' });
+    expect(logs[1]).toMatchObject({ amount_ml: 250 });
+  });
+
+  it('toggles symptoms and vitamins on and off', () => {
+    const store = useTrackingStore.getState();
+
+    store.toggleSymptom('Nausea');
+    expect(useTrackingStore.getState().todaySymptoms).toEqual(['Nausea']);
+    store.toggleSymptom('Nausea');
+    expect(useTrackingStore.getState().todaySymptoms).toEqual([]);
+
+    store.toggleVitamin('prenatal');
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual(['prenatal']);
+    store.toggleVitamin('prenatal');
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual([]);
+  });
+
+  it('adds trimmed custom vitamins and rejects blank names', () => {
+    const store = useTrackingStore.getState();
+
+    expect(store.addCustomVitamin('  Iron  ')).toBe(true);
+    expect(useTrackingStore.getState().customVitamins).toHaveLength(1);
+    expect(useTrackingStore.getState().customVitamins[0].name).toBe('Iron');
+    expect(useTrackingStore.getState().customVitamins[0].id).toMatch(/^custom_/);
+
+    expect(store.addCustomVitamin('   ')).toBe(false);
+    expect(store.addCustomVitamin('')).toBe(false);
+    expect(useTrackingStore.getState().customVitamins).toHaveLength(1);
+  });
+
+  it('caps custom vitamins at 15 entries', () => {
+    const store = useTrackingStore.getState();
+
+    for (let index = 0; index < 15; index += 1) {
+      expect(store.addCustomVitamin(`Vitamin ${index}`)).toBe(true);
+    }
+    expect(useTrackingStore.getState().customVitamins).toHaveLength(15);
+    expect(store.addCustomVitamin('One too many')).toBe(false);
+    expect(useTrackingStore.getState().customVitamins).toHaveLength(15);
+  });
+
+  it('removes a custom vitamin together with its taken flag', () => {
+    const store = useTrackingStore.getState();
+
+    store.addCustomVitamin('Iron');
+    const id = useTrackingStore.getState().customVitamins[0].id;
+    store.toggleVitamin(id);
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual([id]);
+
+    store.removeCustomVitamin(id);
+    expect(useTrackingStore.getState().customVitamins).toEqual([]);
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual([]);
+  });
+
+  it('keeps a symptom once when the same symptom is logged again', () => {
+    const store = useTrackingStore.getState();
+
+    store.addSymptomLog(symptomLog('sym-1'));
+    store.addSymptomLog(symptomLog('sym-2'));
+
+    expect(useTrackingStore.getState().symptomLogs.map((log) => log.id)).toEqual(['sym-2', 'sym-1']);
+    expect(useTrackingStore.getState().todaySymptoms).toEqual(['Nausea']);
+  });
+
+  it('adds meal calories and prepends meal and kick logs', () => {
+    const store = useTrackingStore.getState();
+
+    store.addMealLog(mealLog('meal-1', 400));
+    store.addMealLog(mealLog('meal-2', 250));
+    store.addKickLog(kickLog('kick-1'));
+
+    expect(useTrackingStore.getState().todayCalories).toBe(650);
+    expect(useTrackingStore.getState().mealLogs.map((log) => log.id)).toEqual(['meal-2', 'meal-1']);
+    expect(useTrackingStore.getState().kickLogs.map((log) => log.id)).toEqual(['kick-1']);
+  });
+
+  it('caps the log history at 500 entries and keeps the newest', () => {
+    const store = useTrackingStore.getState();
+
+    for (let index = 1; index <= 501; index += 1) {
+      store.addSymptomLog(symptomLog(`sym-${index}`));
+    }
+
+    const logs = useTrackingStore.getState().symptomLogs;
+    expect(logs).toHaveLength(500);
+    expect(logs[0].id).toBe('sym-501');
+    expect(logs[499].id).toBe('sym-2');
+    expect(logs.some((log) => log.id === 'sym-1')).toBe(false);
+  });
+
+  it('clears the daily totals and drops synthetic yesterday hydration logs on reset', () => {
+    useTrackingStore.setState({
+      todayCalories: 650,
+      todayWater: 550,
+      todayWeight: 63,
+      todaySymptoms: ['Nausea'],
+      vitaminsTaken: ['prenatal'],
+      customVitamins: [{ id: 'custom_1', name: 'Iron' }],
+      hydrationLogs: [hydrationLog('hyd-yesterday-1'), hydrationLog('hyd-real-1')],
+      symptomLogs: [symptomLog('sym-1')],
+      kickLogs: [kickLog('kick-1')],
+    });
+
+    useTrackingStore.getState().resetDaily();
+
+    expect(useTrackingStore.getState()).toMatchObject({
+      todayCalories: 0,
+      todayWater: 0,
+      todayWeight: null,
+      todaySymptoms: [],
+      vitaminsTaken: [],
+      lastResetDate: TODAY,
+    });
+    expect(useTrackingStore.getState().hydrationLogs.map((log) => log.id)).toEqual(['hyd-real-1']);
+    expect(useTrackingStore.getState().customVitamins).toHaveLength(1);
+    expect(useTrackingStore.getState().symptomLogs).toHaveLength(1);
+    expect(useTrackingStore.getState().kickLogs).toHaveLength(1);
+  });
+
+  it('resets on a new calendar day only', () => {
+    useTrackingStore.setState({ todayCalories: 500, todayWater: 250, lastResetDate: TODAY });
+
+    useTrackingStore.getState().checkAndResetIfNewDay();
+    expect(useTrackingStore.getState().todayCalories).toBe(500);
+    expect(useTrackingStore.getState().todayWater).toBe(250);
+    expect(useTrackingStore.getState().lastResetDate).toBe(TODAY);
+
+    jest.setSystemTime(new Date(2026, 5, 11, 8, 0, 0));
+    useTrackingStore.getState().checkAndResetIfNewDay();
+
+    expect(useTrackingStore.getState().todayCalories).toBe(0);
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+    expect(useTrackingStore.getState().lastResetDate).toBe('2026-06-11');
+  });
+
+  it('drops synthetic yesterday hydration logs when the persisted state is rehydrated', async () => {
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.TRACKING,
+      JSON.stringify({
+        state: {
+          todayWater: 750,
+          hydrationLogs: [hydrationLog('hyd-yesterday-2'), hydrationLog('hyd-real-2')],
+        },
+        version: 0,
+      })
+    );
+
+    await useTrackingStore.persist.rehydrate();
+
+    expect(useTrackingStore.getState().hydrationLogs.map((log) => log.id)).toEqual(['hyd-real-2']);
+    expect(useTrackingStore.getState().todayWater).toBe(750);
+  });
+});

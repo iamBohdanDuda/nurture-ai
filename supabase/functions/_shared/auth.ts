@@ -14,10 +14,14 @@ const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') || Deno.env.get('SUPABA
  * Default CORS headers using the first allowed origin.
  * Used by `json()` for every response — mobile clients ignore CORS anyway.
  */
-export const corsHeaders: Record<string, string> = {
-  'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0] ?? '',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+export function createCorsHeaders(allowedOrigins: readonly string[]): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': allowedOrigins[0] ?? '',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  };
+}
+
+export const corsHeaders: Record<string, string> = createCorsHeaders(ALLOWED_ORIGINS);
 
 /**
  * Dynamic CORS headers for the OPTIONS preflight handler.
