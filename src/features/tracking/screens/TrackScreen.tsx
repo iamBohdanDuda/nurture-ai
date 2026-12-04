@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { BellIcon } from 'phosphor-react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,16 +50,37 @@ export function TrackScreen() {
       <Box paddingBottom="l">
         {/* Header */}
         <Animated.View entering={FadeInDown.duration(400).delay(80)}>
-          <Box paddingHorizontal="m" marginBottom="m" paddingTop="s">
-            <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
-              DAILY LOGS
-            </Text>
-            <Text variant="h1" color="textPrimary" marginTop="xs">
-              Health & Wellness
-            </Text>
-            <Text variant="bodySmall" color="textSecondary" marginTop="xs">
-              Track daily metrics to power your AI health insights, {user?.first_name ?? 'Mama'}
-            </Text>
+          <Box paddingHorizontal="m" marginBottom="m" paddingTop="s" flexDirection="row" alignItems="flex-start">
+            <Box flex={1}>
+              <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
+                DAILY LOGS
+              </Text>
+              <Text variant="h1" color="textPrimary" marginTop="xs">
+                Health & Wellness
+              </Text>
+              <Text variant="bodySmall" color="textSecondary" marginTop="xs">
+                Track daily metrics to power your AI health insights, {user?.first_name ?? 'Mama'}
+              </Text>
+            </Box>
+            <Touchable
+              onPress={() => router.push('/(modals)/reminders')}
+              activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Reminders and insights"
+            >
+              <Box
+                width={40}
+                height={40}
+                borderRadius="full"
+                backgroundColor="surfaceElevated"
+                borderWidth={1}
+                borderColor="border"
+                alignItems="center"
+                justifyContent="center"
+              >
+                <BellIcon size={19} color={theme.colors.primary} weight="fill" />
+              </Box>
+            </Touchable>
           </Box>
         </Animated.View>
 

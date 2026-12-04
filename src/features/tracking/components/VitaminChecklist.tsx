@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { TextInput, Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CheckIcon, PillIcon, TrashIcon } from 'phosphor-react-native';
+import { router } from 'expo-router';
+import { BellIcon, CaretRightIcon, CheckIcon, PillIcon, TrashIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
+import { reminderService } from '@/features/notifications/services/reminderService';
 import { useAuthStore } from '@/stores/authStore';
 import { type Theme } from '@/theme/theme';
 
@@ -31,11 +33,18 @@ export function VitaminChecklist() {
     const isAdding = !vitaminsTaken.includes(vitaminId);
     
     if (user?.id && isAdding) {
-      trackingService.logVitamin(user.id, vitaminName).catch((err) => {
-        console.warn('Failed to sync vitamin log', err);
-        toggleVitamin(vitaminId); // undo the tick, it wasn't saved
-        Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
-      });
+      trackingService
+        .logVitamin(user.id, vitaminName)
+        .then(() =>
+          reminderService
+            .afterVitaminLogged(vitaminId)
+            .catch((error) => console.warn('Failed to update pill reminders', error))
+        )
+        .catch((err) => {
+          console.warn('Failed to sync vitamin log', err);
+          toggleVitamin(vitaminId); // undo the tick, it wasn't saved
+          Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
+        });
     }
   };
 
@@ -152,6 +161,30 @@ export function VitaminChecklist() {
           );
         })}
       </Box>
+
+      <Touchable
+        onPress={() => router.push('/(modals)/reminders')}
+        accessibilityRole="button"
+        accessibilityLabel="Open vitamin notification settings"
+      >
+        <Box
+          flexDirection="row"
+          alignItems="center"
+          padding="m"
+          borderRadius="m"
+          backgroundColor="secondaryLight"
+          marginBottom="m"
+        >
+          <BellIcon size={19} color={theme.colors.secondary} weight="fill" />
+          <Box flex={1} marginLeft="s">
+            <Text variant="label" color="textPrimary">Vitamin notifications</Text>
+            <Text variant="caption" color="textSecondary" marginTop="xs">
+              Set reminder times and quiet hours
+            </Text>
+          </Box>
+          <CaretRightIcon size={17} color={theme.colors.secondary} weight="bold" />
+        </Box>
+      </Touchable>
 
       {/* Add Custom Vitamin */}
       {customVitamins.length < 15 && (

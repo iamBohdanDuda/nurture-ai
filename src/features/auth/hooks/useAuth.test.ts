@@ -45,12 +45,14 @@ describe('useAuth', () => {
     expect(service.getUserProfile).toHaveBeenCalledWith('user-1');
     expect(useAuthStore.getState().session).toBe(session);
     expect(useAuthStore.getState().user).toEqual(profile);
+    expect(useAuthStore.getState().hasCompletedOnboarding).toBe(true);
     expect(result.current.isAuthenticated).toBe(true);
     expect(result.current.error).toBeNull();
     expect(result.current.loading).toBe(false);
   });
 
-  it('keeps the session but no profile when the profile lookup returns nothing', async () => {
+  it('keeps the session and leaves onboarding incomplete when the profile lookup returns nothing', async () => {
+    useAuthStore.setState({ hasCompletedOnboarding: true });
     service.signInWithEmail.mockResolvedValue({ session, user: null } as never);
     service.getUserProfile.mockResolvedValue(null);
     const { result } = await renderHook(() => useAuth());
@@ -59,6 +61,7 @@ describe('useAuth', () => {
 
     expect(useAuthStore.getState().session).toBe(session);
     expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().hasCompletedOnboarding).toBe(false);
   });
 
   it('surfaces the sign-in error and leaves the store signed out', async () => {

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { TextInput, type TextInputProps, type ViewStyle } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
+import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
 import { type Theme } from '@/theme/theme';
 
@@ -10,6 +12,7 @@ interface InputProps extends Omit<TextInputProps, 'style'> {
   error?: string;
   hint?: string;
   leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   containerStyle?: ViewStyle;
 }
 
@@ -18,14 +21,21 @@ export function Input({
   error,
   hint,
   leftIcon,
+  rightIcon,
   containerStyle,
+  secureTextEntry,
   onFocus,
   onBlur,
   ...textInputProps
 }: InputProps) {
   const theme = useTheme<Theme>();
   const [isFocused, setIsFocused] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const borderProgress = useSharedValue(0);
+
+  const showPasswordToggle = Boolean(secureTextEntry && !rightIcon);
+  const resolvedSecureTextEntry = secureTextEntry ? !isPasswordVisible : false;
+  const passwordToggleLabel = `${isPasswordVisible ? 'Hide' : 'Show'} ${label ? label.toLowerCase() : 'password'}`;
 
   const animatedBorderStyle = useAnimatedStyle(() => ({
     borderColor: borderProgress.value === 1
@@ -74,6 +84,9 @@ export function Input({
         )}
         <TextInput
           {...textInputProps}
+          secureTextEntry={resolvedSecureTextEntry}
+          autoCapitalize={secureTextEntry ? (textInputProps.autoCapitalize ?? 'none') : textInputProps.autoCapitalize}
+          autoCorrect={secureTextEntry ? (textInputProps.autoCorrect ?? false) : textInputProps.autoCorrect}
           onFocus={handleFocus}
           onBlur={handleBlur}
           placeholderTextColor={theme.colors.inputPlaceholder}
@@ -84,6 +97,25 @@ export function Input({
             color: theme.colors.textPrimary,
           }}
         />
+        {showPasswordToggle ? (
+          <Box marginLeft="s">
+            <Touchable
+              onPress={() => setIsPasswordVisible((visible) => !visible)}
+              disabled={textInputProps.editable === false}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={passwordToggleLabel}
+            >
+              {isPasswordVisible ? (
+                <EyeSlashIcon size={20} color={theme.colors.textMuted} />
+              ) : (
+                <EyeIcon size={20} color={theme.colors.textMuted} />
+              )}
+            </Touchable>
+          </Box>
+        ) : rightIcon ? (
+          <Box marginLeft="s">{rightIcon}</Box>
+        ) : null}
       </Animated.View>
 
       {error && (

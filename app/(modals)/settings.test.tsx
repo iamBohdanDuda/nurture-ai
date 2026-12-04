@@ -1,0 +1,174 @@
+import React from 'react';
+import { Share } from 'react-native';
+import SettingsScreen from './settings';
+import { supabase } from '@/config/supabase';
+import { useAuthStore } from '@/stores/authStore';
+import { authService } from '@/features/auth/services/authService';
+import { biometricAuthService } from '@/features/auth/services/biometricAuthService';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { fireEvent, renderWithProviders, waitFor } from '../../test/testUtils';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } }));
+jest.mock('@/config/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('@/features/auth/hooks/useAuth');
+jest.mock('@/features/auth/services/authService', () => ({
+  authService: {
+    signInWithEmail: jest.fn(),
+    updateUserProfile: jest.fn(),
+  },
+}));
+jest.mock('@/features/auth/services/biometricAuthService', () => ({
+  biometricAuthService: {
+    getBiometricStatus: jest.fn(),
+    hasStoredCredentials: jest.fn(),
+    enableBiometrics: jest.fn(),
+    clearCredentials: jest.fn(),
+  },
+}));
+
+const biometrics = biometricAuthService as jest.Mocked<typeof biometricAuthService>;
+const mockAuthService = authService as jest.Mocked<typeof authService>;
+
+const testUser = {
+  id: 'user-1',
+  email: 'parent@example.com',
+  first_name: 'Alex',
+  pregnancy_start_date: '2026-01-01',
+  blood_type: null,
+  emergency_contact: null,
+  subscription_tier: 'free' as const,
+  accepted_terms_at: null,
+  accepted_privacy_at: null,
+  accepted_health_ai_consent_at: null,
+  age_confirmed_at: null,
+  legal_policy_version: null,
+  created_at: '2026-01-01T00:00:00.000Z',
+};
+
+const EXPORT_DATA: Record<string, unknown> = {
+  users: testUser,
+  user_memory: { markdown_summary: 'Stored memory' },
+  chats: [{ id: 'chat-1' }],
+  chat_history: [],
+  hydration_logs: [],
+  symptom_logs: [],
+  meal_logs: [],
+  vitamin_logs: [],
+  weight_logs: [],
+  kick_logs: [],
+  reminders: [{ id: 'rem-1', title: 'Prenatal' }],
+  notification_preferences: { daily_water_goal_ml: 2500 },
+  habit_proposals: [{ id: 'prop-1', title: 'Hydration nudge' }],
+};
+
+function tableQuery(table: string) {
+  const result = { data: EXPORT_DATA[table] ?? null, error: null };
+  const query = {
+    select: () => query,
+    eq: () => query,
+    maybeSingle: async () => result,
+    then: (resolve: (value: typeof result) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(result).then(resolve, reject),
+  };
+  return query;
+}
+
+describe('SettingsScreen biometric security toggle', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ user: testUser, isAuthenticated: true });
+    (useAuth as jest.Mock).mockReturnValue({
+      signOut: jest.fn(),
+      deleteAccount: jest.fn(),
+    });
+    biometrics.getBiometricStatus.mockResolvedValue({
+      supported: true,
+      enrolled: true,
+      available: true,
+      label: 'Face ID',
+      kind: 'face',
+    });
+    biometrics.hasStoredCredentials.mockResolvedValue(false);
+    biometrics.enableBiometrics.mockResolvedValue({ status: 'enabled' });
+    biometrics.clearCredentials.mockResolvedValue(undefined);
+    mockAuthService.signInWithEmail.mockResolvedValue({} as never);
+  });
+
+  it('disables the biometric switch when hardware or enrollment is unavailable', async () => {
+    biometrics.getBiometricStatus.mockResolvedValue({
+      supported: false,
+      enrolled: false,
+      available: false,
+      label: 'Biometrics',
+      kind: 'biometrics',
+    });
+
+    const screen = await renderWithProviders(<SettingsScreen />);
+    const toggle = await screen.findByLabelText('Sign in with Biometrics');
+    expect(toggle.props.disabled).toBe(true);
+    expect(screen.getByText(/Set up Face ID or Touch ID in your device settings/i)).toBeTruthy();
+  });
+
+  it('requires password confirmation before enabling biometrics and rejects wrong password', async () => {
+    mockAuthService.signInWithEmail.mockRejectedValueOnce(new Error('Invalid login credentials'));
+
+    const screen = await renderWithProviders(<SettingsScreen />);
+    const toggle = await screen.findByLabelText('Sign in with Face ID');
+    expect(toggle.props.value).toBe(false);
+
+    await fireEvent(toggle, 'valueChange', true);
+    const passwordInput = await screen.findByPlaceholderText('Enter your password');
+    expect(passwordInput.props.secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show confirm password' }));
+    expect(screen.getByPlaceholderText('Enter your password').props.secureTextEntry).toBe(false);
+
+    await fireEvent.changeText(passwordInput, 'wrongpass');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify & Enable' }));
+
+    expect(await screen.findByText('Invalid login credentials')).toBeTruthy();
+    expect(biometrics.enableBiometrics).not.toHaveBeenCalled();
+
+    mockAuthService.signInWithEmail.mockResolvedValueOnce({} as never);
+    await fireEvent.changeText(screen.getByPlaceholderText('Enter your password'), 'secret12');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify & Enable' }));
+
+    await waitFor(() =>
+      expect(biometrics.enableBiometrics).toHaveBeenCalledWith(
+        'parent@example.com',
+        'secret12',
+        'user-1'
+      )
+    );
+    expect(screen.getByLabelText('Sign in with Face ID').props.value).toBe(true);
+  });
+
+  it('clears stored credentials when toggled off', async () => {
+    biometrics.hasStoredCredentials.mockResolvedValue(true);
+
+    const screen = await renderWithProviders(<SettingsScreen />);
+    const toggle = await screen.findByLabelText('Sign in with Face ID');
+    await waitFor(() => expect(toggle.props.value).toBe(true));
+
+    await fireEvent(toggle, 'valueChange', false);
+
+    await waitFor(() => expect(biometrics.clearCredentials).toHaveBeenCalled());
+    expect(screen.getByLabelText('Sign in with Face ID').props.value).toBe(false);
+  });
+
+  it('exports reminders, notification preferences and habit proposals', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never);
+    (supabase.from as jest.Mock).mockImplementation((table: string) => tableQuery(table));
+
+    const screen = await renderWithProviders(<SettingsScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Export My Data (JSON)' }));
+
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    const message = share.mock.calls[0][0].message;
+    expect(message).toBeTruthy();
+    const payload = JSON.parse(message as string);
+
+    expect(payload.reminders).toEqual([{ id: 'rem-1', title: 'Prenatal' }]);
+    expect(payload.notification_preferences).toEqual({ daily_water_goal_ml: 2500 });
+    expect(payload.habit_proposals).toEqual([{ id: 'prop-1', title: 'Hydration nudge' }]);
+  });
+});

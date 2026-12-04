@@ -10,10 +10,12 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
+import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { trackingService } from '@/features/tracking/services/trackingService';
+import { reminderService } from '@/features/notifications/services/reminderService';
 import { getWeekInfo } from '@/utils/pregnancy';
 import { formatDate, getDueDate, getDueDateWeekRange } from '@/utils/date';
-import { CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, RulerIcon, SparkleIcon, XCircleIcon } from 'phosphor-react-native';
+import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, RulerIcon, SparkleIcon, XCircleIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 export function HomeScreen() {
@@ -21,6 +23,8 @@ export function HomeScreen() {
   const user = useAuthStore((s) => s.user);
   const { currentWeek, trimester, progress, daysRemaining } = usePregnancyWeek();
   const { todayCalories, todayWater, vitaminsTaken, logWater, toggleVitamin } = useTrackingStore();
+  const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
+  const calorieGoal = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
   const weekInfo = getWeekInfo(currentWeek);
   const [showDueModal, setShowDueModal] = useState(false);
 
@@ -28,8 +32,11 @@ export function HomeScreen() {
   const addWater = async () => {
     if (!user?.id) return;
     try {
-      await trackingService.logWater(user.id, 250);
-      logWater(250);
+      await trackingService.logWater(user.id, 250, waterGoal);
+      logWater(250, undefined, waterGoal);
+      reminderService
+        .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
+        .catch((error) => console.warn('Failed to update hydration nudges', error));
     } catch (err) {
       console.warn('Failed to save water log', err);
       Alert.alert('Not saved', 'Could not save this glass of water. Check your connection and try again.');
@@ -39,11 +46,18 @@ export function HomeScreen() {
   const togglePrenatal = () => {
     toggleVitamin('prenatal');
     if (!user?.id || vitaminsTaken.includes('prenatal')) return;
-    trackingService.logVitamin(user.id, 'Prenatal Multivitamin').catch((err) => {
-      console.warn('Failed to sync vitamin log', err);
-      toggleVitamin('prenatal');
-      Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
-    });
+    trackingService
+      .logVitamin(user.id, 'Prenatal Multivitamin')
+      .then(() =>
+        reminderService
+          .afterVitaminLogged('prenatal')
+          .catch((error) => console.warn('Failed to update pill reminders', error))
+      )
+      .catch((err) => {
+        console.warn('Failed to sync vitamin log', err);
+        toggleVitamin('prenatal');
+        Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
+      });
   };
 
   const greeting = () => {
@@ -56,8 +70,8 @@ export function HomeScreen() {
   const trimesterLabel =
     trimester === 1 ? '1st Trimester' : trimester === 2 ? '2nd Trimester' : '3rd Trimester';
 
-  const waterTarget = 2300;
-  const waterPercent = Math.min(100, Math.round((todayWater / waterTarget) * 100));
+  const waterPercent = Math.min(100, Math.round((todayWater / waterGoal) * 100));
+  const waterGoalLabel = waterGoal % 1000 === 0 ? `${waterGoal / 1000}L` : `${waterGoal}ml`;
   const isPrenatalTaken = vitaminsTaken.includes('prenatal');
 
   return (
@@ -80,6 +94,27 @@ export function HomeScreen() {
               {user?.first_name ?? 'Mama'}
             </Text>
           </Box>
+
+          <Touchable
+            onPress={() => router.push('/(modals)/reminders')}
+            activeScale={0.9}
+            accessibilityRole="button"
+            accessibilityLabel="Reminders and insights"
+            style={{ marginRight: 8 }}
+          >
+            <Box
+              width={40}
+              height={40}
+              borderRadius="full"
+              backgroundColor="surfaceElevated"
+              borderWidth={1}
+              borderColor="border"
+              alignItems="center"
+              justifyContent="center"
+            >
+              <BellIcon size={19} color={theme.colors.primary} weight="fill" />
+            </Box>
+          </Touchable>
 
           {/* Calendar & Today Button */}
           <Touchable
@@ -374,7 +409,7 @@ export function HomeScreen() {
                 <Text variant="caption" color="textMuted"> ml</Text>
               </Text>
               <Text variant="caption" color="textMuted" marginBottom="s">
-                {waterPercent}% of 2.3L
+                {waterPercent}% of {waterGoalLabel}
               </Text>
 
               {/* Mini progress line */}
@@ -493,7 +528,7 @@ export function HomeScreen() {
                     height={4}
                     borderRadius="full"
                     backgroundColor="coral"
-                    style={{ width: `${Math.min(100, Math.round((todayCalories / 2200) * 100))}%` }}
+                    style={{ width: `${Math.min(100, Math.round((todayCalories / calorieGoal) * 100))}%` }}
                   />
                 </Box>
               </Card>

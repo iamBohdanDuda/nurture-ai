@@ -81,4 +81,22 @@ describe('authStore', () => {
       user, isAuthenticated: true, hasCompletedOnboarding: true, avatarUri: 'file://avatar.jpg',
     });
   });
+
+  it('marks onboarding complete on rehydration when a persisted user profile exists', async () => {
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.AUTH,
+      JSON.stringify({
+        state: { user, isAuthenticated: true, hasCompletedOnboarding: false, avatarUri: null },
+        version: 0,
+      })
+    );
+
+    await useAuthStore.persist.rehydrate();
+
+    expect(useAuthStore.getState()).toMatchObject({
+      user,
+      isAuthenticated: true,
+      hasCompletedOnboarding: true,
+    });
+  });
 });

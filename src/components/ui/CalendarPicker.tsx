@@ -155,7 +155,7 @@ export function CalendarPicker({
           </Box>
         </Touchable>
 
-        <Text variant="h3">
+        <Text variant="h3" textAlign="center" style={{ flexShrink: 1 }}>
           {monthNames[currentMonth]} {currentYear}
         </Text>
 
@@ -274,7 +274,7 @@ export function CalendarPicker({
         >
           <Box flexDirection="row" alignItems="center" gap="xs">
             <CalendarIcon size={16} color={theme.colors.primaryDark} weight="fill" />
-            <Text variant="bodySmall" color="primaryDark" fontFamily="Inter_600SemiBold">
+            <Text variant="bodySmall" color="primaryDark" fontFamily="Inter_600SemiBold" style={{ flexShrink: 1 }}>
               {validSelectedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
               {weeksPregnant ? ` • Approx. Week ${weeksPregnant}` : ''}
             </Text>

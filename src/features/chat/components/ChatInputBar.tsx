@@ -12,7 +12,7 @@ interface ChatInputBarProps {
   onSend: () => void;
   disabled: boolean;
   isSending: boolean;
-  inputRef?: React.Ref<TextInput>;
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
   /** Editing an earlier message: shows a banner; sending resubmits it. */
   isEditing?: boolean;
   onCancelEdit?: () => void;

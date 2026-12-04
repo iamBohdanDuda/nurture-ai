@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(186);
+SELECT plan(204);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -56,6 +56,14 @@ INSERT INTO public.chat_history (id, user_id, chat_id, role, content) VALUES
 INSERT INTO public.reminders (id, user_id, title, reminder_type) VALUES
   ('30000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A reminder', 'medication'),
   ('30000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B reminder', 'hydration');
+INSERT INTO public.notification_preferences (user_id, daily_water_goal_ml) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 2000),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 2200);
+INSERT INTO public.habit_proposals (id, user_id, category, proposal_type, title, summary, source) VALUES
+  ('a1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'hydration', 'habit_tip', 'A tip', 'A suggestion', 'code_rule'),
+  ('a1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+   'hydration', 'habit_tip', 'B tip', 'B suggestion', 'code_rule');
 INSERT INTO public.hydration_logs (id, user_id) VALUES
   ('40000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('40000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -94,7 +102,8 @@ DECLARE
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
-    'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage'
+    'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
+    'notification_preferences', 'habit_proposals'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name, user_id)
       INTO owned_count;
@@ -118,10 +127,11 @@ SELECT results_eq(
     WHERE schemaname = 'public' AND rowsecurity AND tablename IN
     ('users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
      'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-     'edge_rate_limits', 'domain_knowledge') ORDER BY tablename$$,
+     'edge_rate_limits', 'domain_knowledge', 'notification_preferences', 'habit_proposals') ORDER BY tablename$$,
   $$VALUES ('ai_usage'), ('chat_history'), ('chats'), ('domain_knowledge'),
-    ('edge_rate_limits'), ('hydration_logs'), ('kick_logs'), ('meal_logs'), ('reminders'),
-    ('symptom_logs'), ('user_memory'), ('users'), ('vitamin_logs'), ('weight_logs')$$,
+    ('edge_rate_limits'), ('habit_proposals'), ('hydration_logs'), ('kick_logs'), ('meal_logs'),
+    ('notification_preferences'), ('reminders'), ('symptom_logs'), ('user_memory'), ('users'),
+    ('vitamin_logs'), ('weight_logs')$$,
   'RLS is enabled on every client-visible application table'
 );
 
@@ -151,7 +161,7 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-    'edge_rate_limits'
+    'edge_rate_limits', 'notification_preferences', 'habit_proposals'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_count;
     RETURN NEXT is(visible_count, 0::bigint, table_name || ': anonymous reads are denied');
@@ -234,7 +244,8 @@ DECLARE
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
-    'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs'
+    'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
+    'notification_preferences', 'habit_proposals'
   ] LOOP
     EXECUTE format('UPDATE public.%I SET user_id = %L WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -274,7 +285,7 @@ DECLARE
   names text[] := ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'ai_usage', 'edge_rate_limits'
+    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.user_memory (user_id, markdown_summary)
@@ -301,7 +312,11 @@ DECLARE
     $cmd$INSERT INTO public.ai_usage (user_id, week_start, messages)
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', date_trunc('week', now())::date - 7, 99)$cmd$,
     $cmd$INSERT INTO public.edge_rate_limits (user_id, endpoint)
-      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged')$cmd$
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged')$cmd$,
+    $cmd$INSERT INTO public.notification_preferences (user_id)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$cmd$,
+    $cmd$INSERT INTO public.habit_proposals (user_id, category, proposal_type, title, summary, source)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'hydration', 'habit_tip', 'forged', 'forged', 'ai')$cmd$
   ];
   i integer;
 BEGIN
