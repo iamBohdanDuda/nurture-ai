@@ -4,6 +4,7 @@ Audits: 2026-10-22 (security, design, AI integration) and 2026-10-23 (code, cost
 Most findings were resolved on 2026-10-23. What's left is listed under "Open".
 
 ## Open
+- Notifications V1 (2026-12-04): local automation is green (64 Jest notification tests, 26 Deno edge tests, 291 pgTAP assertions, iOS/Android Metro bundles, typecheck/check:edge clean). Native build/device checks, the remote migration push and the `habit-advisor` deploy are still pending — see `mem:project/notifications-test-status`.
 - Not yet smoke-tested with a real signed-in user: chat send and meal scan against the new `get_ai_usage()`/`increment_ai_scans()`. Deployed 2026-10-23: migrations pushed first, then chat-orchestrator + meal-scanner. Both return 401 without a JWT.
 - Removing native deps (bottom-sheet, chart-kit, nitro-modules, worklets-core, expo-sharing, view-shot) needs one new dev/release build to confirm.
 - Paywall copy promises features that don't exist: "OB-GYN Reviewed", "doctor-vetted advice", "export charts for your OB-GYN", contraction logs. This is a product/legal call.

@@ -11,6 +11,7 @@ interface ScreenProps {
   padded?: boolean;
   safeTop?: boolean;
   safeBottom?: boolean;
+  safeHorizontal?: boolean;
   hasTabBar?: boolean;
   backgroundColor?: keyof Theme['colors'];
   style?: ViewStyle;
@@ -22,6 +23,7 @@ export function Screen({
   padded = true,
   safeTop = true,
   safeBottom = true,
+  safeHorizontal = true,
   hasTabBar = true,
   backgroundColor = 'mainBackground',
   style,
@@ -34,6 +36,8 @@ export function Screen({
     backgroundColor: theme.colors[backgroundColor],
     paddingTop: safeTop ? insets.top : 0,
     paddingBottom: (!hasTabBar && safeBottom) ? insets.bottom : 0,
+    paddingLeft: safeHorizontal ? insets.left : 0,
+    paddingRight: safeHorizontal ? insets.right : 0,
     ...style,
   };
 

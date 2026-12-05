@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(74);
+SELECT plan(87);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -54,6 +54,14 @@ INSERT INTO public.chat_history (id, user_id, chat_id, role, content) VALUES
 INSERT INTO public.reminders (id, user_id, title, reminder_type) VALUES
   ('30000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A reminder', 'medication'),
   ('30000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B reminder', 'hydration');
+INSERT INTO public.notification_preferences (user_id, daily_water_goal_ml) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 2000),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 2200);
+INSERT INTO public.habit_proposals (id, user_id, category, proposal_type, title, summary, source) VALUES
+  ('a1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'hydration', 'habit_tip', 'A tip', 'A suggestion', 'code_rule'),
+  ('a1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+   'hydration', 'habit_tip', 'B tip', 'B suggestion', 'code_rule');
 INSERT INTO public.hydration_logs (id, user_id) VALUES
   ('40000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('40000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -97,6 +105,34 @@ SELECT throws_ok($$
   WHERE id = '30000000-0000-4000-8000-00000000000a'
 $$, '23514', NULL, 'reminder_type rejects unsupported values');
 SELECT throws_ok($$
+  UPDATE public.reminders SET schedule_kind = 'hourly'
+  WHERE id = '30000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'schedule_kind rejects unsupported values');
+SELECT throws_ok($$
+  UPDATE public.reminders SET time_of_day = '8:00'
+  WHERE id = '30000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'time_of_day requires a zero-padded HH:mm value');
+SELECT throws_ok($$
+  UPDATE public.reminders SET interval_minutes = 10
+  WHERE id = '30000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'interval_minutes rejects values below 15');
+SELECT throws_ok($$
+  UPDATE public.notification_preferences SET daily_water_goal_ml = 400
+  WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'daily water goal rejects values below 500');
+SELECT throws_ok($$
+  UPDATE public.notification_preferences SET quiet_hours_start = '25:00'
+  WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'quiet hours require a valid HH:mm value');
+SELECT throws_ok($$
+  UPDATE public.habit_proposals SET category = 'sleep'
+  WHERE id = 'a1000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'habit proposal category rejects unsupported values');
+SELECT throws_ok($$
+  UPDATE public.habit_proposals SET status = 'later'
+  WHERE id = 'a1000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'habit proposal status rejects unsupported values');
+SELECT throws_ok($$
   UPDATE public.symptom_logs SET severity = 0
   WHERE id = '50000000-0000-4000-8000-00000000000a'
 $$, '23514', NULL, 'symptom severity rejects values below one');
@@ -126,7 +162,8 @@ RETURNS SETOF text LANGUAGE plpgsql AS $$
 DECLARE
   names text[] := ARRAY[
     'chats', 'reminders', 'hydration_logs', 'symptom_logs', 'meal_logs',
-    'vitamin_logs', 'weight_logs', 'kick_logs', 'edge_rate_limits'
+    'vitamin_logs', 'weight_logs', 'kick_logs', 'edge_rate_limits',
+    'notification_preferences', 'habit_proposals'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.chats (user_id, title)
@@ -146,7 +183,11 @@ DECLARE
     $cmd$INSERT INTO public.kick_logs (user_id)
       VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')$cmd$,
     $cmd$INSERT INTO public.edge_rate_limits (user_id, endpoint)
-      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'orphan')$cmd$
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'orphan')$cmd$,
+    $cmd$INSERT INTO public.notification_preferences (user_id)
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')$cmd$,
+    $cmd$INSERT INTO public.habit_proposals (user_id, category, proposal_type, title, summary, source)
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'hydration', 'habit_tip', 'orphan', 'orphan', 'code_rule')$cmd$
   ];
   i integer;
 BEGIN
@@ -264,7 +305,7 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'ai_usage', 'edge_rate_limits'
+    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') INTO deleted_count;

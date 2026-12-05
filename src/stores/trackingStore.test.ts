@@ -45,7 +45,7 @@ const hydrationLog = (id: string, amountMl = 250): HydrationLog => ({
   id,
   user_id: 'user-1',
   amount_ml: amountMl,
-  daily_target_ml: 2300,
+  daily_target_ml: 2000,
   logged_at: NOW.toISOString(),
 });
 
@@ -75,7 +75,7 @@ describe('trackingStore', () => {
       expect.objectContaining({
         user_id: 'current-user',
         amount_ml: 250,
-        daily_target_ml: 2300,
+        daily_target_ml: 2000,
         logged_at: NOW.toISOString(),
       }),
     ]);

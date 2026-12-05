@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "nurtureai",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFF5F7"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nurtureai.app"
@@ -32,6 +27,14 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#FFF5F7"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       [
@@ -53,6 +56,12 @@
         "expo-camera",
         {
           "cameraPermission": "NurtureAI uses your camera to capture meal photos and send them securely to our cloud AI service for nutrition and pregnancy food-safety estimates."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow NurtureAI to use Face ID to sign you in quickly and securely."
         }
       ]
     ]

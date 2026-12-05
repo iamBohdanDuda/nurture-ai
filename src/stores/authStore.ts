@@ -84,6 +84,11 @@ export const useAuthStore = create<AuthState>()(
         hasCompletedOnboarding: state.hasCompletedOnboarding,
         avatarUri: state.avatarUri,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state?.user && !state.hasCompletedOnboarding) {
+          state.setOnboardingComplete(true);
+        }
+      },
     }
   )
 );

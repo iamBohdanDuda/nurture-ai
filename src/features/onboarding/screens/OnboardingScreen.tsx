@@ -1,6 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { FlatList, Dimensions, ScrollView, Alert } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  type LayoutChangeEvent,
+  ScrollView,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,8 +34,6 @@ import {
   IdentificationCardIcon,
 } from 'phosphor-react-native';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 const DIET_COLORS = [
   { bg: '#F0FFF4', border: '#9AE6B4' }, // mint
   { bg: '#FFF5F7', border: '#FBB6CE' }, // pink
@@ -55,10 +59,32 @@ const HEALTH_COLORS = [
 export function OnboardingScreen() {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const fallbackPageWidth = Math.max(windowWidth - insets.left - insets.right, 0);
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const pageWidth = measuredWidth !== null && measuredWidth > 0 ? measuredWidth : fallbackPageWidth;
   const flatListRef = useRef<FlatList>(null);
   const { currentStep, totalSteps, data, updateData, nextStep, prevStep, complete } =
     useOnboardingStore();
   const { setUser, setOnboardingComplete } = useAuthStore();
+  const currentStepRef = useRef(currentStep);
+  currentStepRef.current = currentStep;
+
+  useEffect(() => {
+    if (pageWidth > 0) {
+      flatListRef.current?.scrollToOffset({
+        offset: currentStepRef.current * pageWidth,
+        animated: false,
+      });
+    }
+  }, [pageWidth]);
+
+  const handlePagesLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && nextWidth !== measuredWidth) {
+      setMeasuredWidth(nextWidth);
+    }
+  };
 
   const goToStep = (index: number) => {
     flatListRef.current?.scrollToIndex({ index, animated: true });
@@ -112,7 +138,7 @@ export function OnboardingScreen() {
 
   const steps = [
     // Step 1: Welcome + Name
-    <Box key="name" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
+    <Box key="name" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
         {/* Botanical illustration placeholder */}
         <Box alignItems="center" marginBottom="l">
@@ -140,7 +166,7 @@ export function OnboardingScreen() {
         </Box>
 
         <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
-          <Text variant="h1" color="primary" textAlign="center">
+          <Text variant="h1" color="primary" textAlign="center" style={{ flexShrink: 1 }}>
             Welcome!
           </Text>
           <HeartIcon size={24} color={theme.colors.primary} weight="fill" />
@@ -159,10 +185,10 @@ export function OnboardingScreen() {
     </Box>,
 
     // Step 2: Pregnancy Start Date
-    <Box key="date" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
+    <Box key="date" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
         <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="xs">
-          <Text variant="h2" textAlign="center">
+          <Text variant="h2" textAlign="center" style={{ flexShrink: 1 }}>
             When did your pregnancy begin?
           </Text>
           <CalendarIcon size={20} color={theme.colors.primary} weight="fill" />
@@ -178,10 +204,10 @@ export function OnboardingScreen() {
     </Box>,
 
     // Step 3: Dietary Preferences (multi-hue chips)
-    <Box key="diet" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
+    <Box key="diet" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
         <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
-          <Text variant="h2" textAlign="center">
+          <Text variant="h2" textAlign="center" style={{ flexShrink: 1 }}>
             Dietary Preferences
           </Text>
           <BowlFoodIcon size={20} color={theme.colors.primary} weight="fill" />
@@ -234,10 +260,10 @@ export function OnboardingScreen() {
     </Box>,
 
     // Step 4: Health Conditions (multi-hue chips)
-    <Box key="health" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
+    <Box key="health" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
         <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
-          <Text variant="h2" textAlign="center">
+          <Text variant="h2" textAlign="center" style={{ flexShrink: 1 }}>
             Any Health Conditions?
           </Text>
           <FirstAidIcon size={20} color={theme.colors.primary} weight="fill" />
@@ -290,10 +316,10 @@ export function OnboardingScreen() {
     </Box>,
 
     // Step 5: Emergency & Health Pass Info
-    <Box key="health_card" width={SCREEN_WIDTH - 32} paddingHorizontal="m">
+    <Box key="health_card" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
         <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="s">
-          <Text variant="h2" textAlign="center">
+          <Text variant="h2" textAlign="center" style={{ flexShrink: 1 }}>
             Pregnancy Card Info
           </Text>
           <IdentificationCardIcon size={20} color={theme.colors.primary} weight="fill" />
@@ -397,16 +423,22 @@ export function OnboardingScreen() {
       </Box>
 
       {/* Steps List */}
-      <Box flex={1}>
+      <Box flex={1} testID="onboarding-pages-container" onLayout={handlePagesLayout}>
         <FlatList
           ref={flatListRef}
           data={steps}
+          extraData={pageWidth}
+          getItemLayout={(_, index) => ({
+            length: pageWidth,
+            offset: pageWidth * index,
+            index,
+          })}
           renderItem={({ item }) => (
             <ScrollView
-              style={{ width: SCREEN_WIDTH }}
+              style={{ width: pageWidth }}
               contentContainerStyle={{
                 flexGrow: 1,
-                alignItems: 'center',
+                alignItems: 'stretch',
                 justifyContent: 'center',
                 paddingVertical: 16,
               }}
@@ -419,6 +451,9 @@ export function OnboardingScreen() {
           horizontal
           pagingEnabled
           scrollEnabled={false}
+          // Default 'never' swallows the first tap while a step's text input has focus,
+          // so "Skip this step" only worked on a second tap.
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
           keyExtractor={(_, index) => index.toString()}
         />
@@ -428,7 +463,6 @@ export function OnboardingScreen() {
       <Box
         paddingHorizontal="m"
         paddingTop="s"
-        paddingBottom="m"
         backgroundColor="mainBackground"
         style={{ paddingBottom: Math.max(insets.bottom + 8, 16) }}
         flexDirection="row"
@@ -439,11 +473,7 @@ export function OnboardingScreen() {
             <Button title="Back" onPress={handleBack} variant="ghost" size="lg" />
           </Box>
         )}
-        <Box
-          flex={currentStep > 0 ? 1 : undefined}
-          width={currentStep === 0 ? '100%' : undefined}
-          style={{ minWidth: 0 }}
-        >
+        <Box flex={1} style={{ minWidth: 0 }}>
           <Touchable
             onPress={isLastStep ? handleComplete : handleNext}
             disabled={!canProceed}
@@ -456,7 +486,7 @@ export function OnboardingScreen() {
               style={{ overflow: 'hidden', borderRadius: 16, opacity: canProceed ? 1 : 0.5 }}
             >
               <GradientButton preset="primary" height={56} borderRadius={16}>
-                <Text variant="button" color="textInverse">
+                <Text variant="button" color="textInverse" numberOfLines={1}>
                   {isLastStep ? "Let's Go!" : 'Continue'}
                 </Text>
               </GradientButton>

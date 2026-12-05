@@ -5,16 +5,17 @@ import { DropIcon, ForkKnifeIcon, PersonIcon, PillIcon } from 'phosphor-react-na
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
+import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { type Theme } from '@/theme/theme';
 
 export function TrackingSummaryHeader() {
   const theme = useTheme<Theme>();
   const { todayWater, todayCalories, todaySymptoms, vitaminsTaken, todayWeight } = useTrackingStore();
+  const waterTarget = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
+  const caloriesTarget = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
 
-  const waterTarget = 2300;
   const waterPercent = Math.min(100, Math.round((todayWater / waterTarget) * 100));
   const vitaminsPercent = vitaminsTaken.length > 0 ? 100 : 0;
-  const caloriesTarget = 2200;
   const caloriesPercent = Math.min(100, Math.round((todayCalories / caloriesTarget) * 100));
 
   const metrics = [
