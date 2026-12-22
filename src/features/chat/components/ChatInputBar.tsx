@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, StyleSheet, TextInput, Pressable } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@shopify/restyle';
-import { ArrowUpIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, ImagesIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '@/theme/restyleComponents';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { inputTextStyle } from '@/theme/typography';
@@ -18,6 +19,9 @@ interface ChatInputBarProps {
   /** Editing an earlier message: shows a banner; sending resubmits it. */
   isEditing?: boolean;
   onCancelEdit?: () => void;
+  imagePreviewUri?: string | null;
+  onPickImage?: () => void;
+  onRemoveImage?: () => void;
 }
 
 /**
@@ -32,9 +36,12 @@ export function ChatInputBar({
   inputRef,
   isEditing,
   onCancelEdit,
+  imagePreviewUri,
+  onPickImage,
+  onRemoveImage,
 }: ChatInputBarProps) {
   const theme = useTheme<Theme>();
-  const canSend = text.trim().length > 0 && !isSending && !disabled;
+  const canSend = (text.trim().length > 0 || !!imagePreviewUri) && !isSending && !disabled;
 
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.container}>
@@ -43,6 +50,17 @@ export function ChatInputBar({
           <PencilSimpleIcon size={14} color={theme.colors.primary} />
           <Text variant="caption" weight="semibold" color="primary" flex={1}>Editing message</Text>
           <Pressable onPress={onCancelEdit} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel editing">
+            <XIcon size={16} color={theme.colors.textMuted} />
+          </Pressable>
+        </View>
+      )}
+      {!!imagePreviewUri && (
+        <View style={styles.previewRow}>
+          <Image source={{ uri: imagePreviewUri }} style={styles.previewImage} contentFit="cover" />
+          <Text variant="caption" color="textMuted" flex={1} numberOfLines={2}>
+            Image is analyzed once, then discarded. Only a placeholder is kept in chat.
+          </Text>
+          <Pressable onPress={onRemoveImage} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove attached image">
             <XIcon size={16} color={theme.colors.textMuted} />
           </Pressable>
         </View>
@@ -63,7 +81,22 @@ export function ChatInputBar({
           },
         ]}
       >
-        {/* Text only: the chat model never receives images; meal photos go through the Meal Scanner */}
+        {onPickImage && !isEditing && (
+          <Pressable
+            onPress={onPickImage}
+            disabled={disabled || isSending}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Attach image"
+            style={styles.attachButton}
+          >
+            <ImagesIcon
+              size={22}
+              color={disabled || isSending ? theme.colors.textMuted : theme.colors.primary}
+            />
+          </Pressable>
+        )}
+        {/* Attached images are sent transiently to the chat model and never persisted. */}
         <TextInput
           ref={inputRef}
           value={text}
@@ -130,6 +163,23 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingBottom: 6,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingBottom: 6,
+  },
+  previewImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+  },
+  attachButton: {
+    paddingLeft: 8,
+    paddingRight: 2,
+    alignSelf: 'center',
   },
   container: {
     paddingHorizontal: 12,

@@ -56,12 +56,12 @@ export function useSendMessage() {
     mutationFn: ({
       chatId,
       content,
-      imageUrl,
+      imageBase64,
     }: {
       chatId: string;
       content: string;
-      imageUrl?: string;
-    }) => chatService.sendMessage(userId, chatId, content, imageUrl),
+      imageBase64?: string;
+    }) => chatService.sendMessage(userId, chatId, content, imageBase64),
 
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({

@@ -18,13 +18,15 @@ const invoke = invokeFunction as jest.Mock;
 const getAggregatedAIContext = trackingService.getAggregatedAIContext as jest.Mock;
 
 /** A thenable query chain so every builder call can be awaited like the real client. */
-function table(result: { data?: unknown; error?: unknown }) {
+function table(result: { data?: unknown; error?: unknown }, singleResult = result) {
   const chain: Record<string, unknown> = {};
   chain.then = (onFulfilled: unknown, onRejected: unknown) =>
     Promise.resolve(result).then(onFulfilled as never, onRejected as never);
-  for (const method of ['select', 'eq', 'order', 'range', 'insert', 'upsert', 'single', 'delete', 'update']) {
+  for (const method of ['select', 'eq', 'in', 'order', 'range', 'insert', 'upsert', 'delete', 'update']) {
     chain[method] = jest.fn(() => chain);
   }
+  chain.single = jest.fn(() => Promise.resolve(singleResult));
+  chain.maybeSingle = jest.fn(() => Promise.resolve(singleResult));
   return chain;
 }
 
@@ -155,6 +157,29 @@ describe('chatService', () => {
 
       expect(messages.map((m) => m.id)).toEqual(['m-2', 'm-1']);
     });
+
+    it('attaches stored proposals to their chat message', async () => {
+      const assistantRow = message(
+        '20000000-0000-4000-8000-00000000000d',
+        '2026-01-02T00:00:00.000Z',
+        'assistant',
+        'Please review.'
+      );
+      const proposal = {
+        id: 'proposal-1', user_id: 'user-1', chat_id: 'chat-1', message_id: assistantRow.id,
+        kind: 'blood_pressure', payload: { systolic_mmhg: 120, diastolic_mmhg: 80 },
+        status: 'pending', created_at: '2026-01-02T00:00:00.000Z', resolved_at: null,
+      };
+      from.mockImplementation((name: string) => {
+        if (name === 'chat_history') return table({ data: [assistantRow], error: null });
+        if (name === 'health_log_proposals') return table({ data: [proposal], error: null });
+        return table({ data: null, error: null });
+      });
+
+      const messages = await chatService.getMessages('user-1', 'chat-1');
+
+      expect(messages[0].proposedLogs).toEqual([proposal]);
+    });
   });
 
   describe('sendMessage', () => {
@@ -198,6 +223,77 @@ describe('chatService', () => {
 
       const stored = await chatService.getLocalMessages('chat-1');
       expect(stored.filter((m) => m.role === 'assistant')).toHaveLength(0);
+    });
+
+    it('sends images transiently and stores only an [Image] marker', async () => {
+      invoke.mockResolvedValue({ reply: 'ok', tool_call_hint: null });
+
+      await chatService.sendMessage('user-1', 'chat-1', '', 'base64-image');
+
+      const payload = invoke.mock.calls[0][1];
+      expect(payload.image_base64).toBe('base64-image');
+      expect(payload.messages.at(-1)).toEqual({ role: 'user', content: '' });
+      const stored = await chatService.getLocalMessages('chat-1');
+      const storedUser = stored.find((m) => m.role === 'user');
+      expect(storedUser?.content).toBe('[Image]');
+      expect(storedUser?.image_url).toBeNull();
+      expect((await chatService.getLocalChats('user-1'))[0].title).toBe('Photo chat');
+    });
+
+    it('persists AI-proposed readings against the saved assistant message', async () => {
+      const assistantRow = message(
+        '20000000-0000-4000-8000-00000000000c',
+        '2026-01-02T00:00:00.000Z',
+        'assistant',
+        'Please review.'
+      );
+      const proposalRow = {
+        id: 'proposal-1', user_id: 'user-1', chat_id: 'chat-1', message_id: assistantRow.id,
+        kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting' },
+        status: 'pending', created_at: '2026-01-02T00:00:00.000Z', resolved_at: null,
+      };
+      let historyInserts = 0;
+      let proposalInsert: unknown[] | undefined;
+      from.mockImplementation((name: string) => {
+        if (name === 'chat_history') {
+          const chain = table({ data: null, error: null });
+          chain.insert = jest.fn(() => {
+            historyInserts++;
+            return table(
+              { data: null, error: null },
+              historyInserts === 1 ? { data: null, error: null } : { data: assistantRow, error: null }
+            );
+          });
+          return chain;
+        }
+        if (name === 'health_log_proposals') {
+          const chain = table({ data: [proposalRow], error: null });
+          chain.insert = jest.fn((...args: unknown[]) => {
+            proposalInsert = args;
+            return chain;
+          });
+          return chain;
+        }
+        return table({ data: null, error: null });
+      });
+      invoke.mockResolvedValue({
+        reply: 'Please review.',
+        tool_call_hint: null,
+        proposed_logs: [{ kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting' } }],
+      });
+
+      const result = await chatService.sendMessage('user-1', 'chat-1', 'My glucose is 98');
+
+      expect(result.proposedLogs).toEqual([proposalRow]);
+      expect(proposalInsert).toEqual([[
+        {
+          user_id: 'user-1',
+          chat_id: 'chat-1',
+          message_id: assistantRow.id,
+          kind: 'glucose',
+          payload: { value_mgdl: 98, context: 'fasting' },
+        },
+      ]]);
     });
   });
 

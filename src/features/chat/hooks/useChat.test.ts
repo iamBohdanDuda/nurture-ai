@@ -6,12 +6,23 @@ import { chatService } from '../services/chatService';
 import { useChatStore } from '@/stores/chatStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
-import { type ChatMessage } from '@/types/database';
+import { useTrackingStore } from '@/stores/trackingStore';
+import { trackingService } from '@/features/tracking/services/trackingService';
+import { type ChatMessage, type HealthLogProposal } from '@/types/database';
 import { act, createTestQueryClient, renderHook } from '../../../../test/testUtils';
 
 jest.mock('./useChatMessages');
 jest.mock('../services/chatService', () => ({
-  chatService: { createChat: jest.fn(), getUserMemory: jest.fn() },
+  chatService: {
+    createChat: jest.fn(),
+    getUserMemory: jest.fn(),
+    getWeeklyMessages: jest.fn(),
+    regenerateMessage: jest.fn(),
+    resolveHealthLogProposal: jest.fn(),
+  },
+}));
+jest.mock('@/features/tracking/services/trackingService', () => ({
+  trackingService: { logGlucose: jest.fn(), logBloodPressure: jest.fn() },
 }));
 
 const sendMutation = { mutateAsync: jest.fn(), isPending: false };
@@ -26,6 +37,17 @@ const useDeleteChatMock = useDeleteChat as jest.Mock;
 const useUpdateUserMemoryMock = useUpdateUserMemory as jest.Mock;
 const createChat = chatService.createChat as jest.Mock;
 const getUserMemory = chatService.getUserMemory as jest.Mock;
+const getWeeklyMessages = chatService.getWeeklyMessages as jest.Mock;
+const regenerateMessage = chatService.regenerateMessage as jest.Mock;
+const resolveProposal = chatService.resolveHealthLogProposal as jest.Mock;
+const logGlucose = trackingService.logGlucose as jest.Mock;
+const logBloodPressure = trackingService.logBloodPressure as jest.Mock;
+
+const glucoseProposal: HealthLogProposal = {
+  id: 'proposal-1', user_id: 'user-1', chat_id: 'chat-1', message_id: 'ai-1',
+  kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting' },
+  status: 'pending', created_at: '2026-01-01T00:00:00.000Z', resolved_at: null,
+};
 
 const aiReply = (content: string, toolCallHint: string | null = null): ChatMessage => ({
   id: 'ai-1', user_id: 'user-1', chat_id: 'chat-1', role: 'assistant', content,
@@ -46,6 +68,7 @@ describe('useChat', () => {
     useChatStore.setState(useChatStore.getInitialState(), true);
     useAuthStore.setState(useAuthStore.getInitialState(), true);
     useSubscriptionStore.setState(useSubscriptionStore.getInitialState(), true);
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useAuthStore.setState({ user: { id: 'user-1' } as never });
 
     useChatMessagesMock.mockReturnValue({ data: undefined, isLoading: false });
@@ -60,12 +83,20 @@ describe('useChat', () => {
     updateMemoryMutation.mutateAsync.mockReset();
     createChat.mockReset();
     getUserMemory.mockReset();
+    getWeeklyMessages.mockReset();
+    regenerateMessage.mockReset();
+    resolveProposal.mockReset();
+    logGlucose.mockReset();
+    logBloodPressure.mockReset();
+    getWeeklyMessages.mockResolvedValue(0);
+    resolveProposal.mockResolvedValue(undefined);
     createChat.mockResolvedValue({
       id: 'chat-1', user_id: 'user-1', title: 'hello', created_at: '2026-01-01', updated_at: '2026-01-01',
     });
   });
 
   it('blocks a free-tier message that would exceed the weekly limit', async () => {
+    getWeeklyMessages.mockResolvedValue(10);
     useChatStore.setState({ weeklyMessageCount: 10, weeklyMessageLimit: 10 });
     const { result } = await renderHook(() => useChat(), { wrapper });
 
@@ -84,11 +115,94 @@ describe('useChat', () => {
 
     expect(createChat).toHaveBeenCalledWith('user-1', 'hello...');
     expect(sendMutation.mutateAsync).toHaveBeenCalledWith({
-      chatId: 'chat-1', content: 'hello', imageUrl: undefined,
+      chatId: 'chat-1', content: 'hello', imageBase64: undefined,
     });
     expect(useChatStore.getState().weeklyMessageCount).toBe(1);
     expect(result.current.messages[0].text).toBe('Hello, everything is fine.');
     expect(result.current.messages[1].text).toBe('hello');
+  });
+
+  it('sends an image-only message with a placeholder and titles the chat from it', async () => {
+    sendMutation.mutateAsync.mockResolvedValue(aiReply('I can see the reading.'));
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => {
+      await result.current.handleSend([{
+        _id: '1', text: '', createdAt: new Date(), user: { _id: 'current-user' }, imageBase64: 'base64-image',
+      }]);
+    });
+
+    expect(createChat).toHaveBeenCalledWith('user-1', 'Photo chat');
+    expect(sendMutation.mutateAsync).toHaveBeenCalledWith({
+      chatId: 'chat-1', content: '', imageBase64: 'base64-image',
+    });
+    expect(result.current.messages[1].text).toBe('[Image]');
+  });
+
+  it('maps AI proposals and confirms a glucose reading into the tracking log', async () => {
+    useChatStore.setState({ activeChatId: 'chat-1' });
+    sendMutation.mutateAsync.mockResolvedValue({ ...aiReply('Please review.'), proposedLogs: [glucoseProposal] });
+    const log = {
+      id: 'glucose-1', user_id: 'user-1', value_mgdl: 98, measurement_context: 'fasting',
+      logged_at: '2026-01-01T00:00:00.000Z',
+    };
+    logGlucose.mockResolvedValue(log);
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => {
+      await result.current.handleSend([{ _id: '1', text: 'My glucose is 98', createdAt: new Date(), user: { _id: 'current-user' } }]);
+    });
+    expect(result.current.messages[0].proposedLogs).toEqual([glucoseProposal]);
+
+    await act(async () => { await result.current.handleConfirmProposals([glucoseProposal]); });
+
+    expect(logGlucose).toHaveBeenCalledWith('user-1', 98, 'fasting', expect.any(Number));
+    expect(useTrackingStore.getState().glucoseLogs).toEqual([log]);
+    expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-1', 'confirmed');
+    expect(result.current.messages[0].proposedLogs?.[0].status).toBe('confirmed');
+  });
+
+  it('confirms multiple scanned readings in one action using the scanned date', async () => {
+    const datedGlucose: HealthLogProposal = {
+      ...glucoseProposal,
+      payload: { value_mgdl: 98, context: 'fasting', logged_at: '2026-12-20T17:00:00.000Z' },
+    };
+    const datedBp: HealthLogProposal = {
+      ...glucoseProposal,
+      id: 'proposal-2',
+      kind: 'blood_pressure',
+      payload: { systolic_mmhg: 120, diastolic_mmhg: 80, logged_at: '2026-12-20T17:00:00.000Z' },
+    };
+    logGlucose.mockResolvedValue({
+      id: 'glucose-1', user_id: 'user-1', value_mgdl: 98, measurement_context: 'fasting',
+      logged_at: '2026-12-20T17:00:00.000Z',
+    });
+    logBloodPressure.mockResolvedValue({
+      id: 'bp-1', user_id: 'user-1', systolic_mmhg: 120, diastolic_mmhg: 80, pulse_bpm: null,
+      logged_at: '2026-12-20T17:00:00.000Z',
+    });
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => { await result.current.handleConfirmProposals([datedGlucose, datedBp]); });
+
+    expect(logGlucose).toHaveBeenCalledWith('user-1', 98, 'fasting', expect.any(Number), {
+      loggedAt: '2026-12-20T17:00:00.000Z',
+    });
+    expect(logBloodPressure).toHaveBeenCalledWith('user-1', 120, 80, expect.any(Number), {
+      pulseBpm: null,
+      loggedAt: '2026-12-20T17:00:00.000Z',
+    });
+    expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-1', 'confirmed');
+    expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-2', 'confirmed');
+  });
+
+  it('dismisses a proposed reading without logging it', async () => {
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => { await result.current.handleDismissProposals([glucoseProposal]); });
+
+    expect(logGlucose).not.toHaveBeenCalled();
+    expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-1', 'dismissed');
   });
 
   it('reuses the active chat instead of creating a second one', async () => {
@@ -102,25 +216,46 @@ describe('useChat', () => {
     expect(sendMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ chatId: 'chat-existing' }));
   });
 
-  it('shows a friendly message when the free limit is reached on the server', async () => {
-    useChatStore.setState({ weeklyMessageCount: 3 });
+  it('syncs the weekly message count from the server on mount for free users', async () => {
+    getWeeklyMessages.mockResolvedValue(6);
+    await renderHook(() => useChat(), { wrapper });
+
+    expect(getWeeklyMessages).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().weeklyMessageCount).toBe(6);
+  });
+
+  it('shows a friendly message and syncs the counter when the free limit is reached on the server', async () => {
+    getWeeklyMessages.mockResolvedValue(6);
     sendMutation.mutateAsync.mockRejectedValue(new Error('free_limit_reached'));
     const { result } = await renderHook(() => useChat(), { wrapper });
 
     await act(async () => { await result.current.handleSend([{ _id: '1', text: 'hello', createdAt: new Date(), user: { _id: 'current-user' } }]); });
 
     expect(result.current.messages[0].text).toMatch(/free messages/i);
-    // A failed send must not burn a free message.
-    expect(useChatStore.getState().weeklyMessageCount).toBe(3);
+    expect(useChatStore.getState().weeklyMessageCount).toBe(10);
   });
 
-  it('shows a generic apology when the send fails for another reason', async () => {
+  it('handles free_limit_reached when regenerating a message', async () => {
+    useChatStore.setState({ activeChatId: 'chat-existing', weeklyMessageCount: 6 });
+    getWeeklyMessages.mockResolvedValue(6);
+    regenerateMessage.mockRejectedValue(new Error('free_limit_reached'));
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => { await result.current.handleRegenerate('hello again'); });
+
+    expect(result.current.messages[0].text).toMatch(/free messages/i);
+    expect(useChatStore.getState().weeklyMessageCount).toBe(10);
+  });
+
+  it('shows a generic apology without burning a free message when the send fails for another reason', async () => {
+    getWeeklyMessages.mockResolvedValue(3);
     sendMutation.mutateAsync.mockRejectedValue(new Error('network down'));
     const { result } = await renderHook(() => useChat(), { wrapper });
 
     await act(async () => { await result.current.handleSend([{ _id: '1', text: 'hello', createdAt: new Date(), user: { _id: 'current-user' } }]); });
 
     expect(result.current.messages[0].text).toMatch(/couldn't process your message/i);
+    expect(useChatStore.getState().weeklyMessageCount).toBe(3);
   });
 
   it('refreshes the stored memory when the assistant reports a memory change', async () => {

@@ -3,7 +3,7 @@ import { FREE_MESSAGE_LIMIT, STORAGE_KEYS } from '@/core/constants';
 import { type ChatMessageUI } from '@/types/common';
 import { useChatStore } from './chatStore';
 
-const NOW = new Date(2026, 5, 10, 12);
+const NOW = new Date(Date.UTC(2026, 5, 10, 12));
 const message = (id: string): ChatMessageUI => ({
   _id: id, text: `Message ${id}`, createdAt: NOW, user: { _id: 'user-1' },
 });
@@ -31,7 +31,7 @@ describe('chatStore', () => {
   });
 
   it('enforces the free weekly allowance and resets it explicitly', () => {
-    useChatStore.setState({ weekStartTimestamp: new Date(2026, 5, 8).getTime() });
+    useChatStore.setState({ weekStartTimestamp: Date.UTC(2026, 5, 8) });
     for (let count = 1; count <= FREE_MESSAGE_LIMIT; count += 1) {
       expect(useChatStore.getState().canSendMessage()).toBe(true);
       useChatStore.getState().incrementMessageCount();
@@ -40,27 +40,36 @@ describe('chatStore', () => {
     expect(useChatStore.getState().canSendMessage()).toBe(false);
     useChatStore.getState().resetWeeklyCount();
     expect(useChatStore.getState()).toMatchObject({
-      weeklyMessageCount: 0, weekStartTimestamp: new Date(2026, 5, 8).getTime(),
+      weeklyMessageCount: 0, weekStartTimestamp: Date.UTC(2026, 5, 8),
     });
+  });
+
+  it('syncs the weekly count directly from the server counter using UTC Monday', () => {
+    useChatStore.getState().setWeeklyMessageCount(6);
+    expect(useChatStore.getState()).toMatchObject({
+      weeklyMessageCount: 6, weekStartTimestamp: Date.UTC(2026, 5, 8),
+    });
+    useChatStore.getState().setWeeklyMessageCount(-2);
+    expect(useChatStore.getState().weeklyMessageCount).toBe(0);
   });
 
   it('renews the allowance on Monday and resets a stale counter on its first increment', () => {
     useChatStore.setState({
-      weeklyMessageCount: FREE_MESSAGE_LIMIT, weekStartTimestamp: new Date(2026, 5, 8).getTime(),
+      weeklyMessageCount: FREE_MESSAGE_LIMIT, weekStartTimestamp: Date.UTC(2026, 5, 8),
     });
-    jest.setSystemTime(new Date(2026, 5, 15, 9));
+    jest.setSystemTime(new Date(Date.UTC(2026, 5, 15, 9)));
     expect(useChatStore.getState().canSendMessage()).toBe(true);
     useChatStore.getState().incrementMessageCount();
     expect(useChatStore.getState()).toMatchObject({
-      weeklyMessageCount: 1, weekStartTimestamp: new Date(2026, 5, 15).getTime(),
+      weeklyMessageCount: 1, weekStartTimestamp: Date.UTC(2026, 5, 15),
     });
   });
 
-  it('uses Monday as the start of the week even when reset on Sunday', () => {
-    jest.setSystemTime(new Date(2026, 5, 14, 23, 59));
+  it('uses UTC Monday as the start of the week even when reset on Sunday', () => {
+    jest.setSystemTime(new Date(Date.UTC(2026, 5, 14, 23, 59)));
     useChatStore.setState({ weeklyMessageCount: 7 });
     useChatStore.getState().resetWeeklyCount();
-    expect(useChatStore.getState().weekStartTimestamp).toBe(new Date(2026, 5, 8).getTime());
+    expect(useChatStore.getState().weekStartTimestamp).toBe(Date.UTC(2026, 5, 8));
   });
 
   it('persists quotas and preferences but not transient messages or streaming state', async () => {

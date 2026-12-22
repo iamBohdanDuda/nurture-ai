@@ -165,6 +165,7 @@ export const authService = {
     glucose_unit?: 'mg/dL' | 'mmol/L';
     blood_type?: string | null;
     emergency_contact?: string | null;
+    medical_notes?: string | null;
     accepted_terms_at?: string | null;
     accepted_privacy_at?: string | null;
     accepted_health_ai_consent_at?: string | null;
@@ -201,6 +202,7 @@ export const authService = {
         glucose_unit: profile.glucose_unit,
         blood_type: profile.blood_type,
         emergency_contact: profile.emergency_contact,
+        medical_notes: profile.medical_notes,
       };
       return this.updateUserProfile(id, fields);
     }

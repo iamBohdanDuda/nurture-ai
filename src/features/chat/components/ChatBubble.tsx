@@ -7,21 +7,32 @@ import { type Theme } from '@/theme/theme';
 import { FlagIcon, SparkleIcon, WrenchIcon } from 'phosphor-react-native';
 import { MarkdownMessage } from './MarkdownMessage';
 import { MessageSuggestions } from './MessageSuggestions';
+import { HealthLogProposalCard } from './HealthLogProposalCard';
 import { type BubbleRect } from './MessageActionMenu';
 import { TypingIndicator } from './TypingIndicator';
+import { type HealthLogProposal } from '@/types/database';
 
 type ChatBubbleProps = BubbleProps<IMessage> & {
   isLatest?: boolean;
   onQuestionPress?: (question: string) => void;
   /** Long-press with the bubble's window bounds, for placing the action menu next to it. */
   onLongPressAt?: (message: IMessage, rect: BubbleRect) => void;
+  onConfirmProposals?: (proposals: HealthLogProposal[]) => Promise<void>;
+  onDismissProposals?: (proposals: HealthLogProposal[]) => Promise<void>;
 };
 
 /**
  * Custom chat bubble that renders blush pink for user and gray/white for AI with Markdown support,
  * a minimal tool call hint pill above AI responses, and follow-up questions under the newest reply.
  */
-export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props }: ChatBubbleProps) {
+export function ChatBubble({
+  isLatest,
+  onQuestionPress,
+  onLongPressAt,
+  onConfirmProposals,
+  onDismissProposals,
+  ...props
+}: ChatBubbleProps) {
   const theme = useTheme<Theme>();
   const bubbleRef = useRef<React.ComponentRef<typeof View>>(null);
   if (props.currentMessage?.pending) {
@@ -31,6 +42,8 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
   const toolHint = (props.currentMessage as any)?.toolCallHint;
   const rawQuestions = (props.currentMessage as any)?.suggestedQuestions;
   const questions = Array.isArray(rawQuestions) ? (rawQuestions as string[]) : [];
+  const rawProposals = (props.currentMessage as any)?.proposedLogs;
+  const proposedLogs = Array.isArray(rawProposals) ? (rawProposals as HealthLogProposal[]) : [];
   const isAI = props.currentMessage?.user?._id !== 'current-user';
   const isMemoryHint = toolHint?.toLowerCase().includes('memory') || toolHint?.toLowerCase().includes('notes');
 
@@ -129,6 +142,13 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
         }}
       />
       </View>
+      {isAI && onConfirmProposals && onDismissProposals && proposedLogs.length > 0 && (
+        <HealthLogProposalCard
+          proposals={proposedLogs}
+          onConfirm={onConfirmProposals}
+          onDismiss={onDismissProposals}
+        />
+      )}
       {isAI && (
         <View style={styles.aiFooterRow}>
           <Text variant="micro" weight="regular" color="textMuted">

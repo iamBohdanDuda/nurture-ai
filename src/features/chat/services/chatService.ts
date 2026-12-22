@@ -1,7 +1,10 @@
 import { supabase, invokeFunction } from '@/config/supabase';
-import { type ChatMessage, type ChatSession } from '@/types/database';
+import { type ChatMessage, type ChatSession, type HealthLogProposal } from '@/types/database';
+import { type ChatMessageWithProposals } from '@/types/common';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formatUserMessageContent, stripImageMarker } from '../utils/messageContent';
+import { parseProposedLogs, type ProposedLogInput } from '../utils/healthLogProposal';
 
 const LOCAL_CHATS_KEY = 'nurtureai-local-chats-list';
 const LOCAL_MESSAGES_KEY_PREFIX = 'nurtureai-local-messages-';
@@ -170,7 +173,7 @@ export const chatService = {
     chatId: string | null,
     limit = 50,
     offset = 0
-  ): Promise<ChatMessage[]> {
+  ): Promise<ChatMessageWithProposals[]> {
     if (!chatId) {
       return [];
     }
@@ -206,21 +209,55 @@ export const chatService = {
     const merged = Array.from(map.values()).sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
+    const page = merged.slice(offset, offset + limit);
+    const proposalMessageIds = page
+      .map((message) => message.id)
+      .filter((id) => !id.startsWith('user-') && !id.startsWith('ai-'));
+    if (proposalMessageIds.length === 0) return page;
 
-    return merged.slice(offset, offset + limit);
+    try {
+      const { data, error } = await supabase
+        .from('health_log_proposals')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('chat_id', chatId)
+        .in('message_id', proposalMessageIds)
+        .order('created_at', { ascending: true });
+
+      if (!error && data) {
+        const byMessage = new Map<string, HealthLogProposal[]>();
+        for (const proposal of data as HealthLogProposal[]) {
+          if (!proposal.message_id) continue;
+          const list = byMessage.get(proposal.message_id) ?? [];
+          list.push(proposal);
+          byMessage.set(proposal.message_id, list);
+        }
+        return page.map((message) => ({
+          ...message,
+          proposedLogs: byMessage.get(message.id) ?? [],
+        }));
+      }
+    } catch (err: any) {
+      console.warn('[ChatService] getMessages proposals error:', err?.message || err);
+    }
+
+    return page;
   },
 
   /**
    * Send a user message and get the AI response from the chat-orchestrator Edge Function.
    * All model calls happen server-side; failures throw so the UI shows an error instead of a fake reply.
+   * Chat images are sent transiently as base64 and never stored; chat history keeps an [Image] marker.
    */
   async sendMessage(
     userId: string,
     chatId: string,
     content: string,
-    imageUrl?: string
-  ): Promise<ChatMessage> {
-    console.log('[ChatService] sendMessage called:', { chatId });
+    imageBase64?: string
+  ): Promise<ChatMessageWithProposals> {
+    console.log('[ChatService] sendMessage called:', { chatId, hasImage: !!imageBase64 });
+    const hasImage = !!imageBase64;
+    const storedContent = formatUserMessageContent(content, hasImage);
 
     // 1. Persist the user message. Prefer the server row so local and remote copies share one id.
     let userMessage: ChatMessage = {
@@ -228,15 +265,15 @@ export const chatService = {
       user_id: userId,
       chat_id: chatId,
       role: 'user',
-      content,
-      image_url: imageUrl ?? null,
+      content: storedContent,
+      image_url: null,
       tool_call_hint: null,
       created_at: new Date().toISOString(),
     };
     try {
       const { data, error } = await supabase
         .from('chat_history')
-        .insert({ user_id: userId, chat_id: chatId, role: 'user' as const, content, image_url: imageUrl ?? null })
+        .insert({ user_id: userId, chat_id: chatId, role: 'user' as const, content: storedContent, image_url: null })
         .select()
         .single();
       if (!error && data) userMessage = data;
@@ -249,9 +286,10 @@ export const chatService = {
     // Ensure chat session is saved / updated locally
     const existingChats = await this.getLocalChats(userId);
     const existing = existingChats.find((c) => c.id === chatId);
+    const titleSource = stripImageMarker(storedContent).trim() || 'Photo chat';
     const chatTitle = existing?.title && existing.title !== 'New Chat'
       ? existing.title
-      : content.substring(0, 36).trim() + (content.length > 36 ? '...' : '');
+      : titleSource.substring(0, 36).trim() + (titleSource.length > 36 ? '...' : '');
 
     await this.saveLocalChat(userId, {
       id: chatId,
@@ -261,27 +299,36 @@ export const chatService = {
       updated_at: new Date().toISOString(),
     });
 
-    // 2. History already contains the message saved above, so it isn't appended again
+    // 2. History already contains the message saved above, so it isn't appended again.
+    // The current turn's stored content carries the [Image] marker; send the clean text + image separately.
     const history = (await this.getMessages(userId, chatId, AI_HISTORY_LIMIT))
       .reverse()
       .map((m) => ({ role: m.role, content: m.content }));
+    if (hasImage && history.length > 0) {
+      const last = history[history.length - 1];
+      if (last.role === 'user') last.content = content.trim();
+    }
     const healthContext = await trackingService.getAggregatedAIContext(userId);
 
     const result = await invokeFunction<{
       reply: string;
       tool_call_hint: string | null;
       suggested_questions?: string[];
+      proposed_logs?: unknown;
     }>('chat-orchestrator', {
       messages: history,
       health_context: healthContext,
       utc_offset_minutes: -new Date().getTimezoneOffset(),
+      ...(imageBase64 ? { image_base64: imageBase64 } : {}),
     });
+    const proposedLogs = parseProposedLogs(result.proposed_logs);
     return this.saveAndReturnAIResponse(
       userId,
       chatId,
       result.reply,
       result.tool_call_hint ?? undefined,
-      result.suggested_questions
+      result.suggested_questions,
+      proposedLogs
     );
   },
 
@@ -339,8 +386,9 @@ export const chatService = {
     chatId: string,
     content: string,
     toolCallHint?: string,
-    suggestedQuestions?: string[]
-  ): Promise<ChatMessage> {
+    suggestedQuestions?: string[],
+    proposedLogs?: ProposedLogInput[]
+  ): Promise<ChatMessageWithProposals> {
     console.log(`[DB: chatService] saveAndReturnAIResponse (chatId: ${chatId}, toolHint: ${toolCallHint || 'none'})`);
 
     const questions = suggestedQuestions?.length ? suggestedQuestions : null;
@@ -382,7 +430,56 @@ export const chatService = {
 
     // Save locally
     await this.saveLocalMessage(chatId, finalMsg);
-    return finalMsg;
+
+    let savedProposals: HealthLogProposal[] = [];
+    if (proposedLogs?.length && !finalMsg.id.startsWith('ai-')) {
+      try {
+        const { data, error } = await supabase
+          .from('health_log_proposals')
+          .insert(
+            proposedLogs.map((proposal) => ({
+              user_id: userId,
+              chat_id: chatId,
+              message_id: finalMsg.id,
+              kind: proposal.kind,
+              payload: proposal.payload,
+            }))
+          )
+          .select();
+        if (error) {
+          console.warn('[ChatService] save health log proposals failed:', error.message);
+        } else if (data) {
+          savedProposals = data as HealthLogProposal[];
+        }
+      } catch (err: any) {
+        console.warn('[ChatService] save health log proposals error:', err?.message || err);
+      }
+    }
+
+    return { ...finalMsg, proposedLogs: savedProposals };
+  },
+
+  /** Confirm or dismiss an AI-proposed health log card (only the owner can update it via RLS). */
+  async resolveHealthLogProposal(
+    userId: string,
+    proposalId: string,
+    status: 'confirmed' | 'dismissed'
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('health_log_proposals')
+      .update({ status, resolved_at: new Date().toISOString() })
+      .eq('id', proposalId)
+      .eq('user_id', userId);
+    if (error) throw error;
+  },
+
+  /**
+   * This week's chat messages already consumed on the free plan (server-side counter).
+   */
+  async getWeeklyMessages(): Promise<number> {
+    const { data, error } = await supabase.rpc('get_ai_usage').maybeSingle();
+    if (error) throw error;
+    return (data as { messages?: number } | null)?.messages ?? 0;
   },
 
   /**

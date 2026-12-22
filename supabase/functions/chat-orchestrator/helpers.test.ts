@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_GROQ_MODEL, addFact, buildProviderPlan, dedupeFacts, fenceData, isUrgent, parseReply } from './helpers.ts';
+import { DEFAULT_GROQ_MODEL, addFact, buildProviderPlan, dedupeFacts, detectImageMime, fenceData, isUrgent, normalizeProposedLog, parseReply } from './helpers.ts';
 
 Deno.test('buildProviderPlan prefers Gemini and falls back to Groq', () => {
   assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: true, groq: true }), [
@@ -138,4 +138,82 @@ Deno.test('parseReply keeps only distinct, trimmed questions capped at 3 and 120
 Deno.test('parseReply returns an empty answer for unusable reply objects', () => {
   assert.deepEqual(parseReply('{"answer":42,"suggested_questions":[]}'), { answer: '', suggestedQuestions: [] });
   assert.deepEqual(parseReply('Sure! {"answer": 42}'), { answer: '', suggestedQuestions: [] });
+});
+
+const base64Bytes = (...bytes: number[]) => btoa(String.fromCharCode(...bytes));
+
+Deno.test('detectImageMime accepts only JPEG, PNG and WebP magic bytes', () => {
+  const jpeg = base64Bytes(0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0);
+  const png = base64Bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0);
+  const webp = base64Bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50);
+  assert.equal(detectImageMime(jpeg), 'image/jpeg');
+  assert.equal(detectImageMime(png), 'image/png');
+  assert.equal(detectImageMime(webp), 'image/webp');
+  assert.equal(detectImageMime(base64Bytes(0x47, 0x49, 0x46, 0x38, 0, 0, 0, 0, 0, 0, 0, 0)), null);
+  assert.equal(detectImageMime('not an image'), null);
+  assert.equal(detectImageMime(`data:image/jpeg;base64,${jpeg}`), null);
+  assert.equal(detectImageMime(''), null);
+});
+
+Deno.test('normalizeProposedLog validates glucose and blood pressure follow-up payloads', () => {
+  assert.deepEqual(normalizeProposedLog({ kind: 'glucose', value_mgdl: 100.84, context: 'fasting' }), {
+    kind: 'glucose',
+    payload: { value_mgdl: 100.8, context: 'fasting' },
+  });
+  assert.deepEqual(normalizeProposedLog({ kind: 'glucose', value_mgdl: '98' }), {
+    kind: 'glucose',
+    payload: { value_mgdl: 98, context: 'other' },
+  });
+  assert.deepEqual(normalizeProposedLog({ kind: 'blood_pressure', systolic_mmhg: 128, diastolic_mmhg: 82, pulse_bpm: 76 }), {
+    kind: 'blood_pressure',
+    payload: { systolic_mmhg: 128, diastolic_mmhg: 82, pulse_bpm: 76 },
+  });
+  assert.deepEqual(normalizeProposedLog({ kind: 'blood_pressure', systolic_mmhg: 120, diastolic_mmhg: 80 }), {
+    kind: 'blood_pressure',
+    payload: { systolic_mmhg: 120, diastolic_mmhg: 80 },
+  });
+
+  assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 5, context: 'fasting' }), null);
+  assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, context: 'after lunch' }), null);
+  assert.equal(normalizeProposedLog({ kind: 'blood_pressure', systolic_mmhg: 80, diastolic_mmhg: 90 }), null);
+  assert.equal(normalizeProposedLog({ kind: 'blood_pressure', systolic_mmhg: 120.5, diastolic_mmhg: 80 }), null);
+  assert.equal(normalizeProposedLog({ kind: 'blood_pressure', systolic_mmhg: 120, diastolic_mmhg: 80, pulse_bpm: 10 }), null);
+  assert.equal(normalizeProposedLog({ kind: 'weight', value: 70 }), null);
+  assert.equal(normalizeProposedLog(null), null);
+});
+
+Deno.test('normalizeProposedLog keeps and validates the scanned reading date', () => {
+  const now = new Date('2026-12-22T12:00:00.000Z');
+  assert.deepEqual(
+    normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, context: 'fasting', logged_at: '2026-12-20' }, -300, now),
+    { kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting', logged_at: '2026-12-20T17:00:00.000Z' } }
+  );
+  assert.deepEqual(
+    normalizeProposedLog(
+      { kind: 'blood_pressure', systolic_mmhg: 120, diastolic_mmhg: 80, logged_at: '2026-12-20T08:30' },
+      -300,
+      now
+    ),
+    {
+      kind: 'blood_pressure',
+      payload: { systolic_mmhg: 120, diastolic_mmhg: 80, logged_at: '2026-12-20T13:30:00.000Z' },
+    }
+  );
+  assert.deepEqual(
+    normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, context: 'fasting', logged_at: '2026-12-20T08:30:00Z' }, 0, now),
+    { kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting', logged_at: '2026-12-20T08:30:00.000Z' } }
+  );
+  // A date-only reading from today is clamped to now instead of landing in the future.
+  assert.deepEqual(
+    normalizeProposedLog(
+      { kind: 'glucose', value_mgdl: 98, context: 'fasting', logged_at: '2026-12-22' },
+      0,
+      new Date('2026-12-22T08:00:00.000Z')
+    ),
+    { kind: 'glucose', payload: { value_mgdl: 98, context: 'fasting', logged_at: '2026-12-22T08:00:00.000Z' } }
+  );
+
+  assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: '2026-12-25' }, 0, now), null);
+  assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: '2026-02-30' }, 0, now), null);
+  assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: 'yesterday' }, 0, now), null);
 });

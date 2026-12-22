@@ -1,7 +1,9 @@
 import { type Session } from '@supabase/supabase-js';
 import {
+  type ChatMessage,
   type DatingSource,
   type GlucoseUnit,
+  type HealthLogProposal,
   type MultiplesType,
   type PregnancyStatus,
   type SizeDisplayMode,
@@ -11,6 +13,7 @@ import {
 export type {
   User,
   ChatMessage,
+  HealthLogProposal,
   Reminder,
   ReminderScheduleKind,
   NotificationPreferences,
@@ -77,6 +80,10 @@ export interface OnboardingData {
 export type AIProvider = 'openai' | 'gemini' | 'groq';
 export type AIModel = 'gpt-4o-mini' | 'gemini-3.1-flash-lite' | 'openai/gpt-oss-120b' | string;
 
+export type ChatMessageWithProposals = ChatMessage & {
+  proposedLogs?: HealthLogProposal[];
+};
+
 export interface ChatMessageUI {
   _id: string;
   text: string;
@@ -87,11 +94,13 @@ export interface ChatMessageUI {
     avatar?: string;
   };
   image?: string;
+  imageBase64?: string;
   pending?: boolean;
   provider?: AIProvider;
   model?: AIModel | string;
   toolCallHint?: string;
   suggestedQuestions?: string[];
+  proposedLogs?: HealthLogProposal[];
 }
 
 // Pregnancy

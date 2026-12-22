@@ -396,8 +396,36 @@ export function OnboardingScreen() {
             borderColor="border"
           >
             <Text variant="bodySmall" color="textSecondary">
-              Triplet pregnancies typically deliver around 32–34 weeks under close OB/MFM care. The kick counter will track Baby A, Baby B, and Baby C separately.
+              Triplet pregnancies typically deliver around 32–34 weeks under close OB/MFM care. The kick counter will track each baby separately.
             </Text>
+          </Box>
+        )}
+
+        {(data.babyCount ?? 1) >= 2 && (
+          <Box gap="s" marginTop="m">
+            <Text variant="label" color="textSecondary">
+              Baby names or labels (optional)
+            </Text>
+            <Text variant="caption" color="textMuted">
+              Leave blank to keep {defaultBabyLabels((data.babyCount ?? 1) as 1 | 2 | 3).join(', ')}.
+            </Text>
+            {defaultBabyLabels((data.babyCount ?? 1) as 1 | 2 | 3).map((fallback, index) => (
+              <Input
+                key={fallback}
+                label={fallback}
+                placeholder={`e.g. ${fallback}`}
+                value={data.babyLabels?.[index] === fallback ? '' : (data.babyLabels?.[index] ?? '')}
+                onChangeText={(text) => {
+                  const next = [...defaultBabyLabels((data.babyCount ?? 1) as 1 | 2 | 3)];
+                  for (let i = 0; i < next.length; i += 1) {
+                    if (data.babyLabels?.[i]) next[i] = data.babyLabels[i];
+                  }
+                  next[index] = text;
+                  updateData({ babyLabels: next });
+                }}
+                maxLength={24}
+              />
+            ))}
           </Box>
         )}
       </Animated.View>

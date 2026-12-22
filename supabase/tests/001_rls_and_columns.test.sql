@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(237);
+SELECT plan(246);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -53,6 +53,13 @@ INSERT INTO public.chat_history (id, user_id, chat_id, role, content) VALUES
    '10000000-0000-4000-8000-00000000000a', 'user', 'A message'),
   ('20000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
    '10000000-0000-4000-8000-00000000000b', 'user', 'B message');
+INSERT INTO public.health_log_proposals (id, user_id, chat_id, message_id, kind, payload) VALUES
+  ('e1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   '10000000-0000-4000-8000-00000000000a', '20000000-0000-4000-8000-00000000000a',
+   'glucose', '{"value_mgdl": 98, "context": "fasting"}'),
+  ('e1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+   '10000000-0000-4000-8000-00000000000b', '20000000-0000-4000-8000-00000000000b',
+   'blood_pressure', '{"systolic_mmhg": 120, "diastolic_mmhg": 80}');
 INSERT INTO public.reminders (id, user_id, title, reminder_type) VALUES
   ('30000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A reminder', 'medication'),
   ('30000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B reminder', 'hydration');
@@ -112,8 +119,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-    'notification_preferences', 'habit_proposals', 'glucose_logs', 'blood_pressure_logs',
-    'archived_pregnancies'
+    'notification_preferences', 'habit_proposals', 'health_log_proposals', 'glucose_logs',
+    'blood_pressure_logs', 'archived_pregnancies'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name, user_id)
       INTO owned_count;
@@ -138,11 +145,12 @@ SELECT results_eq(
     ('users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
      'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
      'edge_rate_limits', 'domain_knowledge', 'notification_preferences', 'habit_proposals',
-     'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies') ORDER BY tablename$$,
+     'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies') ORDER BY tablename$$,
   $$VALUES ('ai_usage'), ('archived_pregnancies'), ('blood_pressure_logs'), ('chat_history'),
     ('chats'), ('domain_knowledge'), ('edge_rate_limits'), ('glucose_logs'), ('habit_proposals'),
-    ('hydration_logs'), ('kick_logs'), ('meal_logs'), ('notification_preferences'), ('reminders'),
-    ('symptom_logs'), ('user_memory'), ('users'), ('vitamin_logs'), ('weight_logs')$$,
+    ('health_log_proposals'), ('hydration_logs'), ('kick_logs'), ('meal_logs'),
+    ('notification_preferences'), ('reminders'), ('symptom_logs'), ('user_memory'), ('users'),
+    ('vitamin_logs'), ('weight_logs')$$,
   'RLS is enabled on every client-visible application table'
 );
 
@@ -172,7 +180,7 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-    'edge_rate_limits', 'notification_preferences', 'habit_proposals',
+    'edge_rate_limits', 'notification_preferences', 'habit_proposals', 'health_log_proposals',
     'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_count;
@@ -291,8 +299,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'notification_preferences', 'habit_proposals', 'glucose_logs', 'blood_pressure_logs',
-    'archived_pregnancies'
+    'notification_preferences', 'habit_proposals', 'health_log_proposals', 'glucose_logs',
+    'blood_pressure_logs', 'archived_pregnancies'
   ] LOOP
     EXECUTE format('UPDATE public.%I SET user_id = %L WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -333,7 +341,7 @@ DECLARE
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
     'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals',
-    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
+    'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.user_memory (user_id, markdown_summary)
@@ -365,6 +373,9 @@ DECLARE
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$cmd$,
     $cmd$INSERT INTO public.habit_proposals (user_id, category, proposal_type, title, summary, source)
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'hydration', 'habit_tip', 'forged', 'forged', 'ai')$cmd$,
+    $cmd$INSERT INTO public.health_log_proposals (user_id, chat_id, kind, payload)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '10000000-0000-4000-8000-00000000000b',
+        'glucose', '{"value_mgdl": 95, "context": "fasting"}')$cmd$,
     $cmd$INSERT INTO public.glucose_logs (user_id, value_mgdl, measurement_context)
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 95, 'fasting')$cmd$,
     $cmd$INSERT INTO public.blood_pressure_logs (user_id, systolic_mmhg, diastolic_mmhg)

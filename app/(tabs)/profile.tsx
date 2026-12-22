@@ -60,9 +60,9 @@ export default function ProfileScreen() {
   };
 
   const menuItems = [
-    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
-    { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders', color: theme.colors.info, bg: theme.colors.mintLight },
     { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
+    { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders', color: theme.colors.info, bg: theme.colors.mintLight },
+    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
   ];
 
   return (

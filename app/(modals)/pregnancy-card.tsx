@@ -67,6 +67,7 @@ export default function PregnancyCardScreen() {
 
   const [bloodType, setBloodType] = useState(user?.blood_type ?? 'O+');
   const [emergencyPhone, setEmergencyPhone] = useState(user?.emergency_contact ?? '');
+  const [medicalNotes, setMedicalNotes] = useState(user?.medical_notes ?? '');
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -77,6 +78,7 @@ export default function PregnancyCardScreen() {
       const updated = await authService.updateUserProfile(user.id, {
         blood_type: bloodType || null,
         emergency_contact: emergencyPhone || null,
+        medical_notes: medicalNotes.trim() || null,
       });
       setUser(updated);
       setIsEditing(false);
@@ -104,6 +106,7 @@ export default function PregnancyCardScreen() {
         `Expected Due Week: ${dueWeekText}\n` +
         `Blood Type: ${user?.blood_type ?? 'Not set'}\n` +
         `Emergency Contact: ${user?.emergency_contact ?? 'Not set'}\n` +
+        `${user?.medical_notes?.trim() ? `Allergies & Notes: ${user.medical_notes.trim()}\n` : ''}` +
         `${isWaitingMode ? `Waiting Status: ${daysPastDue} days past EDD` : `Days Remaining: ${statusValue}`}\n\n` +
         `Logged with NurtureAI`;
 
@@ -327,6 +330,13 @@ export default function PregnancyCardScreen() {
             <Text variant="bodySmall" color="textSecondary">Emergency Contact:</Text>
             <Text variant="bodySmall" weight="bold">{user?.emergency_contact ?? 'Not set'}</Text>
           </Box>
+
+          <Box paddingVertical="xs" gap="xs">
+            <Text variant="bodySmall" color="textSecondary">Allergies & Medical Notes:</Text>
+            <Text variant="bodySmall" color={user?.medical_notes?.trim() ? 'textPrimary' : 'textMuted'} weight={user?.medical_notes?.trim() ? 'medium' : 'regular'}>
+              {user?.medical_notes?.trim() || 'Not set'}
+            </Text>
+          </Box>
         </Box>
       </Card>
 
@@ -398,6 +408,18 @@ export default function PregnancyCardScreen() {
                   onChangeText={setEmergencyPhone}
                   keyboardType="phone-pad"
                 />
+
+                <Box marginTop="m">
+                  <Input
+                    label="Allergies & Medical Notes (optional)"
+                    placeholder="e.g. Penicillin allergy, asthma, Rh-negative, medications"
+                    value={medicalNotes}
+                    onChangeText={setMedicalNotes}
+                    multiline
+                    numberOfLines={3}
+                    maxLength={500}
+                  />
+                </Box>
 
                 <Box marginTop="l" gap="s">
                   <Button

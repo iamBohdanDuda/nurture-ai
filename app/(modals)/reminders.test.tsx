@@ -246,20 +246,12 @@ describe('RemindersScreen', () => {
     await waitFor(() => expect(screen.getByText('Your Notification Rhythm')).toBeTruthy());
 
     await fireEvent.press(screen.getByRole('button', { name: 'Select Quiet hours start' }));
-    await fireEvent(
-      screen.getByTestId('Quiet hours start picker'),
-      'valueChange',
-      {},
-      new Date(2000, 0, 1, 21, 30)
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Quiet hours start hour 21' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quiet hours start minute 30' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Done selecting Quiet hours start' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Select Quiet hours end' }));
-    await fireEvent(
-      screen.getByTestId('Quiet hours end picker'),
-      'valueChange',
-      {},
-      new Date(2000, 0, 1, 7, 30)
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Quiet hours end hour 07' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quiet hours end minute 30' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Done selecting Quiet hours end' }));
     await fireEvent.changeText(screen.getByLabelText('Daily water (ml)'), '2500');
     await fireEvent.changeText(screen.getByLabelText('Daily calories'), '2300');

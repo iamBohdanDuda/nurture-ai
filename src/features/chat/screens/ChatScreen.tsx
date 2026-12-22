@@ -1,10 +1,10 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { View, StyleSheet, ActivityIndicator, Alert, Modal, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, type TextInput } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import { GiftedChat, Message, type IMessage } from 'react-native-gifted-chat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Box, Text } from '@/theme/restyleComponents';
 import { CloseButton } from '@/components/layout/CloseButton';
@@ -16,7 +16,8 @@ import { MessageActionMenu, type BubbleRect, type MessageMenuAction, type Messag
 import { MessageLimitBanner } from '../components/MessageLimitBanner';
 import { UserMemoryModal } from '../components/UserMemoryModal';
 import { useChat } from '../hooks/useChat';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import { stripImageMarker } from '../utils/messageContent';
+import { type Theme } from '@/theme/theme';
 import { type ChatMessageUI } from '@/types/common';
 import { ArrowsClockwiseIcon, BrainIcon, ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, CopyIcon, HeartIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TrashIcon } from 'phosphor-react-native';
 
@@ -27,6 +28,8 @@ type AnimatedListRef = NonNullable<
   : never;
 
 const CURRENT_USER_ID = 'current-user';
+// Keep in sync with MAX_IMAGE_BASE64 in supabase/functions/chat-orchestrator/index.ts.
+const MAX_CHAT_IMAGE_BASE64 = 8_000_000;
 
 /**
  * Convert our ChatMessageUI to GiftedChat IMessage format.
@@ -45,6 +48,7 @@ function toGiftedMessage(msg: ChatMessageUI): IMessage {
     pending: msg.pending,
     toolCallHint: msg.toolCallHint,
     suggestedQuestions: msg.suggestedQuestions,
+    proposedLogs: msg.proposedLogs,
   } as any;
 }
 
@@ -63,6 +67,8 @@ export function ChatScreen() {
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,
+    handleConfirmProposals,
+    handleDismissProposals,
     canSendMessage,
     chats,
     activeChatId,
@@ -74,6 +80,7 @@ export function ChatScreen() {
   } = useChat();
 
   const [inputText, setInputText] = useState('');
+  const [pendingImage, setPendingImage] = useState<{ uri: string; base64: string } | null>(null);
   const [isChatListVisible, setChatListVisible] = useState(false);
   const [isMemoryModalVisible, setMemoryModalVisible] = useState(false);
   const [messageAction, setMessageAction] = useState<MessageMenuTarget | null>(null);
@@ -95,35 +102,63 @@ export function ChatScreen() {
   const cancelEdit = useCallback(() => {
     setIsEditing(false);
     setInputText('');
+    setPendingImage(null);
   }, []);
 
   // An edit belongs to the chat it started in.
   useEffect(() => {
     setIsEditing(false);
+    setPendingImage(null);
   }, [activeChatId]);
 
-  const onSend = useCallback(() => {
-    if (!inputText.trim()) return;
+  const onPickImage = useCallback(async () => {
+    if (isSending || isStreaming || !canSendMessage) return;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.5,
+        base64: true,
+      });
+      const asset = result.canceled ? null : result.assets[0];
+      if (!asset?.base64) return;
+      if (asset.base64.length > MAX_CHAT_IMAGE_BASE64) {
+        Alert.alert('Image too large', 'Please choose a smaller image.');
+        return;
+      }
+      setPendingImage({ uri: asset.uri, base64: asset.base64 });
+    } catch (err: any) {
+      console.warn('Failed to pick chat image:', err?.message || err);
+      Alert.alert('Could not attach image', 'Please try choosing the image again.');
+    }
+  }, [isSending, isStreaming, canSendMessage]);
 
+  const onSend = useCallback(() => {
+    const trimmed = inputText.trim();
     if (isEditing) {
+      if (!trimmed) return;
       setIsEditing(false);
       setInputText('');
+      setPendingImage(null);
       startReplyAnchor();
-      handleRegenerate(inputText.trim());
+      handleRegenerate(trimmed);
       return;
     }
+    if (!trimmed && !pendingImage) return;
 
     const msg: ChatMessageUI = {
       _id: `input-${Date.now()}`,
-      text: inputText.trim(),
+      text: trimmed,
       createdAt: new Date(),
       user: { _id: CURRENT_USER_ID },
+      imageBase64: pendingImage?.base64,
     };
 
     handleSend([msg]);
     startReplyAnchor();
     setInputText('');
-  }, [inputText, isEditing, handleSend, handleRegenerate, startReplyAnchor]);
+    setPendingImage(null);
+  }, [inputText, isEditing, pendingImage, handleSend, handleRegenerate, startReplyAnchor]);
 
   const onSuggestedQuestion = useCallback((question: string) => {
     startReplyAnchor();
@@ -154,7 +189,8 @@ export function ChatScreen() {
           onPress: () => {
             setMessageAction(null);
             setIsEditing(true);
-            setInputText(message.text);
+            setPendingImage(null);
+            setInputText(stripImageMarker(message.text));
             // ponytail: wait for the menu's fade-out; focusing under a closing Modal is ignored on iOS
             setTimeout(() => inputRef.current?.focus(), 250);
           },
@@ -165,7 +201,7 @@ export function ChatScreen() {
           onPress: () => {
             setMessageAction(null);
             startReplyAnchor();
-            handleRegenerate(message.text);
+            handleRegenerate(stripImageMarker(message.text));
           },
         }
       );
@@ -254,8 +290,8 @@ export function ChatScreen() {
             elevation: 1,
           }}
         >
-          <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
-            <Box flexDirection="row" alignItems="center" flex={1}>
+          <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap="s" marginBottom="s">
+            <Box flexDirection="row" alignItems="center" flex={1} style={{ minWidth: 0 }}>
               {/* AI Avatar */}
               <Box
                 width={42}
@@ -267,30 +303,63 @@ export function ChatScreen() {
                 marginRight="s"
                 borderWidth={1}
                 borderColor="border"
+                flexShrink={0}
               >
                 <SparkleIcon size={20} color={theme.colors.primary} weight="fill" />
               </Box>
-              <Box flex={1}>
-                <Text variant="h3" color="textPrimary" weight="bold">
+              <Box flex={1} style={{ minWidth: 0 }}>
+                <Text variant="h3" color="textPrimary" weight="bold" numberOfLines={1}>
                   Nurture Companion
                 </Text>
-                <Box flexDirection="row" alignItems="center" marginTop="xs">
+                <Box flexDirection="row" alignItems="center" marginTop="xs" style={{ minWidth: 0 }}>
                   <Box
                     width={7}
                     height={7}
                     borderRadius="full"
                     backgroundColor={isStreaming ? 'warning' : 'secondary'}
                     marginRight="xs"
+                    flexShrink={0}
                   />
-                  <Text variant="caption" color="textMuted">
+                  <Text
+                    variant="caption"
+                    color="textMuted"
+                    numberOfLines={2}
+                    style={{ flexShrink: 1 }}
+                  >
                     {isStreaming ? 'Thinking...' : 'AI Wellness Companion • Not Medical Advice'}
                   </Text>
                 </Box>
               </Box>
             </Box>
 
-            {/* Header Right Buttons: Memory & Previous Chats */}
-            <Box flexDirection="row" alignItems="center" gap="xs">
+            {/* Header Right Buttons: New Chat, Memory & Previous Chats */}
+            <Box flexDirection="row" alignItems="center" gap="xs" flexShrink={0}>
+              {/* New Chat Icon-Only Button */}
+              <TouchableOpacity
+                onPress={() => {
+                  setActiveChatId(null);
+                  setInputText('');
+                  setPendingImage(null);
+                  setIsEditing(false);
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Start New Chat"
+              >
+                <Box
+                  width={36}
+                  height={36}
+                  borderRadius="full"
+                  backgroundColor="warmSurfaceSoft"
+                  borderWidth={1}
+                  borderColor="border"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <PlusIcon size={18} color={theme.colors.primary} weight="bold" />
+                </Box>
+              </TouchableOpacity>
+
               {/* AI Memory Notes Button */}
               <TouchableOpacity
                 onPress={() => setMemoryModalVisible(true)}
@@ -392,7 +461,7 @@ export function ChatScreen() {
                       borderRadius="full"
                     >
                       <Text variant="caption" color="textInverse" weight="bold">
-                        Limit reached
+                        Upgrade
                       </Text>
                     </Box>
                   ) : (
@@ -457,6 +526,8 @@ export function ChatScreen() {
             isLatest={props.currentMessage?._id === giftedMessages[0]?._id}
             onQuestionPress={canSendMessage ? onSuggestedQuestion : undefined}
             onLongPressAt={onLongPressMessage}
+            onConfirmProposals={handleConfirmProposals}
+            onDismissProposals={handleDismissProposals}
           />
         )}
         renderFooter={renderFooter}
@@ -486,27 +557,7 @@ export function ChatScreen() {
           },
         }}
         minInputToolbarHeight={0}
-        renderAvatar={(props) => {
-          if (props.currentMessage?.user._id === 'nurtureai') {
-            return (
-              <View style={styles.avatarContainer}>
-                <LinearGradient
-                  colors={GRADIENTS.headerSubtle}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <SparkleIcon size={20} color={theme.colors.primary} weight="fill" />
-                </LinearGradient>
-              </View>
-            );
-          }
-          return null;
-        }}
+        renderAvatar={null}
       />
 
       <MessageActionMenu
@@ -527,6 +578,9 @@ export function ChatScreen() {
           inputRef={inputRef}
           isEditing={isEditing}
           onCancelEdit={cancelEdit}
+          imagePreviewUri={pendingImage?.uri ?? null}
+          onPickImage={onPickImage}
+          onRemoveImage={() => setPendingImage(null)}
         />
       </Box>
 
@@ -725,14 +779,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     // gifted-chat renders the empty state inside the flipped list without flipping it back.
     transform: [{ scaleY: -1 }],
-  },
-  avatarContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 4,
-    overflow: 'hidden',
   },
 });

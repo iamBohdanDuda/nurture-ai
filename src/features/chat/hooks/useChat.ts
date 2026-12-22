@@ -1,13 +1,24 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/services/api';
 import { useChatStore } from '@/stores/chatStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useAuthStore } from '@/stores/authStore';
+import { useTrackingStore } from '@/stores/trackingStore';
+import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useSendMessage, useChatMessages, useUserMemory, useUpdateUserMemory, useChats, useDeleteChat } from './useChatMessages';
 import { chatService } from '../services/chatService';
-import { type ChatMessageUI } from '@/types/common';
-import { type ChatMessage } from '@/types/database';
+import { trackingService } from '@/features/tracking/services/trackingService';
+import { formatUserMessageContent } from '../utils/messageContent';
+import {
+  parseHealthLogProposal,
+  type BloodPressureProposalPayload,
+  type GlucoseProposalPayload,
+} from '../utils/healthLogProposal';
+import { classifyBloodPressure, getBloodPressureNotice } from '@/utils/bloodPressure';
+import { type ChatMessageUI, type ChatMessageWithProposals } from '@/types/common';
+import { type HealthLogProposal } from '@/types/database';
 
 const AI_USER = { _id: 'nurtureai', name: 'NurtureAI' };
 const CURRENT_USER_ID = 'current-user';
@@ -15,7 +26,7 @@ const CURRENT_USER_ID = 'current-user';
 /**
  * Convert DB ChatMessage to GiftedChat-compatible ChatMessageUI.
  */
-function toUIMessage(dbMsg: ChatMessage): ChatMessageUI {
+function toUIMessage(dbMsg: ChatMessageWithProposals): ChatMessageUI {
   return {
     _id: dbMsg.id,
     text: dbMsg.content,
@@ -24,6 +35,7 @@ function toUIMessage(dbMsg: ChatMessage): ChatMessageUI {
     image: dbMsg.image_url ?? undefined,
     toolCallHint: dbMsg.tool_call_hint ?? undefined,
     suggestedQuestions: dbMsg.suggested_questions ?? undefined,
+    proposedLogs: dbMsg.proposedLogs?.length ? dbMsg.proposedLogs : undefined,
   };
 }
 
@@ -35,6 +47,7 @@ export function useChat() {
   const userId = useAuthStore((s) => s.user?.id);
   const queryClient = useQueryClient();
   const isPremium = useSubscriptionStore((s) => s.isPremium);
+  const { currentWeek } = usePregnancyWeek();
   const {
     isStreaming,
     weeklyMessageCount,
@@ -42,6 +55,7 @@ export function useChat() {
     userMemoryMd,
     setStreaming,
     incrementMessageCount,
+    setWeeklyMessageCount,
     canSendMessage,
     setUserMemory,
     activeChatId,
@@ -56,12 +70,23 @@ export function useChat() {
   const deleteChatMutation = useDeleteChat();
   const updateUserMemoryMutation = useUpdateUserMemory();
   const isMidSendRef = useRef(false);
+  const syncedChatIdRef = useRef<string | null>(null);
 
-  // Sync messages when activeChatId or dbMessages changes. While a chat is still loading the
-  // list is empty, so the loader shows instead of the previous chat's messages.
+  // Sync messages when activeChatId or dbMessages changes. Switching to another chat clears
+  // the previous list while its history loads; a brand-new chat keeps the optimistic messages.
   useEffect(() => {
     if (isMidSendRef.current) return;
-    setLocalMessages(activeChatId && dbMessages ? dbMessages.map(toUIMessage) : []);
+    const previousChatId = syncedChatIdRef.current;
+    syncedChatIdRef.current = activeChatId;
+    if (!activeChatId) {
+      setLocalMessages([]);
+      return;
+    }
+    if (dbMessages) {
+      setLocalMessages(dbMessages.map(toUIMessage));
+    } else if (previousChatId && previousChatId !== activeChatId) {
+      setLocalMessages([]);
+    }
   }, [activeChatId, dbMessages]);
 
   // Sync memory markdown
@@ -70,6 +95,21 @@ export function useChat() {
       setUserMemory(memoryMd);
     }
   }, [memoryMd, setUserMemory]);
+
+  // Keep the displayed weekly quota aligned with the server-side ai_usage counter
+  useEffect(() => {
+    if (isPremium || !userId) return;
+    let active = true;
+    chatService
+      .getWeeklyMessages()
+      .then((count) => {
+        if (active) setWeeklyMessageCount(count);
+      })
+      .catch((err) => console.warn('[useChat] Failed to load weekly message usage:', err));
+    return () => {
+      active = false;
+    };
+  }, [isPremium, userId, setWeeklyMessageCount]);
 
   const showSuggestions = localMessages.length === 0 && !isLoadingHistory;
 
@@ -119,6 +159,9 @@ export function useChat() {
         });
       } catch (error: any) {
         console.error('[useChat] handleRegenerate error:', error?.message || error);
+        if (error?.message === 'free_limit_reached') {
+          setWeeklyMessageCount(weeklyMessageLimit);
+        }
         // Refetch while isMidSendRef is still set: the cache gets the real DB state,
         // and the sync doesn't wipe the error bubble added below.
         await Promise.all([
@@ -131,7 +174,9 @@ export function useChat() {
         ]);
         const errorMsg: ChatMessageUI = {
           _id: `error-${Date.now()}`,
-          text: "I'm sorry, I couldn't process your message. Please try again.",
+          text: error?.message === 'free_limit_reached'
+            ? "You've used this week's free messages. Upgrade to Nurture Pro for unlimited chats."
+            : "I'm sorry, I couldn't process your message. Please try again.",
           createdAt: new Date(),
           user: AI_USER,
         };
@@ -148,6 +193,8 @@ export function useChat() {
       activeChatId,
       isStreaming,
       incrementMessageCount,
+      setWeeklyMessageCount,
+      weeklyMessageLimit,
       userId,
       setStreaming,
       queryClient,
@@ -162,7 +209,10 @@ export function useChat() {
       const message = messages[0];
       if (!message || isMidSendRef.current || isStreaming) return;
 
-      console.log('[useChat] handleSend called:', message.text?.substring(0, 50));
+      const rawText = message.text ?? '';
+      const hasImage = !!message.imageBase64;
+      const displayText = formatUserMessageContent(rawText, hasImage);
+      console.log('[useChat] handleSend called:', displayText.substring(0, 50));
 
       // Check freemium limit
       if (!isPremium && !canSendMessage()) {
@@ -173,10 +223,9 @@ export function useChat() {
       // Optimistic: add user message to local state immediately
       const userMsg: ChatMessageUI = {
         _id: `user-${Date.now()}`,
-        text: message.text,
+        text: displayText,
         createdAt: new Date(),
         user: { _id: CURRENT_USER_ID },
-        image: message.image,
       };
 
       const thinkingMsg: ChatMessageUI = {
@@ -196,15 +245,17 @@ export function useChat() {
         let currentChatId = activeChatId;
         if (!currentChatId) {
           const effectiveUserId = userId || 'current-user';
-          const newChat = await chatService.createChat(effectiveUserId, message.text.substring(0, 30) + '...');
+          const titleText = rawText.trim();
+          const title = titleText ? `${titleText.substring(0, 30)}...` : 'Photo chat';
+          const newChat = await chatService.createChat(effectiveUserId, title);
           currentChatId = newChat.id;
           setActiveChatId(currentChatId);
         }
 
         const aiResponse = await sendMessageMutation.mutateAsync({
           chatId: currentChatId,
-          content: message.text,
-          imageUrl: message.image,
+          content: rawText,
+          imageBase64: message.imageBase64,
         });
 
         console.log('[useChat] AI response received:', aiResponse?.content?.substring(0, 80));
@@ -228,6 +279,9 @@ export function useChat() {
         ]);
       } catch (error: any) {
         console.error('[useChat] handleSend error:', error?.message || error);
+        if (error?.message === 'free_limit_reached') {
+          setWeeklyMessageCount(weeklyMessageLimit);
+        }
         // Add error message
         const errorMsg: ChatMessageUI = {
           _id: `error-${Date.now()}`,
@@ -250,7 +304,7 @@ export function useChat() {
 
       return { blocked: false };
     },
-    [userId, isPremium, canSendMessage, incrementMessageCount, setStreaming, sendMessageMutation, activeChatId, setActiveChatId, isStreaming]
+    [userId, isPremium, canSendMessage, incrementMessageCount, setWeeklyMessageCount, weeklyMessageLimit, setStreaming, sendMessageMutation, activeChatId, setActiveChatId, isStreaming]
   );
 
   /**
@@ -269,6 +323,105 @@ export function useChat() {
     [handleSend]
   );
 
+  const updateProposalStatus = useCallback(
+    (proposalId: string, status: 'confirmed' | 'dismissed') => {
+      setLocalMessages((prev) =>
+        prev.map((message) =>
+          message.proposedLogs?.some((proposal) => proposal.id === proposalId)
+            ? {
+                ...message,
+                proposedLogs: message.proposedLogs.map((proposal) =>
+                  proposal.id === proposalId
+                    ? { ...proposal, status, resolved_at: new Date().toISOString() }
+                    : proposal
+                ),
+              }
+            : message
+        )
+      );
+    },
+    []
+  );
+
+  const handleConfirmProposals = useCallback(
+    async (proposals: HealthLogProposal[]) => {
+      if (!userId) throw new Error('Please sign in to save these readings.');
+      const pending = proposals.filter((proposal) => proposal.status === 'pending');
+      if (!pending.length) return;
+      const notices: { title: string; body: string }[] = [];
+
+      for (const proposal of pending) {
+        const payload = parseHealthLogProposal(proposal);
+        if (!payload) throw new Error('This reading is incomplete or out of range.');
+        const loggedAt = payload.logged_at;
+
+        if (proposal.kind === 'glucose') {
+          const glucose = payload as GlucoseProposalPayload;
+          const log = loggedAt
+            ? await trackingService.logGlucose(userId, glucose.value_mgdl, glucose.context, currentWeek, { loggedAt })
+            : await trackingService.logGlucose(userId, glucose.value_mgdl, glucose.context, currentWeek);
+          useTrackingStore.getState().addGlucoseLog(log);
+        } else {
+          const bp = payload as BloodPressureProposalPayload;
+          const options = {
+            pulseBpm: bp.pulse_bpm ?? null,
+            ...(loggedAt ? { loggedAt } : {}),
+          };
+          const log = await trackingService.logBloodPressure(
+            userId,
+            bp.systolic_mmhg,
+            bp.diastolic_mmhg,
+            currentWeek,
+            options
+          );
+          useTrackingStore.getState().addBloodPressureLog(log);
+          const notice = getBloodPressureNotice(
+            classifyBloodPressure(bp.systolic_mmhg, bp.diastolic_mmhg)
+          );
+          if (notice) notices.push(notice);
+        }
+
+        await chatService.resolveHealthLogProposal(userId, proposal.id, 'confirmed');
+        updateProposalStatus(proposal.id, 'confirmed');
+      }
+
+      const uniqueNotices = Array.from(
+        new Map(notices.map((notice) => [`${notice.title}\n${notice.body}`, notice])).values()
+      );
+      if (uniqueNotices.length) {
+        Alert.alert(
+          uniqueNotices[0].title,
+          uniqueNotices.map((notice) => notice.body).join('\n\n')
+        );
+      }
+      if (activeChatId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.chatMessages(userId, activeChatId, 0),
+        });
+      }
+    },
+    [userId, currentWeek, activeChatId, queryClient, updateProposalStatus]
+  );
+
+  const handleDismissProposals = useCallback(
+    async (proposals: HealthLogProposal[]) => {
+      const pending = proposals.filter((proposal) => proposal.status === 'pending');
+      if (!pending.length) return;
+      for (const proposal of pending) {
+        if (userId) {
+          await chatService.resolveHealthLogProposal(userId, proposal.id, 'dismissed');
+        }
+        updateProposalStatus(proposal.id, 'dismissed');
+      }
+      if (userId && activeChatId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.chatMessages(userId, activeChatId, 0),
+        });
+      }
+    },
+    [userId, activeChatId, queryClient, updateProposalStatus]
+  );
+
   return {
     messages: localMessages,
     isStreaming,
@@ -281,6 +434,8 @@ export function useChat() {
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,
+    handleConfirmProposals,
+    handleDismissProposals,
     canSendMessage: isPremium || canSendMessage(),
     chats: chats ?? [],
     activeChatId,

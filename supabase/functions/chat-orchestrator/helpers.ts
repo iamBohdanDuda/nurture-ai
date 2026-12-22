@@ -22,6 +22,135 @@ export function buildProviderPlan(
   return plan;
 }
 
+export type ProposedHealthLog =
+  | {
+      kind: 'glucose';
+      payload: { value_mgdl: number; context: string; logged_at?: string };
+    }
+  | {
+      kind: 'blood_pressure';
+      payload: { systolic_mmhg: number; diastolic_mmhg: number; pulse_bpm?: number; logged_at?: string };
+    };
+
+const GLUCOSE_CONTEXTS = ['fasting', 'pre_meal', 'post_1h', 'post_2h', 'bedtime', 'other'];
+const LOGGED_AT_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/**
+ * Validates a reading date/time from the user's text or scan and converts it to UTC ISO.
+ * Date-only values are placed at local noon so they stay on the same calendar day in the user's timezone.
+ */
+export function normalizeLoggedAt(raw: unknown, offsetMin: number, now = new Date()): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const match = LOGGED_AT_PATTERN.exec(raw.trim());
+  if (!match) return undefined;
+  const [, y, mo, d, h, mi, s, ms, tz] = match;
+  const year = Number(y);
+  const month = Number(mo);
+  const day = Number(d);
+  const dateOnly = h === undefined;
+  const hour = dateOnly ? 12 : Number(h);
+  const minute = dateOnly ? 0 : Number(mi);
+  const second = s === undefined ? 0 : Number(s);
+  const millis = ms === undefined ? 0 : Number(ms.padEnd(3, '0'));
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return undefined;
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) {
+    return undefined;
+  }
+
+  let timestamp: number;
+  if (tz) {
+    timestamp = Date.parse(`${y}-${mo}-${d}T${h}:${mi}:${s ?? '00'}.${String(millis).padStart(3, '0')}${tz}`);
+  } else {
+    timestamp = Date.UTC(year, month - 1, day, hour, minute, second, millis) - offsetMin * 60_000;
+  }
+  if (!Number.isFinite(timestamp)) return undefined;
+  if (timestamp < now.getTime() - 10 * 365 * 86_400_000) return undefined;
+  if (dateOnly) {
+    const dateStr = `${y}-${mo}-${d}`;
+    const localToday = new Date(now.getTime() + offsetMin * 60_000).toISOString().slice(0, 10);
+    if (dateStr > localToday) return undefined;
+    if (timestamp > now.getTime()) timestamp = now.getTime();
+  } else if (timestamp > now.getTime() + 60 * 60_000) {
+    return undefined;
+  }
+  return new Date(timestamp).toISOString();
+}
+
+/**
+ * Accepts only base64 JPEG, PNG or WebP bytes (checked by magic bytes, not the client's
+ * declared type); returns the MIME type to hand to Gemini, or null when it is not an image.
+ */
+export function detectImageMime(base64: string): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (!base64 || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+  let head: string;
+  try {
+    head = atob(base64.slice(0, 24));
+  } catch {
+    return null;
+  }
+  const b = (i: number) => head.charCodeAt(i);
+  if (b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff) return 'image/jpeg';
+  if (
+    b(0) === 0x89 &&
+    b(1) === 0x50 &&
+    b(2) === 0x4e &&
+    b(3) === 0x47 &&
+    b(4) === 0x0d &&
+    b(5) === 0x0a &&
+    b(6) === 0x1a &&
+    b(7) === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (head.length >= 12 && head.slice(0, 4) === 'RIFF' && head.slice(8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/** Validates an AI tool call into a confirmed-only health log proposal with plausible ranges. */
+export function normalizeProposedLog(args: unknown, offsetMin = 0, now = new Date()): ProposedHealthLog | null {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return null;
+  const record = args as Record<string, unknown>;
+  const rawLoggedAt = record.logged_at;
+  const hasLoggedAt = rawLoggedAt !== undefined && rawLoggedAt !== null && String(rawLoggedAt).trim() !== '';
+  const loggedAt = hasLoggedAt ? normalizeLoggedAt(rawLoggedAt, offsetMin, now) : undefined;
+  if (hasLoggedAt && !loggedAt) return null;
+
+  if (record.kind === 'glucose') {
+    const value = Number(record.value_mgdl);
+    const context = String(record.context ?? 'other');
+    if (!Number.isFinite(value) || value < 20 || value > 600 || !GLUCOSE_CONTEXTS.includes(context)) return null;
+    return {
+      kind: 'glucose',
+      payload: {
+        value_mgdl: Math.round(value * 10) / 10,
+        context,
+        ...(loggedAt ? { logged_at: loggedAt } : {}),
+      },
+    };
+  }
+  if (record.kind === 'blood_pressure') {
+    const systolic = Number(record.systolic_mmhg);
+    const diastolic = Number(record.diastolic_mmhg);
+    const rawPulse = record.pulse_bpm;
+    const pulse = rawPulse === undefined || rawPulse === null || rawPulse === '' ? null : Number(rawPulse);
+    if (!Number.isInteger(systolic) || !Number.isInteger(diastolic)) return null;
+    if (systolic < 50 || systolic > 280 || diastolic < 30 || diastolic > 180 || systolic <= diastolic) return null;
+    if (pulse !== null && (!Number.isInteger(pulse) || pulse < 30 || pulse > 240)) return null;
+    return {
+      kind: 'blood_pressure',
+      payload: {
+        systolic_mmhg: systolic,
+        diastolic_mmhg: diastolic,
+        ...(pulse !== null ? { pulse_bpm: pulse } : {}),
+        ...(loggedAt ? { logged_at: loggedAt } : {}),
+      },
+    };
+  }
+  return null;
+}
+
 export const MEMORY_SECTIONS = ['Profile', 'Medical & Safety', 'Preferences & Lifestyle', 'Ongoing Symptoms'];
 const MEMORY_PLACEHOLDERS = ['', 'No history yet.', 'No notes recorded yet.'];
 

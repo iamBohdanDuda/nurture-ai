@@ -37,7 +37,7 @@ import { authService } from '@/features/auth/services/authService';
 import { biometricAuthService, type BiometricStatus } from '@/features/auth/services/biometricAuthService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { cancelAllScheduledNotifications } from '@/config/notifications';
-import { defaultBabyLabels, formatDate, formatGaDays, toLocalCalendarDate } from '@/utils/date';
+import { defaultBabyLabels, formatDate, formatGaDays, resolveBabyLabels, toLocalCalendarDate } from '@/utils/date';
 import { HEALTH_CONDITIONS } from '@/utils/pregnancy';
 import { type ArchivedPregnancy, type GlucoseUnit, type MultiplesType, type SizeDisplayMode } from '@/types/database';
 import { type Theme } from '@/theme/theme';
@@ -59,6 +59,7 @@ export default function SettingsScreen() {
     isWaitingMode,
     stillWaitingConfirmedAt,
     babyCount,
+    babyLabels,
     multiplesType,
     sizeDisplayMode,
     isPausedLoss,
@@ -75,6 +76,12 @@ export default function SettingsScreen() {
   const [firstName, setFirstName] = useState(user?.first_name ?? '');
   const [isEditingName, setIsEditingName] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
+  const [babyLabelsDraft, setBabyLabelsDraft] = useState<string[]>(babyLabels);
+  const [isSavingBabyLabels, setIsSavingBabyLabels] = useState(false);
+
+  useEffect(() => {
+    setBabyLabelsDraft(babyLabels);
+  }, [babyLabels.join('|'), babyCount]);
 
   const buildDatingValueFromUser = (): DatingMethodValue => {
     const gaTotal = user?.ultrasound_ga_days ?? 56;
@@ -149,11 +156,24 @@ export default function SettingsScreen() {
   const handleSetBabyCount = async (count: 1 | 2 | 3) => {
     const nextType: MultiplesType | null =
       count === 1 ? null : count === 3 ? 'triplets_unspecified' : multiplesType ?? 'unknown';
+    const nextLabels = defaultBabyLabels(count);
+    setBabyLabelsDraft(nextLabels);
     await handleUpdateProfileField({
       baby_count: count,
-      baby_labels: defaultBabyLabels(count),
+      baby_labels: nextLabels,
       multiples_type: nextType,
     });
+  };
+
+  const handleSaveBabyLabels = async () => {
+    setIsSavingBabyLabels(true);
+    try {
+      await handleUpdateProfileField({
+        baby_labels: resolveBabyLabels(babyCount, babyLabelsDraft),
+      });
+    } finally {
+      setIsSavingBabyLabels(false);
+    }
   };
 
   const handleToggleCondition = async (condition: string) => {
@@ -372,6 +392,7 @@ export default function SettingsScreen() {
         remindersRes,
         notificationPreferencesRes,
         habitProposalsRes,
+        healthLogProposalsRes,
       ] = await Promise.all([
         supabase.from('users').select('*').eq('id', userId).maybeSingle(),
         supabase.from('user_memory').select('*').eq('user_id', userId).maybeSingle(),
@@ -389,6 +410,7 @@ export default function SettingsScreen() {
         supabase.from('reminders').select('*').eq('user_id', userId),
         supabase.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
         supabase.from('habit_proposals').select('*').eq('user_id', userId),
+        supabase.from('health_log_proposals').select('*').eq('user_id', userId),
       ]);
 
       const exportPayload = {
@@ -411,6 +433,7 @@ export default function SettingsScreen() {
         reminders: remindersRes.data ?? [],
         notification_preferences: notificationPreferencesRes.data ?? null,
         habit_proposals: habitProposalsRes.data ?? [],
+        health_log_proposals: healthLogProposalsRes.data ?? [],
       };
 
       await Share.share({
@@ -673,6 +696,38 @@ export default function SettingsScreen() {
                 );
               })}
             </Box>
+
+            {babyCount >= 2 && (
+              <Box gap="s" marginTop="s">
+                <Text variant="label" color="textSecondary">Baby names or labels (optional)</Text>
+                {defaultBabyLabels(babyCount).map((fallback, index) => (
+                  <Input
+                    key={fallback}
+                    label={fallback}
+                    placeholder={`e.g. ${fallback}`}
+                    value={babyLabelsDraft[index] === fallback ? '' : (babyLabelsDraft[index] ?? '')}
+                    onChangeText={(text) => {
+                      setBabyLabelsDraft((prev) => {
+                        const next = [...defaultBabyLabels(babyCount)];
+                        for (let i = 0; i < next.length; i += 1) {
+                          if (prev[i]) next[i] = prev[i];
+                        }
+                        next[index] = text;
+                        return next;
+                      });
+                    }}
+                    maxLength={24}
+                  />
+                ))}
+                <Button
+                  title="Save Baby Names"
+                  onPress={handleSaveBabyLabels}
+                  loading={isSavingBabyLabels}
+                  variant="outline"
+                  size="sm"
+                />
+              </Box>
+            )}
 
             <Text variant="label" color="textSecondary" marginTop="s">Size Display Style</Text>
             <Box flexDirection="row" gap="s">

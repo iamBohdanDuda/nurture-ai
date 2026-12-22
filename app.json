@@ -47,7 +47,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "NurtureAI accesses your selected meal photos and sends them securely to our cloud AI service to estimate nutrition and pregnancy food safety.",
+          "photosPermission": "NurtureAI accesses your selected photos (meal photos or chat images) and sends them securely to our cloud AI service to estimate nutrition and pregnancy food safety or extract glucose and blood pressure readings for you to confirm.",
           "cameraPermission": "NurtureAI uses your camera to capture meal photos and send them securely to our cloud AI service for nutrition and pregnancy food-safety estimates."
         }
       ],

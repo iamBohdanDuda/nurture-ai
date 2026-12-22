@@ -55,6 +55,7 @@ const testUser = {
   glucose_targets: null,
   blood_type: null,
   emergency_contact: null,
+  medical_notes: null,
   subscription_tier: 'free' as const,
   accepted_terms_at: null,
   accepted_privacy_at: null,
@@ -81,6 +82,7 @@ const EXPORT_DATA: Record<string, unknown> = {
   reminders: [{ id: 'rem-1', title: 'Prenatal' }],
   notification_preferences: { daily_water_goal_ml: 2500 },
   habit_proposals: [{ id: 'prop-1', title: 'Hydration nudge' }],
+  health_log_proposals: [{ id: 'hlp-1', kind: 'glucose' }],
 };
 
 function tableQuery(table: string) {
@@ -203,6 +205,7 @@ describe('SettingsScreen biometric security toggle', () => {
     expect(payload.reminders).toEqual([{ id: 'rem-1', title: 'Prenatal' }]);
     expect(payload.notification_preferences).toEqual({ daily_water_goal_ml: 2500 });
     expect(payload.habit_proposals).toEqual([{ id: 'prop-1', title: 'Hydration nudge' }]);
+    expect(payload.health_log_proposals).toEqual([{ id: 'hlp-1', kind: 'glucose' }]);
   });
 
   it('displays OB-Lock ultrasound details and saves updated dating preferences', async () => {

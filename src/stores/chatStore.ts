@@ -19,6 +19,7 @@ interface ChatState {
   setActiveChatId: (id: string | null) => void;
   setStreaming: (streaming: boolean) => void;
   incrementMessageCount: () => void;
+  setWeeklyMessageCount: (count: number) => void;
   resetWeeklyCount: () => void;
   setUserMemory: (md: string) => void;
   canSendMessage: () => boolean;
@@ -27,9 +28,9 @@ interface ChatState {
 
 const getWeekStart = () => {
   const now = new Date();
-  const dayOfWeek = now.getDay();
-  const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-  return new Date(now.setDate(diff)).setHours(0, 0, 0, 0);
+  const dayOfWeek = now.getUTCDay();
+  const diff = now.getUTCDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), diff);
 };
 
 export const useChatStore = create<ChatState>()(
@@ -67,6 +68,12 @@ export const useChatStore = create<ChatState>()(
           set((s) => ({ weeklyMessageCount: s.weeklyMessageCount + 1 }));
         }
       },
+
+      setWeeklyMessageCount: (count) =>
+        set({
+          weeklyMessageCount: Math.max(0, count),
+          weekStartTimestamp: getWeekStart(),
+        }),
 
       resetWeeklyCount: () =>
         set({ weeklyMessageCount: 0, weekStartTimestamp: getWeekStart() }),

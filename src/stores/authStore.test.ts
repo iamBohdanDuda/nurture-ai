@@ -12,7 +12,7 @@ const user: User = {
   pregnancy_status_changed_at: null, size_display_mode: 'clinical', health_conditions: [],
   dietary_preferences: [], pre_pregnancy_weight_kg: null, height_cm: null,
   glucose_unit: 'mg/dL', glucose_targets: null,
-  blood_type: null, emergency_contact: null, subscription_tier: 'free', accepted_terms_at: null,
+  blood_type: null, emergency_contact: null, medical_notes: null, subscription_tier: 'free', accepted_terms_at: null,
   accepted_privacy_at: null, accepted_health_ai_consent_at: null, age_confirmed_at: null,
   legal_policy_version: null, created_at: '2026-01-01T00:00:00.000Z',
 };

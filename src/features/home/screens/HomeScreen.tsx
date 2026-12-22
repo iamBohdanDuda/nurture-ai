@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Alert } from 'react-native';
+import { Modal, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
@@ -7,6 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { CloseButton } from '@/components/layout/CloseButton';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { WaitingModeCard } from '@/components/pregnancy/WaitingModeCard';
 import { PausedJourneyView } from '@/components/pregnancy/PausedJourneyView';
 import { Touchable } from '@/components/primitives/Touchable';
@@ -23,7 +25,7 @@ import {
   hasGdmCondition,
   hasHypertensionCondition,
 } from '@/utils/pregnancy';
-import { formatDate, formatGaDays, formatTrimesterLabel, getDueDateWeekRange } from '@/utils/date';
+import { defaultBabyLabels, formatDate, formatGaDays, formatTrimesterLabel, getDueDateWeekRange, resolveBabyLabels } from '@/utils/date';
 import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, HeartbeatIcon, InfoIcon, LockIcon, PersonIcon, PillIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon, TestTubeIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
@@ -71,6 +73,30 @@ export function HomeScreen() {
   const weekInfo = getWeekInfo(currentWeek);
   const [showDueModal, setShowDueModal] = useState(false);
   const [isConfirmingWaiting, setIsConfirmingWaiting] = useState(false);
+  const [showBabyNamesModal, setShowBabyNamesModal] = useState(false);
+  const [babyNamesDraft, setBabyNamesDraft] = useState<string[]>(babyLabels);
+  const [isSavingBabyNames, setIsSavingBabyNames] = useState(false);
+
+  const handleOpenBabyNames = () => {
+    setBabyNamesDraft(babyLabels);
+    setShowBabyNamesModal(true);
+  };
+
+  const handleSaveBabyNames = async () => {
+    if (!user?.id) return;
+    setIsSavingBabyNames(true);
+    try {
+      const updated = await authService.updateUserProfile(user.id, {
+        baby_labels: resolveBabyLabels(babyCount, babyNamesDraft),
+      });
+      setUser(updated);
+      setShowBabyNamesModal(false);
+    } catch (err: any) {
+      Alert.alert('Not saved', err?.message ?? 'Could not save baby names right now.');
+    } finally {
+      setIsSavingBabyNames(false);
+    }
+  };
 
   const handleConfirmStillWaiting = async () => {
     if (!user?.id) return;
@@ -283,16 +309,22 @@ export function HomeScreen() {
                   </Text>
                 </Box>
                 {isMultiple && (
-                  <Box
-                    backgroundColor="primaryLight"
-                    paddingHorizontal="s"
-                    paddingVertical="xs"
-                    borderRadius="full"
+                  <Touchable
+                    onPress={handleOpenBabyNames}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${babyCount === 2 ? 'twin' : 'triplet'} names`}
                   >
-                    <Text variant="micro" weight="bold" color="primaryDark">
-                      {babyCount === 2 ? 'TWINS' : 'TRIPLETS'} · {babyLabels.join(', ')}
-                    </Text>
-                  </Box>
+                    <Box
+                      backgroundColor="primaryLight"
+                      paddingHorizontal="s"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                    >
+                      <Text variant="micro" weight="bold" color="primaryDark">
+                        {babyCount === 2 ? 'TWINS' : 'TRIPLETS'} · {babyLabels.join(', ')}
+                      </Text>
+                    </Box>
+                  </Touchable>
                 )}
                 {isObLocked && (
                   <Box
@@ -849,6 +881,75 @@ export function HomeScreen() {
         </>
         )}
       </Box>
+
+      {/* Edit Multiple Baby Names Modal */}
+      <Modal
+        visible={showBabyNamesModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowBabyNamesModal(false)}
+      >
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
+            <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexGrow: 0, maxHeight: '85%' }}>
+              <Box
+                backgroundColor="surfaceElevated"
+                borderTopLeftRadius="xl"
+                borderTopRightRadius="xl"
+                padding="l"
+                gap="m"
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Text variant="h3" color="textPrimary">
+                    {babyCount === 2 ? 'Twin Names' : 'Triplet Names'}
+                  </Text>
+                  <CloseButton
+                    onPress={() => setShowBabyNamesModal(false)}
+                    accessibilityLabel="Close baby names editor"
+                  />
+                </Box>
+                <Text variant="bodySmall" color="textSecondary">
+                  Optionally give each baby a name or nickname. Leave blank to use default labels.
+                </Text>
+                <Box gap="s">
+                  {defaultBabyLabels(babyCount).map((fallback, index) => (
+                    <Input
+                      key={fallback}
+                      label={fallback}
+                      placeholder={`e.g. ${fallback}`}
+                      value={babyNamesDraft[index] === fallback ? '' : (babyNamesDraft[index] ?? '')}
+                      onChangeText={(text) => {
+                        setBabyNamesDraft((prev) => {
+                          const next = [...defaultBabyLabels(babyCount)];
+                          for (let i = 0; i < next.length; i += 1) {
+                            if (prev[i]) next[i] = prev[i];
+                          }
+                          next[index] = text;
+                          return next;
+                        });
+                      }}
+                      maxLength={24}
+                    />
+                  ))}
+                </Box>
+                <Box gap="s">
+                  <Button
+                    title="Save Names"
+                    onPress={handleSaveBabyNames}
+                    loading={isSavingBabyNames}
+                    variant="primary"
+                  />
+                  <Button
+                    title="Cancel"
+                    onPress={() => setShowBabyNamesModal(false)}
+                    variant="ghost"
+                  />
+                </Box>
+              </Box>
+            </ScrollView>
+          </Box>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Due Date Calculation Modal */}
       <Modal

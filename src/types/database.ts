@@ -32,6 +32,7 @@ export interface Database {
           glucose_targets: Json | null;
           blood_type: string | null;
           emergency_contact: string | null;
+          medical_notes: string | null;
           subscription_tier: 'free' | 'premium';
           accepted_terms_at: string | null;
           accepted_privacy_at: string | null;
@@ -65,6 +66,7 @@ export interface Database {
           glucose_targets?: Json | null;
           blood_type?: string | null;
           emergency_contact?: string | null;
+          medical_notes?: string | null;
           subscription_tier?: 'free' | 'premium';
           accepted_terms_at?: string | null;
           accepted_privacy_at?: string | null;
@@ -98,6 +100,7 @@ export interface Database {
           glucose_targets?: Json | null;
           blood_type?: string | null;
           emergency_contact?: string | null;
+          medical_notes?: string | null;
           subscription_tier?: 'free' | 'premium';
           accepted_terms_at?: string | null;
           accepted_privacy_at?: string | null;
@@ -331,6 +334,42 @@ export interface Database {
           trend_snapshot?: Json | null;
           source?: 'code_rule' | 'ai';
           status?: 'pending' | 'accepted' | 'dismissed';
+          created_at?: string;
+          resolved_at?: string | null;
+        };
+        Relationships: [];
+      };
+      health_log_proposals: {
+        Row: {
+          id: string;
+          user_id: string;
+          chat_id: string;
+          message_id: string | null;
+          kind: 'glucose' | 'blood_pressure';
+          payload: Json;
+          status: 'pending' | 'confirmed' | 'dismissed';
+          created_at: string;
+          resolved_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          chat_id: string;
+          message_id?: string | null;
+          kind: 'glucose' | 'blood_pressure';
+          payload: Json;
+          status?: 'pending' | 'confirmed' | 'dismissed';
+          created_at?: string;
+          resolved_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          chat_id?: string;
+          message_id?: string | null;
+          kind?: 'glucose' | 'blood_pressure';
+          payload?: Json;
+          status?: 'pending' | 'confirmed' | 'dismissed';
           created_at?: string;
           resolved_at?: string | null;
         };
@@ -713,5 +752,6 @@ export type BloodPressurePosition = NonNullable<BloodPressureLog['position']>;
 export type ChatSession = Database['public']['Tables']['chats']['Row'];
 export type NotificationPreferences = Database['public']['Tables']['notification_preferences']['Row'];
 export type HabitProposal = Database['public']['Tables']['habit_proposals']['Row'];
+export type HealthLogProposal = Database['public']['Tables']['health_log_proposals']['Row'];
 export type ReminderScheduleKind = Reminder['schedule_kind'];
 export type DatingSource = User['dating_source'];

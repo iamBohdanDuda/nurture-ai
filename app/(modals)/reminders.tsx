@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Switch, TextInput, useWindowDimensions } from 'react-native';
-import DateTimePicker from '@expo/ui/community/datetime-picker';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Switch, TextInput, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
 import {
@@ -55,17 +54,185 @@ const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const INTERVAL_OPTIONS = [60, 90, 120, 180];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-function timeAsDate(value: string) {
-  const date = new Date(2000, 0, 1, 9, 0);
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 60 }, (_, i) => i);
+const PICKER_ITEM_HEIGHT = 40;
+const PICKER_VISIBLE_HEIGHT = 160;
+
+function parseTimeParts(value: string): { hours: number; minutes: number } {
   if (TIME_PATTERN.test(value)) {
     const [hours, minutes] = value.split(':').map(Number);
-    date.setHours(hours, minutes);
+    return { hours, minutes };
   }
-  return date;
+  return { hours: 9, minutes: 0 };
 }
 
-function formatPickerTime(date: Date) {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+function padTwo(value: number) {
+  return String(value).padStart(2, '0');
+}
+
+function InlineTimePicker({
+  label,
+  value,
+  onChange,
+  onDone,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  onDone: () => void;
+}) {
+  const { hours, minutes } = parseTimeParts(value);
+  const hourScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const minuteScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      hourScrollRef.current?.scrollTo({
+        y: Math.max(0, hours * PICKER_ITEM_HEIGHT - (PICKER_VISIBLE_HEIGHT - PICKER_ITEM_HEIGHT) / 2),
+        animated: false,
+      });
+      minuteScrollRef.current?.scrollTo({
+        y: Math.max(0, minutes * PICKER_ITEM_HEIGHT - (PICKER_VISIBLE_HEIGHT - PICKER_ITEM_HEIGHT) / 2),
+        animated: false,
+      });
+    }, 50);
+    return () => clearTimeout(timer);
+    // Scroll only when the picker mounts so tapping a row doesn't jump the list unexpectedly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <Box
+      testID={`${label} picker`}
+      marginTop="s"
+      borderWidth={1}
+      borderColor="border"
+      borderRadius="m"
+      backgroundColor="surfaceElevated"
+      overflow="hidden"
+    >
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        justifyContent="center"
+        paddingHorizontal="s"
+        paddingTop="s"
+      >
+        <Box flex={1} alignItems="center">
+          <Text variant="micro" color="textMuted" weight="semibold" marginBottom="xs">
+            HOUR
+          </Text>
+          <ScrollView
+            ref={hourScrollRef}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}
+            style={{ width: '100%', height: PICKER_VISIBLE_HEIGHT }}
+            contentContainerStyle={{ paddingVertical: 4 }}
+          >
+            {HOURS.map((hour) => {
+              const selected = hour === hours;
+              return (
+                <Touchable
+                  key={hour}
+                  onPress={() => onChange(`${padTwo(hour)}:${padTwo(minutes)}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label} hour ${padTwo(hour)}`}
+                  accessibilityState={{ selected }}
+                >
+                  <Box
+                    height={PICKER_ITEM_HEIGHT}
+                    borderRadius="s"
+                    marginHorizontal="xs"
+                    alignItems="center"
+                    justifyContent="center"
+                    backgroundColor={selected ? 'primaryLight' : 'transparent'}
+                  >
+                    <Text
+                      variant="bodySmall"
+                      weight={selected ? 'bold' : 'regular'}
+                      color={selected ? 'primaryDark' : 'textPrimary'}
+                    >
+                      {padTwo(hour)}
+                    </Text>
+                  </Box>
+                </Touchable>
+              );
+            })}
+          </ScrollView>
+        </Box>
+
+        <Text variant="h3" color="textSecondary" marginHorizontal="xs" style={{ marginTop: 18 }}>
+          :
+        </Text>
+
+        <Box flex={1} alignItems="center">
+          <Text variant="micro" color="textMuted" weight="semibold" marginBottom="xs">
+            MINUTE
+          </Text>
+          <ScrollView
+            ref={minuteScrollRef}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}
+            style={{ width: '100%', height: PICKER_VISIBLE_HEIGHT }}
+            contentContainerStyle={{ paddingVertical: 4 }}
+          >
+            {MINUTES.map((minute) => {
+              const selected = minute === minutes;
+              return (
+                <Touchable
+                  key={minute}
+                  onPress={() => onChange(`${padTwo(hours)}:${padTwo(minute)}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label} minute ${padTwo(minute)}`}
+                  accessibilityState={{ selected }}
+                >
+                  <Box
+                    height={PICKER_ITEM_HEIGHT}
+                    borderRadius="s"
+                    marginHorizontal="xs"
+                    alignItems="center"
+                    justifyContent="center"
+                    backgroundColor={selected ? 'primaryLight' : 'transparent'}
+                  >
+                    <Text
+                      variant="bodySmall"
+                      weight={selected ? 'bold' : 'regular'}
+                      color={selected ? 'primaryDark' : 'textPrimary'}
+                    >
+                      {padTwo(minute)}
+                    </Text>
+                  </Box>
+                </Touchable>
+              );
+            })}
+          </ScrollView>
+        </Box>
+      </Box>
+
+      <Box
+        borderTopWidth={1}
+        borderTopColor="border"
+        flexDirection="row"
+        justifyContent="space-between"
+        alignItems="center"
+        paddingHorizontal="m"
+      >
+        <Text variant="caption" color="textMuted" weight="medium">
+          Selected: <Text variant="caption" color="textPrimary" weight="bold">{padTwo(hours)}:{padTwo(minutes)}</Text>
+        </Text>
+        <Touchable
+          onPress={onDone}
+          accessibilityRole="button"
+          accessibilityLabel={`Done selecting ${label}`}
+        >
+          <Box minHeight={44} justifyContent="center" paddingLeft="m">
+            <Text variant="label" color="primary">Done</Text>
+          </Box>
+        </Touchable>
+      </Box>
+    </Box>
+  );
 }
 
 function TimeField({
@@ -138,42 +305,12 @@ function TimeField({
             </Box>
           </Touchable>
           {showPicker && (
-            <Box
-              marginTop="s"
-              borderWidth={1}
-              borderColor="border"
-              borderRadius="m"
-              backgroundColor="surfaceElevated"
-              overflow="hidden"
-            >
-              <DateTimePicker
-                testID={`${label} picker`}
-                value={timeAsDate(value)}
-                mode="time"
-                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                is24Hour
-                presentation={Platform.OS === 'android' ? 'dialog' : 'inline'}
-                accentColor={theme.colors.primary}
-                style={{ alignSelf: 'stretch' }}
-                onDismiss={() => setShowPicker(false)}
-                onValueChange={(_event, date) => {
-                  onChangeText(formatPickerTime(date));
-                  if (Platform.OS !== 'ios') setShowPicker(false);
-                }}
-              />
-              {Platform.OS === 'ios' && (
-                <Touchable
-                  onPress={() => setShowPicker(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Done selecting ${label}`}
-                  style={{ alignSelf: 'flex-end' }}
-                >
-                  <Box minHeight={44} justifyContent="center" paddingHorizontal="m">
-                    <Text variant="label" color="primary">Done</Text>
-                  </Box>
-                </Touchable>
-              )}
-            </Box>
+            <InlineTimePicker
+              label={label}
+              value={value}
+              onChange={onChangeText}
+              onDone={() => setShowPicker(false)}
+            />
           )}
         </>
       )}
