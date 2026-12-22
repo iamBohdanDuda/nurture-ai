@@ -23,8 +23,19 @@ const initialData: OnboardingData = {
   firstName: '',
   pregnancyStartDate: null,
   dueDate: null,
+  datingSource: 'lmp',
+  obLockEnabled: false,
+  ultrasoundDate: null,
+  ultrasoundGaWeeks: 8,
+  ultrasoundGaDays: 0,
+  babyCount: 1,
+  babyLabels: ['Baby'],
+  multiplesType: null,
   dietaryPreferences: [],
   healthConditions: [],
+  prePregnancyWeightKg: null,
+  heightCm: null,
+  glucoseUnit: 'mg/dL',
   bloodType: '',
   emergencyContact: '',
 };
@@ -33,7 +44,7 @@ export const useOnboardingStore = create<OnboardingState>()(
   persist(
     (set, get) => ({
       currentStep: 0,
-      totalSteps: 5,
+      totalSteps: 6,
       data: initialData,
       isComplete: false,
 

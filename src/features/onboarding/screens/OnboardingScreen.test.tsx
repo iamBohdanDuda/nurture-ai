@@ -63,13 +63,24 @@ describe('OnboardingScreen', () => {
     useOnboardingStore.setState(useOnboardingStore.getInitialState(), true);
     useAuthStore.setState(useAuthStore.getInitialState(), true);
     useOnboardingStore.setState({
-      currentStep: 4,
+      currentStep: 5,
       data: {
         firstName: 'Alex',
         pregnancyStartDate: new Date(2026, 6, 5),
         dueDate: null,
+        datingSource: 'lmp',
+        obLockEnabled: false,
+        ultrasoundDate: null,
+        ultrasoundGaWeeks: 8,
+        ultrasoundGaDays: 0,
+        babyCount: 1,
+        babyLabels: ['Baby'],
+        multiplesType: null,
         dietaryPreferences: [],
         healthConditions: [],
+        prePregnancyWeightKg: null,
+        heightCm: null,
+        glucoseUnit: 'mg/dL',
         bloodType: 'O+',
         emergencyContact: '+1 555 019 2831',
       },
@@ -97,6 +108,21 @@ describe('OnboardingScreen', () => {
       email: 'parent@example.com',
       first_name: 'Alex',
       pregnancy_start_date: '2026-07-05',
+      dating_source: 'lmp',
+      locked_due_date: null,
+      ultrasound_date: null,
+      ultrasound_ga_days: null,
+      ob_lock_enabled: false,
+      baby_count: 1,
+      baby_labels: ['Baby'],
+      multiples_type: null,
+      pregnancy_status: 'active',
+      size_display_mode: 'clinical',
+      health_conditions: [],
+      dietary_preferences: [],
+      pre_pregnancy_weight_kg: null,
+      height_cm: null,
+      glucose_unit: 'mg/dL',
       blood_type: 'O+',
       emergency_contact: '+1 555 019 2831',
       accepted_terms_at: consentMetadata.accepted_terms_at,
@@ -105,10 +131,47 @@ describe('OnboardingScreen', () => {
       age_confirmed_at: consentMetadata.age_confirmed_at,
       legal_policy_version: consentMetadata.legal_policy_version,
     });
-    expect(initUserMemory).toHaveBeenCalledWith('user-1');
+    expect(initUserMemory).toHaveBeenCalledWith('user-1', 'No history yet.');
     expect(useAuthStore.getState().user).toEqual(profile);
     expect(useAuthStore.getState().hasCompletedOnboarding).toBe(true);
     expect(router.replace).toHaveBeenCalledWith('/(tabs)/home');
+  });
+
+  it('saves OB-Lock ultrasound dating fields when completing onboarding', async () => {
+    useOnboardingStore.setState({
+      data: {
+        firstName: 'Alex',
+        pregnancyStartDate: null,
+        dueDate: null,
+        datingSource: 'ultrasound',
+        obLockEnabled: true,
+        ultrasoundDate: new Date(2026, 2, 1, 12, 0, 0),
+        ultrasoundGaWeeks: 12,
+        ultrasoundGaDays: 2,
+        babyCount: 2,
+        babyLabels: ['Baby A', 'Baby B'],
+        multiplesType: 'mcda',
+        dietaryPreferences: ['Vegetarian'],
+        healthConditions: ['Gestational diabetes'],
+        prePregnancyWeightKg: 65,
+        heightCm: 168,
+        glucoseUnit: 'mg/dL',
+        bloodType: '',
+        emergencyContact: '',
+      },
+    });
+    const screen = await renderWithProviders(<OnboardingScreen />);
+    await fireEvent.press(screen.getByText("Let's Go!"));
+
+    await waitFor(() => expect(createUserProfile).toHaveBeenCalled());
+    expect(createUserProfile.mock.calls[0][0]).toMatchObject({
+      pregnancy_start_date: '2025-12-05',
+      dating_source: 'ultrasound',
+      locked_due_date: '2026-09-11',
+      ultrasound_date: '2026-03-01',
+      ultrasound_ga_days: 86,
+      ob_lock_enabled: true,
+    });
   });
 
   it('finishes onboarding when the optional health card step is skipped', async () => {
@@ -117,8 +180,19 @@ describe('OnboardingScreen', () => {
         firstName: 'Alex',
         pregnancyStartDate: new Date(2026, 6, 5),
         dueDate: null,
+        datingSource: 'lmp',
+        obLockEnabled: false,
+        ultrasoundDate: null,
+        ultrasoundGaWeeks: 8,
+        ultrasoundGaDays: 0,
+        babyCount: 1,
+        babyLabels: ['Baby'],
+        multiplesType: null,
         dietaryPreferences: [],
         healthConditions: [],
+        prePregnancyWeightKg: null,
+        heightCm: null,
+        glucoseUnit: 'mg/dL',
         bloodType: '',
         emergencyContact: '',
       },
@@ -178,8 +252,19 @@ describe('OnboardingScreen', () => {
         firstName: 'Alex',
         pregnancyStartDate: new Date(2026, 10, 6),
         dueDate: null,
+        datingSource: 'lmp',
+        obLockEnabled: false,
+        ultrasoundDate: null,
+        ultrasoundGaWeeks: 8,
+        ultrasoundGaDays: 0,
+        babyCount: 1,
+        babyLabels: ['Baby'],
+        multiplesType: null,
         dietaryPreferences: [],
         healthConditions: [],
+        prePregnancyWeightKg: null,
+        heightCm: null,
+        glucoseUnit: 'mg/dL',
         bloodType: '',
         emergencyContact: '',
       },
@@ -237,8 +322,19 @@ describe('OnboardingScreen', () => {
         firstName: 'Alex',
         pregnancyStartDate: new Date(2026, 10, 6),
         dueDate: null,
+        datingSource: 'lmp',
+        obLockEnabled: false,
+        ultrasoundDate: null,
+        ultrasoundGaWeeks: 8,
+        ultrasoundGaDays: 0,
+        babyCount: 1,
+        babyLabels: ['Baby'],
+        multiplesType: null,
         dietaryPreferences: [],
         healthConditions: [],
+        prePregnancyWeightKg: null,
+        heightCm: null,
+        glucoseUnit: 'mg/dL',
         bloodType: '',
         emergencyContact: '',
       },

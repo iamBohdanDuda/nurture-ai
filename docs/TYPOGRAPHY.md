@@ -60,6 +60,8 @@ import { Text } from '@/theme/restyleComponents';
 import { inputTextStyle, TYPE_SCALE, FONT_FAMILIES } from '@/theme';
 
 <TextInput style={[inputTextStyle, { color: theme.colors.textPrimary }]} />
+// `inputTextStyle` intentionally omits `lineHeight`: iOS TextInput does not center glyphs in an explicit line box,
+// so the typed value would sit below adjacent unit labels. Center inputs by centering their container instead.
 // Compact input:
 <TextInput style={[TYPE_SCALE.bodyCompact, { fontFamily: FONT_FAMILIES.medium, color: theme.colors.textPrimary }]} />
 ```

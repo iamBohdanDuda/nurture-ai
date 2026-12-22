@@ -15,6 +15,7 @@ export default function ModalsLayout() {
       <Stack.Screen name="reminders" />
       <Stack.Screen name="calendar" />
       <Stack.Screen name="legal" />
+      <Stack.Screen name="doctor-report" />
     </Stack>
   );
 }

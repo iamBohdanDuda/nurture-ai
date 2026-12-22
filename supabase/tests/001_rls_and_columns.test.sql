@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(204);
+SELECT plan(237);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -82,6 +82,15 @@ INSERT INTO public.weight_logs (id, user_id, weight_kg) VALUES
 INSERT INTO public.kick_logs (id, user_id) VALUES
   ('90000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('90000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+INSERT INTO public.glucose_logs (id, user_id, value_mgdl, measurement_context) VALUES
+  ('b1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 98, 'fasting'),
+  ('b1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 112, 'post_1h');
+INSERT INTO public.blood_pressure_logs (id, user_id, systolic_mmhg, diastolic_mmhg) VALUES
+  ('c1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 118, 76),
+  ('c1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 124, 80);
+INSERT INTO public.archived_pregnancies (id, user_id, label, status, pregnancy_start_date) VALUES
+  ('d1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A prior', 'paused_loss', '2025-01-01'),
+  ('d1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B prior', 'completed', '2025-02-01');
 INSERT INTO public.ai_usage (user_id, week_start, messages, scans) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', date_trunc('week', now())::date, 2, 1),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', date_trunc('week', now())::date, 3, 2);
@@ -103,7 +112,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-    'notification_preferences', 'habit_proposals'
+    'notification_preferences', 'habit_proposals', 'glucose_logs', 'blood_pressure_logs',
+    'archived_pregnancies'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name, user_id)
       INTO owned_count;
@@ -127,11 +137,12 @@ SELECT results_eq(
     WHERE schemaname = 'public' AND rowsecurity AND tablename IN
     ('users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
      'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-     'edge_rate_limits', 'domain_knowledge', 'notification_preferences', 'habit_proposals') ORDER BY tablename$$,
-  $$VALUES ('ai_usage'), ('chat_history'), ('chats'), ('domain_knowledge'),
-    ('edge_rate_limits'), ('habit_proposals'), ('hydration_logs'), ('kick_logs'), ('meal_logs'),
-    ('notification_preferences'), ('reminders'), ('symptom_logs'), ('user_memory'), ('users'),
-    ('vitamin_logs'), ('weight_logs')$$,
+     'edge_rate_limits', 'domain_knowledge', 'notification_preferences', 'habit_proposals',
+     'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies') ORDER BY tablename$$,
+  $$VALUES ('ai_usage'), ('archived_pregnancies'), ('blood_pressure_logs'), ('chat_history'),
+    ('chats'), ('domain_knowledge'), ('edge_rate_limits'), ('glucose_logs'), ('habit_proposals'),
+    ('hydration_logs'), ('kick_logs'), ('meal_logs'), ('notification_preferences'), ('reminders'),
+    ('symptom_logs'), ('user_memory'), ('users'), ('vitamin_logs'), ('weight_logs')$$,
   'RLS is enabled on every client-visible application table'
 );
 
@@ -161,7 +172,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
-    'edge_rate_limits', 'notification_preferences', 'habit_proposals'
+    'edge_rate_limits', 'notification_preferences', 'habit_proposals',
+    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_count;
     RETURN NEXT is(visible_count, 0::bigint, table_name || ': anonymous reads are denied');
@@ -208,21 +220,55 @@ SELECT throws_ok($$
 $$, '42501', NULL, 'a user cannot change their profile creation time');
 SELECT lives_ok($$
   UPDATE public.users SET first_name = 'Updated', pregnancy_start_date = '2026-02-01',
+    dating_source = 'ultrasound', locked_due_date = '2026-11-08',
+    ultrasound_date = '2026-04-28', ultrasound_ga_days = 86,
+    ob_lock_enabled = true, still_waiting_confirmed_at = now(),
+    baby_count = 2, baby_labels = ARRAY['Baby A', 'Baby B'], multiples_type = 'mcda',
+    pregnancy_status = 'active', size_display_mode = 'clinical',
+    health_conditions = ARRAY['Gestational diabetes'], dietary_preferences = ARRAY['Vegetarian'],
+    pre_pregnancy_weight_kg = 64, height_cm = 166, glucose_unit = 'mmol/L',
     blood_type = 'A+', emergency_contact = 'Emergency contact'
   WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-$$, 'allowed profile and emergency fields can be updated');
+$$, 'allowed profile, OB-Lock, waiting-mode and emergency fields can be updated');
+SELECT throws_ok($$
+  UPDATE public.users SET baby_count = 4
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'invalid baby_count is rejected by check constraint');
+SELECT throws_ok($$
+  UPDATE public.users SET pregnancy_status = 'invalid'
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'invalid pregnancy_status is rejected by check constraint');
+SELECT throws_ok($$
+  UPDATE public.users SET glucose_unit = 'percent'
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'invalid glucose_unit is rejected by check constraint');
+SELECT throws_ok($$
+  UPDATE public.blood_pressure_logs SET systolic_mmhg = 80, diastolic_mmhg = 90
+  WHERE id = 'c1000000-0000-4000-8000-00000000000a'
+$$, '23514', NULL, 'blood pressure rejects systolic <= diastolic');
+SELECT throws_ok($$
+  UPDATE public.users SET dating_source = 'invalid'
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'invalid dating_source is rejected by check constraint');
+SELECT throws_ok($$
+  UPDATE public.users SET ultrasound_ga_days = 10
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+$$, '23514', NULL, 'out-of-range ultrasound_ga_days is rejected by check constraint');
 
 SELECT pg_temp.as_user('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 SELECT lives_ok($$
   INSERT INTO public.users (
-    id, email, first_name, pregnancy_start_date, blood_type, emergency_contact,
+    id, email, first_name, pregnancy_start_date, dating_source, locked_due_date,
+    ultrasound_date, ultrasound_ga_days, ob_lock_enabled, still_waiting_confirmed_at,
+    blood_type, emergency_contact,
     accepted_terms_at, accepted_privacy_at, accepted_health_ai_consent_at,
     age_confirmed_at, legal_policy_version
   ) VALUES (
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'rls-c@example.test', 'C', '2026-01-03',
+    'doctor_edd', '2026-10-10', NULL, NULL, true, NULL,
     'O+', 'Contact', now(), now(), now(), now(), 'test-policy-v1'
   )
-$$, 'a user can insert their own profile with consent fields');
+$$, 'a user can insert their own profile with OB-Lock and consent fields');
 SELECT is((SELECT subscription_tier FROM public.users
   WHERE id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'), 'free',
   'an inserted profile receives the free-tier default');
@@ -245,7 +291,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'notification_preferences', 'habit_proposals'
+    'notification_preferences', 'habit_proposals', 'glucose_logs', 'blood_pressure_logs',
+    'archived_pregnancies'
   ] LOOP
     EXECUTE format('UPDATE public.%I SET user_id = %L WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -285,7 +332,8 @@ DECLARE
   names text[] := ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals'
+    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals',
+    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.user_memory (user_id, markdown_summary)
@@ -316,7 +364,13 @@ DECLARE
     $cmd$INSERT INTO public.notification_preferences (user_id)
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$cmd$,
     $cmd$INSERT INTO public.habit_proposals (user_id, category, proposal_type, title, summary, source)
-      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'hydration', 'habit_tip', 'forged', 'forged', 'ai')$cmd$
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'hydration', 'habit_tip', 'forged', 'forged', 'ai')$cmd$,
+    $cmd$INSERT INTO public.glucose_logs (user_id, value_mgdl, measurement_context)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 95, 'fasting')$cmd$,
+    $cmd$INSERT INTO public.blood_pressure_logs (user_id, systolic_mmhg, diastolic_mmhg)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 120, 80)$cmd$,
+    $cmd$INSERT INTO public.archived_pregnancies (user_id, label, status, pregnancy_start_date)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged', 'paused_loss', '2025-01-01')$cmd$
   ];
   i integer;
 BEGIN

@@ -7,22 +7,55 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { CloseButton } from '@/components/layout/CloseButton';
+import { WaitingModeCard } from '@/components/pregnancy/WaitingModeCard';
+import { PausedJourneyView } from '@/components/pregnancy/PausedJourneyView';
 import { Touchable } from '@/components/primitives/Touchable';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuthStore } from '@/stores/authStore';
 import { getAllVitamins, useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
+import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { reminderService } from '@/features/notifications/services/reminderService';
-import { getWeekInfo } from '@/utils/pregnancy';
-import { formatDate, getDueDate, getDueDateWeekRange } from '@/utils/date';
-import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon } from 'phosphor-react-native';
+import {
+  getMultipleWeekNote,
+  getWeekInfo,
+  hasGdmCondition,
+  hasHypertensionCondition,
+} from '@/utils/pregnancy';
+import { formatDate, formatGaDays, formatTrimesterLabel, getDueDateWeekRange } from '@/utils/date';
+import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, HeartbeatIcon, InfoIcon, LockIcon, PersonIcon, PillIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon, TestTubeIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 export function HomeScreen() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
-  const { currentWeek, trimester, progress, daysRemaining } = usePregnancyWeek();
+  const setUser = useAuthStore((s) => s.setUser);
+  const {
+    currentWeek,
+    gestationalLabel,
+    dueDate,
+    effectiveStartDate,
+    trimester,
+    progress,
+    daysRemaining,
+    daysPastDue,
+    daysToWindowStart,
+    phase,
+    isWaitingMode,
+    datingSource,
+    isObLocked,
+    stillWaitingConfirmedAt,
+    babyCount,
+    babyLabels,
+    isMultiple,
+    expectedDeliveryWindow,
+    isPausedLoss,
+    sizeDisplayMode,
+  } = usePregnancyWeek();
+  const multipleNote = getMultipleWeekNote(currentWeek, babyCount);
+  const showGdmShortcut = hasGdmCondition(user?.health_conditions);
+  const showBpShortcut = hasHypertensionCondition(user?.health_conditions);
   const {
     todayCalories,
     todayWater,
@@ -37,6 +70,23 @@ export function HomeScreen() {
   const calorieGoal = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
   const weekInfo = getWeekInfo(currentWeek);
   const [showDueModal, setShowDueModal] = useState(false);
+  const [isConfirmingWaiting, setIsConfirmingWaiting] = useState(false);
+
+  const handleConfirmStillWaiting = async () => {
+    if (!user?.id) return;
+    try {
+      setIsConfirmingWaiting(true);
+      const updated = await authService.updateUserProfile(user.id, {
+        still_waiting_confirmed_at: new Date().toISOString(),
+      });
+      setUser(updated);
+    } catch (err) {
+      console.warn('Failed to save waiting confirmation', err);
+      Alert.alert('Not saved', 'Could not save your status right now. Please try again.');
+    } finally {
+      setIsConfirmingWaiting(false);
+    }
+  };
 
   const allVitamins = getAllVitamins({
     customVitamins,
@@ -89,14 +139,24 @@ export function HomeScreen() {
     return 'Good evening';
   };
 
-  const trimesterLabel =
-    trimester === 1 ? '1st Trimester' : trimester === 2 ? '2nd Trimester' : '3rd Trimester';
+  const trimesterLabel = formatTrimesterLabel(trimester);
+  const progressStatusText = isWaitingMode
+    ? phase === 'extended'
+      ? `+${daysPastDue}d past EDD · Check in`
+      : `+${daysPastDue}d past EDD · Waiting`
+    : isMultiple && !isObLocked
+      ? daysToWindowStart > 0
+        ? `${daysToWindowStart}d to ${expectedDeliveryWindow.label}`
+        : `Window: ${expectedDeliveryWindow.label}`
+      : daysRemaining === 0
+        ? 'Estimated due date'
+        : `${daysRemaining} days to go`;
 
   const waterPercent = Math.min(100, Math.round((todayWater / waterGoal) * 100));
   const waterGoalLabel = waterGoal % 1000 === 0 ? `${waterGoal / 1000}L` : `${waterGoal}ml`;
   const allVitaminsTaken = currentVitamin === null;
 
-  const navigateToTrack = (tab: 'all' | 'symptoms' | 'meals' | 'kicks' | 'weight', section?: 'weight') => {
+  const navigateToTrack = (tab: 'all' | 'symptoms' | 'meals' | 'kicks' | 'weight' | 'glucose' | 'bp', section?: 'weight') => {
     router.push({
       pathname: '/(tabs)/track',
       params: { tab, ...(section ? { section } : {}), focus: String(Date.now()) },
@@ -120,7 +180,7 @@ export function HomeScreen() {
               {greeting()},
             </Text>
             <Text variant="h1" color="textPrimary" marginTop="xs">
-              {user?.first_name ?? 'Mama'}
+              {user?.first_name?.trim() || 'Welcome back'}
             </Text>
           </Box>
 
@@ -150,14 +210,15 @@ export function HomeScreen() {
             onPress={() => router.push('/(modals)/calendar' as any)}
             activeScale={0.92}
             accessibilityRole="button"
-            accessibilityLabel={`Week ${currentWeek}, view pregnancy calendar`}
+            accessibilityLabel={`Week ${gestationalLabel}, view pregnancy calendar`}
           >
             <Box
               flexDirection="row"
               alignItems="center"
+              justifyContent="center"
+              height={40}
               backgroundColor="surfaceElevated"
               paddingHorizontal="m"
-              paddingVertical="s"
               borderRadius="full"
               borderWidth={1}
               borderColor="border"
@@ -171,7 +232,7 @@ export function HomeScreen() {
             >
               <CalendarIcon size={17} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text variant="caption" weight="semibold" color="textPrimary">
-                Week {currentWeek}
+                Week {gestationalLabel}
               </Text>
             </Box>
           </Touchable>
@@ -179,7 +240,11 @@ export function HomeScreen() {
       </Animated.View>
 
       <Box paddingHorizontal="m">
-        {/* Baby Growth Milestone Card — Editorial Stage */}
+        {isPausedLoss ? (
+          <PausedJourneyView />
+        ) : (
+        <>
+        {/* Fetal Development Milestone Card */}
         <Animated.View entering={FadeInUp.duration(550).delay(150)}>
           <Card
             variant="elevated"
@@ -203,19 +268,48 @@ export function HomeScreen() {
 
             <Box alignItems="center">
               {/* Category Pill */}
-              <Box
-                backgroundColor="peachLight"
-                paddingHorizontal="m"
-                paddingVertical="xs"
-                borderRadius="full"
-                marginBottom="m"
-              >
-                <Text
-                  variant="overline"
-                  color="textSecondary"
+              <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="m" flexWrap="wrap" justifyContent="center">
+                <Box
+                  backgroundColor="peachLight"
+                  paddingHorizontal="m"
+                  paddingVertical="xs"
+                  borderRadius="full"
                 >
-                  WEEK {weekInfo.week} · {trimesterLabel}
-                </Text>
+                  <Text
+                    variant="overline"
+                    color="textSecondary"
+                  >
+                    WEEK {gestationalLabel} · {trimesterLabel}
+                  </Text>
+                </Box>
+                {isMultiple && (
+                  <Box
+                    backgroundColor="primaryLight"
+                    paddingHorizontal="s"
+                    paddingVertical="xs"
+                    borderRadius="full"
+                  >
+                    <Text variant="micro" weight="bold" color="primaryDark">
+                      {babyCount === 2 ? 'TWINS' : 'TRIPLETS'} · {babyLabels.join(', ')}
+                    </Text>
+                  </Box>
+                )}
+                {isObLocked && (
+                  <Box
+                    flexDirection="row"
+                    alignItems="center"
+                    gap="xs"
+                    backgroundColor="accentLight"
+                    paddingHorizontal="s"
+                    paddingVertical="xs"
+                    borderRadius="full"
+                  >
+                    <LockIcon size={11} color={theme.colors.accent} weight="fill" />
+                    <Text variant="micro" weight="bold" color="accent">
+                      OB-LOCKED
+                    </Text>
+                  </Box>
+                )}
               </Box>
 
               {/* Concentric Ambient Stage for Fruit */}
@@ -267,9 +361,15 @@ export function HomeScreen() {
                 </Box>
               </Box>
 
-              {/* Fruit Name & Subtitle */}
+              {/* Clinical measurement heading or optional size comparison */}
               <Text variant="overline" color="textSecondary">
-                Your baby is the size of a
+                {sizeDisplayMode === 'comparison'
+                  ? isMultiple
+                    ? 'Approximate size per baby (singleton reference)'
+                    : 'Approximate size comparison'
+                  : isMultiple
+                    ? `Estimated measurements · ${babyCount} babies`
+                    : 'Estimated fetal measurements'}
               </Text>
               <Box
                 flexDirection="row"
@@ -279,14 +379,22 @@ export function HomeScreen() {
                 marginTop="xs"
                 marginBottom="s"
               >
-                <PlantIcon size={20} color={theme.colors.primary} weight="fill" />
-                <Text variant="h2" color="textPrimary" weight="bold">
-                  {weekInfo.fruitName}
-                </Text>
+                {sizeDisplayMode === 'comparison' ? (
+                  <>
+                    <PlantIcon size={20} color={theme.colors.primary} weight="fill" />
+                    <Text variant="h2" color="textPrimary" weight="bold">
+                      {weekInfo.comparisonName}
+                    </Text>
+                  </>
+                ) : (
+                  <Text variant="h2" color="textPrimary" weight="bold">
+                    {weekInfo.babyLength} · {weekInfo.babyWeight}
+                  </Text>
+                )}
               </Box>
 
-              {/* Baby Measurements Row */}
-              <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m">
+              {/* Measurements Row */}
+              <Box flexDirection="row" gap="s" alignItems="center" marginBottom="m" flexWrap="wrap" justifyContent="center">
                 <Box
                   backgroundColor="warmSurfaceSoft"
                   paddingHorizontal="m"
@@ -298,7 +406,7 @@ export function HomeScreen() {
                   <Box flexDirection="row" alignItems="center" gap="xs">
                     <RulerIcon size={14} color={theme.colors.textPrimary} />
                     <Text variant="caption" color="textPrimary" weight="semibold">
-                      {weekInfo.babyLength}
+                      {weekInfo.babyLength} ({weekInfo.lengthBasis.toUpperCase()})
                     </Text>
                   </Box>
                 </Box>
@@ -313,22 +421,38 @@ export function HomeScreen() {
                   <Box flexDirection="row" alignItems="center" gap="xs">
                     <PersonIcon size={14} color={theme.colors.textPrimary} weight="fill" />
                     <Text variant="caption" color="textPrimary" weight="semibold">
-                      {weekInfo.babyWeight}
+                      {weekInfo.babyWeight}{isMultiple ? ' each' : ''}
                     </Text>
                   </Box>
                 </Box>
               </Box>
 
-              {/* Developmental Story */}
+              {/* Developmental Summary */}
               <Text
                 variant="bodySmall"
                 textAlign="center"
                 color="textSecondary"
                 style={{ maxWidth: '92%' }}
-                marginBottom="l"
+                marginBottom={multipleNote ? 's' : 'l'}
               >
                 {weekInfo.description}
               </Text>
+
+              {multipleNote && (
+                <Box
+                  backgroundColor="warmSurfaceSoft"
+                  borderRadius="m"
+                  padding="s"
+                  borderWidth={1}
+                  borderColor="border"
+                  marginBottom="l"
+                  width="100%"
+                >
+                  <Text variant="caption" color="textSecondary" textAlign="center">
+                    {multipleNote}
+                  </Text>
+                </Box>
+              )}
 
               {/* Pregnancy Journey Progress Track */}
               <Box width="100%">
@@ -336,8 +460,8 @@ export function HomeScreen() {
                   <Text variant="caption" weight="semibold" color="primary">
                     {Math.round(progress)}% of your journey
                   </Text>
-                  <Text variant="caption" color="textMuted">
-                    {daysRemaining} days to go
+                  <Text variant="caption" color={isWaitingMode ? 'accent' : 'textMuted'} weight={isWaitingMode ? 'semibold' : 'regular'}>
+                    {progressStatusText}
                   </Text>
                 </Box>
 
@@ -377,6 +501,20 @@ export function HomeScreen() {
             </Box>
           </Card>
         </Animated.View>
+
+        {/* Calm 40–42 Week Waiting Mode Card */}
+        {isWaitingMode && (
+          <Animated.View entering={FadeInUp.duration(450).delay(200)}>
+            <WaitingModeCard
+              gestationalLabel={gestationalLabel}
+              daysPastDue={daysPastDue}
+              phase={phase}
+              stillWaitingConfirmedAt={stillWaitingConfirmedAt}
+              onConfirmStillWaiting={handleConfirmStillWaiting}
+              isSaving={isConfirmingWaiting}
+            />
+          </Animated.View>
+        )}
 
         {/* Today's Daily Wellness — Interactive Cards */}
         <Animated.View entering={FadeInUp.duration(500).delay(250)}>
@@ -592,16 +730,36 @@ export function HomeScreen() {
               },
               {
                 icon: HandIcon,
-                title: 'Kick Counter',
-                subtitle: 'Record baby movement',
+                title: isMultiple ? 'Kick Counter (Per Baby)' : 'Kick Counter',
+                subtitle: isMultiple ? babyLabels.join(', ') : 'Record baby movement',
                 onPress: () => navigateToTrack('kicks'),
                 color: theme.colors.accent,
                 bg: theme.colors.accentLight,
               },
+              ...(showGdmShortcut
+                ? [{
+                    icon: TestTubeIcon,
+                    title: 'Glucose Diary',
+                    subtitle: 'Meals & 1h/2h timer',
+                    onPress: () => navigateToTrack('glucose'),
+                    color: theme.colors.info,
+                    bg: theme.colors.mintLight,
+                  }]
+                : []),
+              ...(showBpShortcut
+                ? [{
+                    icon: HeartbeatIcon,
+                    title: 'Blood Pressure',
+                    subtitle: 'Log BP & symptoms',
+                    onPress: () => navigateToTrack('bp'),
+                    color: theme.colors.coral,
+                    bg: theme.colors.coralLight,
+                  }]
+                : []),
               {
                 icon: PersonIcon,
                 title: 'Weight & Body',
-                subtitle: 'Log pregnancy metrics',
+                subtitle: isMultiple ? 'Multiples weight curve' : 'Log pregnancy metrics',
                 onPress: () => navigateToTrack('weight'),
                 color: theme.colors.coral,
                 bg: theme.colors.coralLight,
@@ -669,12 +827,18 @@ export function HomeScreen() {
                 </Box>
                 <Box flex={1}>
                   <Text variant="overline">
-                    EXPECTED DUE WINDOW
+                    {isMultiple
+                      ? `TYPICAL ${babyCount === 2 ? 'TWIN' : 'TRIPLET'} WINDOW`
+                      : isObLocked
+                        ? 'CONFIRMED DUE WINDOW'
+                        : 'EXPECTED DUE WINDOW'}
                   </Text>
                   <Text variant="h3" color="textPrimary" marginTop="xs">
-                    {user?.pregnancy_start_date
-                      ? getDueDateWeekRange(user.pregnancy_start_date)
-                      : 'Tap to configure'}
+                    {isMultiple
+                      ? `${expectedDeliveryWindow.label} · EDD ${dueDate ? formatDate(dueDate, 'MMM d') : '—'}`
+                      : dueDate
+                        ? getDueDateWeekRange(dueDate, { isDueDate: true })
+                        : 'Tap to configure'}
                   </Text>
                 </Box>
                 <InfoIcon size={22} color={theme.colors.primary} />
@@ -682,6 +846,8 @@ export function HomeScreen() {
             </Card>
           </Touchable>
         </Animated.View>
+        </>
+        )}
       </Box>
 
       {/* Due Date Calculation Modal */}
@@ -730,10 +896,18 @@ export function HomeScreen() {
                 borderColor="border"
               >
                 <Text variant="label" color="primary" marginBottom="xs">
-                  1. Standard 40-Week Model
+                  {datingSource === 'doctor_edd'
+                    ? '1. Doctor-Confirmed Due Date (OB-Lock)'
+                    : datingSource === 'ultrasound'
+                    ? '1. Ultrasound Dating Anchor'
+                    : '1. Standard 40-Week Model (LMP)'}
                 </Text>
                 <Text variant="caption" color="textSecondary">
-                  Calculated using Naegele's Rule — 280 days (40 weeks) from your recorded pregnancy start date.
+                  {datingSource === 'doctor_edd'
+                    ? 'Your timeline is locked to the exact due date confirmed by your provider and is never overwritten by LMP estimates.'
+                    : datingSource === 'ultrasound'
+                    ? 'Calculated from your ultrasound scan date and gestational age at scan—never overwritten by period-based math.'
+                    : "Calculated using Naegele's Rule — 280 days (40 weeks) from your recorded start date. You can lock a doctor or ultrasound date in Settings."}
                 </Text>
               </Box>
 
@@ -745,28 +919,39 @@ export function HomeScreen() {
                 borderColor="border"
               >
                 <Text variant="label" color="coral" marginBottom="xs">
-                  2. 7-Day Target Window
+                  2. Full-Term & Waiting Window (39–42 Weeks)
                 </Text>
                 <Text variant="caption" color="textSecondary">
-                  Only ~4% of babies arrive on their exact day. A 7-day range gives you a realistic, stress-free window.
+                  Only ~4% of babies arrive on their exact day. After 40+0, NurtureAI switches to a calm waiting mode instead of resetting or assuming birth.
                 </Text>
               </Box>
 
-              {user?.pregnancy_start_date && (
+              {dueDate && effectiveStartDate && (
                 <Box backgroundColor="peachLight" padding="m" borderRadius="l" borderWidth={1} borderColor="border">
-                  <Text variant="caption" color="textMuted">RECORDED START DATE</Text>
+                  {datingSource === 'ultrasound' && user?.ultrasound_date && user?.ultrasound_ga_days != null && (
+                    <>
+                      <Text variant="caption" color="textMuted">ULTRASOUND ANCHOR</Text>
+                      <Text variant="bodySmall" weight="semibold" marginBottom="xs">
+                        {formatDate(user.ultrasound_date, 'MMMM d, yyyy')} at {formatGaDays(user.ultrasound_ga_days)}
+                      </Text>
+                    </>
+                  )}
+
+                  <Text variant="caption" color="textMuted">EFFECTIVE DAY 0</Text>
                   <Text variant="bodySmall" weight="semibold" marginBottom="xs">
-                    {formatDate(user.pregnancy_start_date, 'MMMM d, yyyy')}
+                    {formatDate(effectiveStartDate, 'MMMM d, yyyy')}
                   </Text>
 
-                  <Text variant="caption" color="textMuted" marginTop="xs">ESTIMATED DUE DATE</Text>
+                  <Text variant="caption" color="textMuted" marginTop="xs">
+                    {isObLocked ? 'CONFIRMED DUE DATE' : 'ESTIMATED DUE DATE'}
+                  </Text>
                   <Text variant="bodySmall" weight="bold" color="primary" marginBottom="xs">
-                    {formatDate(getDueDate(user.pregnancy_start_date), 'MMMM d, yyyy')}
+                    {formatDate(dueDate, 'MMMM d, yyyy')}
                   </Text>
 
                   <Text variant="caption" color="textMuted" marginTop="xs">DUE WEEK RANGE</Text>
                   <Text variant="bodySmall" weight="bold" color="coral">
-                    {getDueDateWeekRange(user.pregnancy_start_date)}
+                    {getDueDateWeekRange(dueDate, { isDueDate: true })}
                   </Text>
                 </Box>
               )}

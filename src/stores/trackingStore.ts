@@ -3,12 +3,29 @@ import { format } from 'date-fns';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { asyncStorage } from './middleware/asyncStorage';
 import { STORAGE_KEYS, DEFAULT_VITAMINS } from '@/core/constants';
-import { type SymptomLog, type MealLog, type KickLog, type HydrationLog } from '@/types/database';
+import {
+  type SymptomLog,
+  type MealLog,
+  type KickLog,
+  type HydrationLog,
+  type WeightLog,
+  type GlucoseLog,
+  type BloodPressureLog,
+} from '@/types/database';
 import { type WeightUnit } from '@/utils/weight';
 
 export interface VitaminItem {
   id: string;
   name: string;
+}
+
+export interface ActivePostMealTimer {
+  mealLogId?: string;
+  mealName?: string;
+  targetMinutes: 60 | 120;
+  startedAtIso: string;
+  dueAtIso: string;
+  notificationId?: string | null;
 }
 
 interface TrackingState {
@@ -28,11 +45,17 @@ interface TrackingState {
   mealLogs: MealLog[];
   kickLogs: KickLog[];
   hydrationLogs: HydrationLog[];
+  weightLogs: WeightLog[];
+  glucoseLogs: GlucoseLog[];
+  bloodPressureLogs: BloodPressureLog[];
+  activePostMealTimer: ActivePostMealTimer | null;
 
   // Actions
   logCalories: (amount: number) => void;
   logWater: (ml: number, timestampIso?: string, dailyTargetMl?: number) => void;
   logWeight: (kg: number) => void;
+  addWeightLog: (log: WeightLog) => void;
+  setWeightLogs: (logs: WeightLog[]) => void;
   setWeightUnit: (unit: WeightUnit) => void;
   toggleSymptom: (symptom: string) => void;
   toggleVitamin: (vitamin: string) => void;
@@ -44,6 +67,14 @@ interface TrackingState {
   addMealLog: (log: MealLog) => void;
   removeMealLog: (id: string) => void;
   addKickLog: (log: KickLog) => void;
+  addGlucoseLog: (log: GlucoseLog) => void;
+  removeGlucoseLog: (id: string) => void;
+  setGlucoseLogs: (logs: GlucoseLog[]) => void;
+  addBloodPressureLog: (log: BloodPressureLog) => void;
+  removeBloodPressureLog: (id: string) => void;
+  setBloodPressureLogs: (logs: BloodPressureLog[]) => void;
+  setActivePostMealTimer: (timer: ActivePostMealTimer | null) => void;
+  clearActivePregnancyLogs: () => void;
   resetDaily: () => void;
   checkAndResetIfNewDay: () => void;
 }
@@ -85,6 +116,10 @@ export const useTrackingStore = create<TrackingState>()(
       mealLogs: [],
       kickLogs: [],
       hydrationLogs: [],
+      weightLogs: [],
+      glucoseLogs: [],
+      bloodPressureLogs: [],
+      activePostMealTimer: null,
 
       logCalories: (amount) =>
         set((state) => ({ todayCalories: state.todayCalories + amount })),
@@ -105,6 +140,17 @@ export const useTrackingStore = create<TrackingState>()(
       },
 
       logWeight: (kg) => set({ todayWeight: kg }),
+
+      addWeightLog: (log) =>
+        set((state) => ({
+          todayWeight: log.weight_kg,
+          weightLogs: prepend(log, state.weightLogs.filter((w) => w.id !== log.id)),
+        })),
+
+      setWeightLogs: (logs) =>
+        set({
+          weightLogs: logs.slice(0, MAX_LOGS),
+        }),
 
       setWeightUnit: (weightUnit) => set({ weightUnit }),
 
@@ -208,6 +254,56 @@ export const useTrackingStore = create<TrackingState>()(
         set((state) => ({
           kickLogs: prepend(log, state.kickLogs),
         })),
+
+      addGlucoseLog: (log) =>
+        set((state) => ({
+          glucoseLogs: prepend(log, state.glucoseLogs.filter((g) => g.id !== log.id)),
+        })),
+
+      removeGlucoseLog: (id) =>
+        set((state) => ({
+          glucoseLogs: state.glucoseLogs.filter((g) => g.id !== id),
+        })),
+
+      setGlucoseLogs: (logs) =>
+        set({
+          glucoseLogs: logs.slice(0, MAX_LOGS),
+        }),
+
+      addBloodPressureLog: (log) =>
+        set((state) => ({
+          bloodPressureLogs: prepend(log, state.bloodPressureLogs.filter((b) => b.id !== log.id)),
+        })),
+
+      removeBloodPressureLog: (id) =>
+        set((state) => ({
+          bloodPressureLogs: state.bloodPressureLogs.filter((b) => b.id !== id),
+        })),
+
+      setBloodPressureLogs: (logs) =>
+        set({
+          bloodPressureLogs: logs.slice(0, MAX_LOGS),
+        }),
+
+      setActivePostMealTimer: (activePostMealTimer) => set({ activePostMealTimer }),
+
+      clearActivePregnancyLogs: () =>
+        set({
+          todayCalories: 0,
+          todayWater: 0,
+          todayWeight: null,
+          todaySymptoms: [],
+          vitaminsTaken: [],
+          symptomLogs: [],
+          mealLogs: [],
+          kickLogs: [],
+          hydrationLogs: [],
+          weightLogs: [],
+          glucoseLogs: [],
+          bloodPressureLogs: [],
+          activePostMealTimer: null,
+          lastResetDate: getToday(),
+        }),
 
       resetDaily: () => {
         const state = get();

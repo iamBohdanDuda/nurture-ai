@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 export const NOTIFICATION_CATEGORIES = {
   medication: 'NAI_MEDICATION',
   hydration: 'NAI_HYDRATION',
+  glucose: 'NAI_GLUCOSE',
 } as const;
 
 // Local-only V1: everything is scheduled and cancelled on the device.
@@ -20,6 +21,7 @@ Notifications.setNotificationHandler({
 const CHANNELS = [
   { id: 'pills', name: 'Pill & vitamin reminders', importance: Notifications.AndroidImportance.HIGH },
   { id: 'hydration', name: 'Hydration nudges', importance: Notifications.AndroidImportance.DEFAULT },
+  { id: 'glucose', name: 'Post-meal glucose timer', importance: Notifications.AndroidImportance.HIGH },
   { id: 'insights', name: 'Weekly insights', importance: Notifications.AndroidImportance.DEFAULT },
 ] as const;
 
@@ -53,6 +55,13 @@ export async function prepareNotifications(): Promise<void> {
       {
         identifier: 'WATER_250',
         buttonTitle: '+250 ml water',
+        options: { opensAppToForeground: true },
+      },
+    ]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORIES.glucose, [
+      {
+        identifier: 'LOG_GLUCOSE',
+        buttonTitle: 'Log glucose',
         options: { opensAppToForeground: true },
       },
     ]);

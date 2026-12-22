@@ -1,4 +1,11 @@
 import { type Session } from '@supabase/supabase-js';
+import {
+  type DatingSource,
+  type GlucoseUnit,
+  type MultiplesType,
+  type PregnancyStatus,
+  type SizeDisplayMode,
+} from './database';
 
 // Re-export database types
 export type {
@@ -8,6 +15,15 @@ export type {
   ReminderScheduleKind,
   NotificationPreferences,
   HabitProposal,
+  DatingSource,
+  GlucoseLog,
+  BloodPressureLog,
+  ArchivedPregnancy,
+  GlucoseContext,
+  GlucoseUnit,
+  PregnancyStatus,
+  MultiplesType,
+  SizeDisplayMode,
 } from './database';
 
 // Navigation
@@ -23,6 +39,7 @@ export type RootStackParamList = {
   '(modals)/pregnancy-card': undefined;
   '(modals)/settings': undefined;
   '(modals)/reminders': undefined;
+  '(modals)/doctor-report': undefined;
 };
 
 // Auth
@@ -39,8 +56,19 @@ export interface OnboardingData {
   firstName: string;
   pregnancyStartDate: Date | null;
   dueDate: Date | null;
+  datingSource: DatingSource;
+  obLockEnabled: boolean;
+  ultrasoundDate: Date | null;
+  ultrasoundGaWeeks: number;
+  ultrasoundGaDays: number;
+  babyCount: 1 | 2 | 3;
+  babyLabels: string[];
+  multiplesType: MultiplesType | null;
   dietaryPreferences: string[];
   healthConditions: string[];
+  prePregnancyWeightKg: number | null;
+  heightCm: number | null;
+  glucoseUnit: GlucoseUnit;
   bloodType?: string;
   emergencyContact?: string;
 }
@@ -70,8 +98,10 @@ export interface ChatMessageUI {
 export interface PregnancyWeekInfo {
   week: number;
   fruitName: string;
+  comparisonName: string;
   babyLength: string;
   babyWeight: string;
+  lengthBasis: 'crl' | 'chl';
   description: string;
 }
 

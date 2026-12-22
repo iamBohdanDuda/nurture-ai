@@ -7,6 +7,7 @@ import {
   isWithinQuietHours,
   MANAGED_PREFIX,
   notificationContent,
+  schedulePostMealGlucoseTimer,
   suppressNotificationsToday,
   syncScheduledNotifications,
   type SchedulingPreferences,
@@ -212,6 +213,34 @@ describe('notificationScheduler', () => {
         trigger: expect.objectContaining({ type: 'date', date: expect.any(Date) }),
       })
     );
+  });
+
+  it('clears stale entries without scheduling when permission is denied', async () => {
+    const getAll = Notifications.getAllScheduledNotificationsAsync as jest.Mock;
+    const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
+    const cancel = Notifications.cancelScheduledNotificationAsync as jest.Mock;
+    getAll.mockResolvedValueOnce([
+      { identifier: `${MANAGED_PREFIX}old:2026-12-02:08:00`, content: { data: {} } },
+    ]);
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied' });
+    schedule.mockClear();
+    cancel.mockClear();
+
+    await expect(
+      syncScheduledNotifications([reminder({})], preferences, { now: NOW, utcOffsetMinutes: OFFSET })
+    ).resolves.toBe(0);
+
+    expect(schedule).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledWith(`${MANAGED_PREFIX}old:2026-12-02:08:00`);
+  });
+
+  it('rejects the post-meal timer when permission is denied', async () => {
+    const schedule = Notifications.scheduleNotificationAsync as jest.Mock;
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied' });
+    schedule.mockClear();
+
+    await expect(schedulePostMealGlucoseTimer(60, 'Lunch', NOW)).rejects.toThrow(/permission/i);
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it('routes Android notifications to the reminder category channel', async () => {

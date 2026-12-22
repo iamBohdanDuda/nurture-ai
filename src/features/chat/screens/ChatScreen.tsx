@@ -214,7 +214,7 @@ export function ChatScreen() {
           <HeartIcon size={40} color={theme.colors.primary} weight="fill" />
         </Box>
         <Text variant="h2" textAlign="center" color="textPrimary">
-          How can I support you, Mama?
+          How can I support you today?
         </Text>
         <Text
           variant="bodySmall"

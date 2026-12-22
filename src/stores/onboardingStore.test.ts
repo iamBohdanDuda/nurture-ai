@@ -14,9 +14,9 @@ describe('onboardingStore and subscriptionStore', () => {
     useOnboardingStore.getState().prevStep();
     expect(useOnboardingStore.getState().currentStep).toBe(0);
     for (let index = 0; index < 8; index += 1) useOnboardingStore.getState().nextStep();
-    expect(useOnboardingStore.getState().currentStep).toBe(4);
+    expect(useOnboardingStore.getState().currentStep).toBe(5);
     useOnboardingStore.getState().prevStep();
-    expect(useOnboardingStore.getState().currentStep).toBe(3);
+    expect(useOnboardingStore.getState().currentStep).toBe(4);
     useOnboardingStore.getState().goToStep(1);
     expect(useOnboardingStore.getState().currentStep).toBe(1);
   });
@@ -38,10 +38,10 @@ describe('onboardingStore and subscriptionStore', () => {
     expect(useOnboardingStore.getState().isComplete).toBe(true);
     useOnboardingStore.getState().reset();
     expect(useOnboardingStore.getState()).toMatchObject({
-      currentStep: 0, totalSteps: 5, isComplete: false,
+      currentStep: 0, totalSteps: 6, isComplete: false,
       data: {
-        firstName: '', pregnancyStartDate: null, dueDate: null, dietaryPreferences: [],
-        healthConditions: [], bloodType: '', emergencyContact: '',
+        firstName: '', pregnancyStartDate: null, dueDate: null, babyCount: 1,
+        dietaryPreferences: [], healthConditions: [], bloodType: '', emergencyContact: '',
       },
     });
   });

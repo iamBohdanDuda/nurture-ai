@@ -35,6 +35,11 @@ async function handleNotificationAction(action: string, data: Record<string, unk
     return;
   }
 
+  if (action === 'LOG_GLUCOSE') {
+    router.push('/(tabs)/track?tab=glucose' as never);
+    return;
+  }
+
   if (typeof data.url === 'string') router.push(data.url as never);
 }
 

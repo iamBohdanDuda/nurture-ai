@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { VitaminChecklist } from './VitaminChecklist';
 import { trackingService } from '../services/trackingService';
@@ -77,6 +77,14 @@ describe('VitaminChecklist', () => {
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Not saved', expect.any(String)));
     expect(useTrackingStore.getState().vitaminsTaken).not.toContain('iron');
+  });
+
+  it('keeps the row fill opaque so the swipe actions stay hidden until swiped', async () => {
+    const screen = await renderWithProviders(<VitaminChecklist />);
+    // The row container is the direct parent of the vitamin name text
+    const row = screen.getByText('Prenatal Multivitamin').parent;
+
+    expect(StyleSheet.flatten(row?.props.style).backgroundColor).toBe('#FFFFFF');
   });
 
   it('does not sync a vitamin that is being unticked', async () => {

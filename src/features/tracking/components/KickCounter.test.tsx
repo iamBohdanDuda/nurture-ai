@@ -13,7 +13,7 @@ jest.mock('../services/trackingService', () => ({
 const saveKick = trackingService.logKickSession as jest.Mock;
 const savedKick = {
   id: 'kick-1', user_id: 'user-1', kick_count: 2, duration_seconds: 3,
-  pregnancy_week: 20, notes: null, logged_at: '2026-11-29T12:00:03.000Z',
+  pregnancy_week: 20, baby_label: 'Baby', session_id: null, notes: null, logged_at: '2026-11-29T12:00:03.000Z',
 };
 
 describe('KickCounter', () => {
@@ -45,10 +45,54 @@ describe('KickCounter', () => {
     await fireEvent.press(screen.getByText('TAP TO COUNT'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save Session' }));
 
-    await waitFor(() => expect(saveKick).toHaveBeenCalledWith('user-1', 2, expect.any(Number), 21));
+    await waitFor(() =>
+      expect(saveKick).toHaveBeenCalledWith('user-1', 2, expect.any(Number), 21, undefined, {
+        babyLabel: 'Baby',
+        sessionId: null,
+      })
+    );
     expect(useTrackingStore.getState().kickLogs).toEqual([savedKick]);
     expect(await screen.findByText(/2 Kicks in/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save Session' })).toBeNull();
+  });
+
+  it('tracks and saves separate counts for Baby A and Baby B in a twin pregnancy', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'user-1',
+        pregnancy_start_date: '2026-07-05',
+        baby_count: 2,
+        baby_labels: ['Baby A', 'Baby B'],
+      } as never,
+    });
+    saveKick.mockImplementation(
+      async (_userId: string, count: number, dur: number, week: number, _notes: unknown, opts: { babyLabel: string; sessionId: string }) => ({
+        id: `kick-${opts.babyLabel}`,
+        user_id: 'user-1',
+        kick_count: count,
+        duration_seconds: dur,
+        pregnancy_week: week,
+        baby_label: opts.babyLabel,
+        session_id: opts.sessionId,
+        notes: null,
+        logged_at: '2026-11-29T12:00:03.000Z',
+      })
+    );
+
+    const screen = await renderWithProviders(<KickCounter />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Record kick for Baby A' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Record kick for Baby A' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Select Baby B/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Record kick for Baby B' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Session' }));
+
+    await waitFor(() => expect(saveKick).toHaveBeenCalledTimes(2));
+    expect(saveKick.mock.calls[0][1]).toBe(2);
+    expect(saveKick.mock.calls[0][5].babyLabel).toBe('Baby A');
+    expect(saveKick.mock.calls[1][1]).toBe(1);
+    expect(saveKick.mock.calls[1][5].babyLabel).toBe('Baby B');
+    expect(saveKick.mock.calls[0][5].sessionId).toBeTruthy();
+    expect(saveKick.mock.calls[0][5].sessionId).toBe(saveKick.mock.calls[1][5].sessionId);
   });
 
   it('retains the session for retry when persistence fails', async () => {

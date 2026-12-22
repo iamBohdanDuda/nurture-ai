@@ -7,10 +7,11 @@ import { useTrackingStore } from '@/stores/trackingStore';
 import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
 
 jest.mock('../services/trackingService', () => ({
-  trackingService: { logWeight: jest.fn() },
+  trackingService: { logWeight: jest.fn(), listWeightLogs: jest.fn() },
 }));
 
 const logWeight = trackingService.logWeight as jest.Mock;
+const listWeightLogs = trackingService.listWeightLogs as jest.Mock;
 
 describe('WeightLogger', () => {
   beforeEach(() => {
@@ -23,7 +24,16 @@ describe('WeightLogger', () => {
       user: { id: 'user-1', pregnancy_start_date: '2026-07-05' } as never,
     });
     logWeight.mockReset();
-    logWeight.mockResolvedValue({ id: 'weight-1' });
+    listWeightLogs.mockReset();
+    listWeightLogs.mockResolvedValue([]);
+    logWeight.mockImplementation(async (_u: string, kg: number, week: number) => ({
+      id: 'weight-1',
+      user_id: 'user-1',
+      weight_kg: kg,
+      pregnancy_week: week,
+      notes: null,
+      logged_at: '2026-11-29T12:00:00.000Z',
+    }));
   });
 
   it('saves the weight with the pregnancy week and shows it for today', async () => {

@@ -91,12 +91,15 @@ describe('typography tokens', () => {
       expect('fontWeight' in token).toBe(false);
     }
 
-    for (const shared of [inputTextStyle, tabBarLabelStyle]) {
-      expect(shared.fontSize).toBeGreaterThanOrEqual(MIN_FONT_SIZE);
-      expect(shared.lineHeight).toBeGreaterThanOrEqual(shared.fontSize as number);
-      expect(shared.fontFamily).toMatch(/^Inter_/);
-      expect(shared.fontWeight).toBeUndefined();
-    }
+    expect(inputTextStyle.fontSize).toBeGreaterThanOrEqual(MIN_FONT_SIZE);
+    expect(inputTextStyle.lineHeight).toBeUndefined();
+    expect(inputTextStyle.fontFamily).toMatch(/^Inter_/);
+    expect(inputTextStyle.fontWeight).toBeUndefined();
+
+    expect(tabBarLabelStyle.fontSize).toBeGreaterThanOrEqual(MIN_FONT_SIZE);
+    expect(tabBarLabelStyle.lineHeight).toBeGreaterThanOrEqual(tabBarLabelStyle.fontSize as number);
+    expect(tabBarLabelStyle.fontFamily).toMatch(/^Inter_/);
+    expect(tabBarLabelStyle.fontWeight).toBeUndefined();
   });
 });
 

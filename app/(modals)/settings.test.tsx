@@ -35,6 +35,24 @@ const testUser = {
   email: 'parent@example.com',
   first_name: 'Alex',
   pregnancy_start_date: '2026-01-01',
+  dating_source: 'lmp' as const,
+  locked_due_date: null,
+  ultrasound_date: null,
+  ultrasound_ga_days: null,
+  ob_lock_enabled: false,
+  still_waiting_confirmed_at: null,
+  baby_count: 1,
+  baby_labels: ['Baby'],
+  multiples_type: null,
+  pregnancy_status: 'active' as const,
+  pregnancy_status_changed_at: null,
+  size_display_mode: 'clinical' as const,
+  health_conditions: [] as string[],
+  dietary_preferences: [] as string[],
+  pre_pregnancy_weight_kg: null,
+  height_cm: null,
+  glucose_unit: 'mg/dL' as const,
+  glucose_targets: null,
   blood_type: null,
   emergency_contact: null,
   subscription_tier: 'free' as const,
@@ -57,6 +75,9 @@ const EXPORT_DATA: Record<string, unknown> = {
   vitamin_logs: [],
   weight_logs: [],
   kick_logs: [],
+  glucose_logs: [],
+  blood_pressure_logs: [],
+  archived_pregnancies: [],
   reminders: [{ id: 'rem-1', title: 'Prenatal' }],
   notification_preferences: { daily_water_goal_ml: 2500 },
   habit_proposals: [{ id: 'prop-1', title: 'Hydration nudge' }],
@@ -67,6 +88,7 @@ function tableQuery(table: string) {
   const query = {
     select: () => query,
     eq: () => query,
+    order: () => query,
     maybeSingle: async () => result,
     then: (resolve: (value: typeof result) => unknown, reject?: (reason: unknown) => unknown) =>
       Promise.resolve(result).then(resolve, reject),
@@ -181,5 +203,37 @@ describe('SettingsScreen biometric security toggle', () => {
     expect(payload.reminders).toEqual([{ id: 'rem-1', title: 'Prenatal' }]);
     expect(payload.notification_preferences).toEqual({ daily_water_goal_ml: 2500 });
     expect(payload.habit_proposals).toEqual([{ id: 'prop-1', title: 'Hydration nudge' }]);
+  });
+
+  it('displays OB-Lock ultrasound details and saves updated dating preferences', async () => {
+    const lockedUser = {
+      ...testUser,
+      dating_source: 'ultrasound' as const,
+      locked_due_date: '2026-09-11',
+      ultrasound_date: '2026-03-01',
+      ultrasound_ga_days: 86,
+      ob_lock_enabled: true,
+    };
+    useAuthStore.setState({ user: lockedUser, isAuthenticated: true });
+    mockAuthService.updateUserProfile.mockResolvedValueOnce(lockedUser);
+
+    const screen = await renderWithProviders(<SettingsScreen />);
+    expect(screen.getByText('OB-Locked (Ultrasound)')).toBeTruthy();
+    expect(screen.getByText('Mar 1, 2026 at 12+2')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Update Due Date / OB-Lock' }));
+    expect(await screen.findByText('Due Date & OB-Lock')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(mockAuthService.updateUserProfile).toHaveBeenCalledWith('user-1', {
+        pregnancy_start_date: '2025-12-05',
+        dating_source: 'ultrasound',
+        locked_due_date: '2026-09-11',
+        ultrasound_date: '2026-03-01',
+        ultrasound_ga_days: 86,
+        ob_lock_enabled: true,
+      })
+    );
   });
 });

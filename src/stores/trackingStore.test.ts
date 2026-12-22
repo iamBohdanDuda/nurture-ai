@@ -37,6 +37,8 @@ const kickLog = (id: string): KickLog => ({
   kick_count: 10,
   duration_seconds: 600,
   pregnancy_week: 12,
+  baby_label: 'Baby',
+  session_id: null,
   notes: null,
   logged_at: NOW.toISOString(),
 });

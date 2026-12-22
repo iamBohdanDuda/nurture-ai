@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import { HomeScreen } from './HomeScreen';
+import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { reminderService } from '@/features/notifications/services/reminderService';
 import { useAuthStore } from '@/stores/authStore';
@@ -10,6 +11,10 @@ import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUt
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
+}));
+
+jest.mock('@/features/auth/services/authService', () => ({
+  authService: { updateUserProfile: jest.fn() },
 }));
 
 jest.mock('@/features/tracking/services/trackingService', () => ({
@@ -113,5 +118,43 @@ describe('HomeScreen vitamin card', () => {
       pathname: '/(tabs)/track',
       params: expect.objectContaining({ tab: 'weight', focus: expect.any(String) }),
     });
+  });
+
+  it('shows calm waiting mode with OB-Lock badge at 41+2 and saves still-waiting confirmation', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 5, 10, 12, 0, 0));
+    const updateUserProfile = authService.updateUserProfile as jest.Mock;
+    const waitingUser = {
+      id: 'user-1',
+      first_name: 'Alex',
+      pregnancy_start_date: '2025-08-25',
+      dating_source: 'doctor_edd',
+      locked_due_date: '2026-06-01',
+      ob_lock_enabled: true,
+      still_waiting_confirmed_at: null,
+    };
+    updateUserProfile.mockResolvedValue({
+      ...waitingUser,
+      still_waiting_confirmed_at: '2026-06-10T10:00:00.000Z',
+    });
+    useAuthStore.setState({ user: waitingUser as never });
+
+    const screen = await renderWithProviders(<HomeScreen />);
+
+    expect(screen.getByText('Week 41+2')).toBeTruthy();
+    expect(screen.getByText('OB-LOCKED')).toBeTruthy();
+    expect(screen.getByText('Waiting calmly for baby')).toBeTruthy();
+    expect(screen.getByText('+9d past EDD · Waiting')).toBeTruthy();
+    expect(screen.queryByText(/welcome, baby/i)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: "No, baby hasn't arrived yet" }));
+
+    await waitFor(() =>
+      expect(updateUserProfile).toHaveBeenCalledWith('user-1', {
+        still_waiting_confirmed_at: expect.any(String),
+      })
+    );
+    expect(await screen.findByText(/we are right here waiting with you/i)).toBeTruthy();
+    jest.useRealTimers();
   });
 });

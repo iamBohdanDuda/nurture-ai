@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { format } from 'date-fns';
 import { Alert, Modal, Platform, ScrollView, Share, StyleSheet, Switch, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +22,11 @@ import { CloseButton } from '@/components/layout/CloseButton';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { CalendarPicker } from '@/components/ui/CalendarPicker';
+import {
+  DatingMethodSelector,
+  buildDatingPayload,
+  type DatingMethodValue,
+} from '@/components/pregnancy/DatingMethodSelector';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -32,7 +35,11 @@ import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/authService';
 import { biometricAuthService, type BiometricStatus } from '@/features/auth/services/biometricAuthService';
-import { formatDate } from '@/utils/date';
+import { trackingService } from '@/features/tracking/services/trackingService';
+import { cancelAllScheduledNotifications } from '@/config/notifications';
+import { defaultBabyLabels, formatDate, formatGaDays, toLocalCalendarDate } from '@/utils/date';
+import { HEALTH_CONDITIONS } from '@/utils/pregnancy';
+import { type ArchivedPregnancy, type GlucoseUnit, type MultiplesType, type SizeDisplayMode } from '@/types/database';
 import { type Theme } from '@/theme/theme';
 
 export default function SettingsScreen() {
@@ -43,17 +50,48 @@ export default function SettingsScreen() {
   const tier = useSubscriptionStore((s) => s.tier);
   const weightUnit = useTrackingStore((s) => s.weightUnit);
   const setWeightUnit = useTrackingStore((s) => s.setWeightUnit);
-  const { currentWeek, dueDate } = usePregnancyWeek();
+  const clearActivePregnancyLogs = useTrackingStore((s) => s.clearActivePregnancyLogs);
+  const {
+    gestationalLabel,
+    dueDate,
+    datingSource,
+    isObLocked,
+    isWaitingMode,
+    stillWaitingConfirmedAt,
+    babyCount,
+    multiplesType,
+    sizeDisplayMode,
+    isPausedLoss,
+  } = usePregnancyWeek();
   const { signOut, deleteAccount } = useAuth();
+  const [archivedPregnancies, setArchivedPregnancies] = useState<ArchivedPregnancy[]>([]);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [preWeightDraft, setPreWeightDraft] = useState(
+    user?.pre_pregnancy_weight_kg ? String(user.pre_pregnancy_weight_kg) : ''
+  );
+  const [heightDraft, setHeightDraft] = useState(user?.height_cm ? String(user.height_cm) : '');
+  const [isSavingBaseline, setIsSavingBaseline] = useState(false);
 
   const [firstName, setFirstName] = useState(user?.first_name ?? '');
   const [isEditingName, setIsEditingName] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
 
-  // Calendar picker state
+  const buildDatingValueFromUser = (): DatingMethodValue => {
+    const gaTotal = user?.ultrasound_ga_days ?? 56;
+    return {
+      datingSource: user?.dating_source ?? 'lmp',
+      obLockEnabled: Boolean(user?.ob_lock_enabled),
+      pregnancyStartDate: toLocalCalendarDate(user?.pregnancy_start_date) ?? new Date(),
+      dueDate: toLocalCalendarDate(user?.locked_due_date) ?? dueDate,
+      ultrasoundDate: toLocalCalendarDate(user?.ultrasound_date),
+      ultrasoundGaWeeks: Math.floor(gaTotal / 7),
+      ultrasoundGaDays: gaTotal % 7,
+    };
+  };
+
+  // OB-Lock & dating picker state
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const initialStartDate = user?.pregnancy_start_date ? new Date(user.pregnancy_start_date) : new Date();
-  const [selectedDate, setSelectedDate] = useState<Date>(initialStartDate);
+  const [datingDraft, setDatingDraft] = useState<DatingMethodValue>(buildDatingValueFromUser);
   const [isSavingDate, setIsSavingDate] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -83,6 +121,174 @@ export default function SettingsScreen() {
       active = false;
     };
   }, [user?.email]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    trackingService
+      .listArchivedPregnancies(user.id)
+      .then((rows) => {
+        if (active) setArchivedPregnancies(rows);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const handleUpdateProfileField = async (updates: Parameters<typeof authService.updateUserProfile>[1]) => {
+    if (!user?.id) return;
+    try {
+      const updated = await authService.updateUserProfile(user.id, updates);
+      setUser(updated);
+    } catch (err: any) {
+      Alert.alert('Not saved', err?.message ?? 'Could not update setting right now.');
+    }
+  };
+
+  const handleSetBabyCount = async (count: 1 | 2 | 3) => {
+    const nextType: MultiplesType | null =
+      count === 1 ? null : count === 3 ? 'triplets_unspecified' : multiplesType ?? 'unknown';
+    await handleUpdateProfileField({
+      baby_count: count,
+      baby_labels: defaultBabyLabels(count),
+      multiples_type: nextType,
+    });
+  };
+
+  const handleToggleCondition = async (condition: string) => {
+    const current = user?.health_conditions ?? [];
+    const next = current.includes(condition)
+      ? current.filter((c) => c !== condition)
+      : [...current, condition];
+    await handleUpdateProfileField({ health_conditions: next });
+  };
+
+  const handleSaveBaseline = async () => {
+    const w = parseFloat(preWeightDraft);
+    const h = parseFloat(heightDraft);
+    setIsSavingBaseline(true);
+    await handleUpdateProfileField({
+      pre_pregnancy_weight_kg: Number.isFinite(w) && w >= 25 && w <= 350 ? w : null,
+      height_cm: Number.isFinite(h) && h >= 100 && h <= 230 ? h : null,
+    });
+    setIsSavingBaseline(false);
+  };
+
+  const handlePauseForLoss = () => {
+    if (!user?.id) return;
+    Alert.alert(
+      'Pause after pregnancy loss',
+      'All prenatal notifications, baby-size cards, and countdowns will stop immediately. This pregnancy will be saved in your Previous Pregnancies history so you can export it or delete it anytime. Your account remains active.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pause & Archive',
+          onPress: async () => {
+            try {
+              setIsUpdatingStatus(true);
+              const snapshot = await trackingService.buildPregnancySnapshot(user.id);
+              const archived = await trackingService.archivePregnancy(user.id, {
+                label: `Pregnancy (${formatDate(user.pregnancy_start_date, 'MMM yyyy')})`,
+                status: 'paused_loss',
+                pregnancy_start_date: user.pregnancy_start_date,
+                due_date: user.locked_due_date ?? (dueDate ? dueDate.toISOString().slice(0, 10) : null),
+                baby_count: babyCount,
+                baby_labels: user.baby_labels ?? defaultBabyLabels(babyCount),
+                multiples_type: multiplesType,
+                health_conditions: user.health_conditions ?? [],
+                dietary_preferences: user.dietary_preferences ?? [],
+                snapshot,
+              });
+              const updated = await authService.updateUserProfile(user.id, {
+                pregnancy_status: 'paused_loss',
+                pregnancy_status_changed_at: new Date().toISOString(),
+              });
+              await cancelAllScheduledNotifications().catch(() => {});
+              setArchivedPregnancies((prev) => [archived, ...prev]);
+              setUser(updated);
+            } catch (err: any) {
+              Alert.alert('Could not pause', err?.message ?? 'Please try again.');
+            } finally {
+              setIsUpdatingStatus(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleStartNewPregnancy = () => {
+    if (!user?.id) return;
+    Alert.alert(
+      'Start a new pregnancy',
+      'This will reset active tracking logs for a fresh timeline. Your archived pregnancies stay in your history below.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Start Fresh',
+          onPress: async () => {
+            try {
+              setIsUpdatingStatus(true);
+              await trackingService.deleteActivePregnancyLogs(user.id);
+              clearActivePregnancyLogs();
+              const today = new Date().toISOString().slice(0, 10);
+              const updated = await authService.updateUserProfile(user.id, {
+                pregnancy_status: 'active',
+                pregnancy_status_changed_at: new Date().toISOString(),
+                pregnancy_start_date: today,
+                dating_source: 'lmp',
+                locked_due_date: null,
+                ultrasound_date: null,
+                ultrasound_ga_days: null,
+                ob_lock_enabled: false,
+                still_waiting_confirmed_at: null,
+              });
+              setUser(updated);
+            } catch (err: any) {
+              Alert.alert('Could not start new journey', err?.message ?? 'Please try again.');
+            } finally {
+              setIsUpdatingStatus(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleExportArchive = async (item: ArchivedPregnancy) => {
+    try {
+      await Share.share({
+        title: `${item.label} Export`,
+        message: JSON.stringify(item, null, 2),
+      });
+    } catch (err: any) {
+      Alert.alert('Export Failed', err?.message ?? 'Could not export archived pregnancy.');
+    }
+  };
+
+  const handleDeleteArchive = (item: ArchivedPregnancy) => {
+    if (!user?.id) return;
+    Alert.alert(
+      'Delete previous pregnancy',
+      `Permanently remove "${item.label}" from your history? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await trackingService.deleteArchivedPregnancy(user.id, item.id);
+              setArchivedPregnancies((prev) => prev.filter((row) => row.id !== item.id));
+            } catch (err: any) {
+              Alert.alert('Not deleted', err?.message ?? 'Could not delete archived pregnancy.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleToggleBiometrics = async (nextValue: boolean) => {
     if (!nextValue) {
@@ -160,6 +366,9 @@ export default function SettingsScreen() {
         vitaminsRes,
         weightRes,
         kicksRes,
+        glucoseRes,
+        bloodPressureRes,
+        archivedRes,
         remindersRes,
         notificationPreferencesRes,
         habitProposalsRes,
@@ -174,6 +383,9 @@ export default function SettingsScreen() {
         supabase.from('vitamin_logs').select('*').eq('user_id', userId),
         supabase.from('weight_logs').select('*').eq('user_id', userId),
         supabase.from('kick_logs').select('*').eq('user_id', userId),
+        supabase.from('glucose_logs').select('*').eq('user_id', userId),
+        supabase.from('blood_pressure_logs').select('*').eq('user_id', userId),
+        supabase.from('archived_pregnancies').select('*').eq('user_id', userId),
         supabase.from('reminders').select('*').eq('user_id', userId),
         supabase.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
         supabase.from('habit_proposals').select('*').eq('user_id', userId),
@@ -192,7 +404,10 @@ export default function SettingsScreen() {
           vitamins: vitaminsRes.data ?? [],
           weight: weightRes.data ?? [],
           kicks: kicksRes.data ?? [],
+          glucose: glucoseRes.data ?? [],
+          blood_pressure: bloodPressureRes.data ?? [],
         },
+        archived_pregnancies: archivedRes.data ?? [],
         reminders: remindersRes.data ?? [],
         notification_preferences: notificationPreferencesRes.data ?? null,
         habit_proposals: habitProposalsRes.data ?? [],
@@ -254,23 +469,44 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleOpenDatePicker = () => {
+    setDatingDraft(buildDatingValueFromUser());
+    setShowDatePicker(true);
+  };
+
   const handleSaveStartDate = async () => {
     if (!user?.id) return;
+    const payload = buildDatingPayload(datingDraft);
+    if (!payload) {
+      Alert.alert('Select a date', 'Please choose a valid date before saving.');
+      return;
+    }
     try {
       setIsSavingDate(true);
-      const formattedDate = format(selectedDate, 'yyyy-MM-dd');
-      const updated = await authService.updateUserProfile(user.id, {
-        pregnancy_start_date: formattedDate,
-      });
+      const updated = await authService.updateUserProfile(user.id, payload);
       setUser(updated);
       setShowDatePicker(false);
-      Alert.alert('Success', 'Pregnancy start date updated! Your due date and week progress have been recalculated.');
+      Alert.alert(
+        'Saved',
+        payload.ob_lock_enabled
+          ? 'Your doctor-confirmed due date is now locked (OB-Lock). Your timeline has been updated.'
+          : 'Pregnancy dating updated! Your due date and week progress have been recalculated.'
+      );
     } catch (err: any) {
       Alert.alert('Error', err.message ?? 'Failed to update pregnancy date');
     } finally {
       setIsSavingDate(false);
     }
   };
+
+  const datingBadgeLabel =
+    datingSource === 'doctor_edd'
+      ? 'OB-Locked (Doctor EDD)'
+      : datingSource === 'ultrasound'
+      ? isObLocked
+        ? 'OB-Locked (Ultrasound)'
+        : 'Ultrasound Scan'
+      : 'Last Period (LMP)';
 
   return (
     <Screen scrollable={false} padded={false} safeTop={false} backgroundColor="mainBackground">
@@ -325,40 +561,299 @@ export default function SettingsScreen() {
             borderColor="border"
           >
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">Start Date</Text>
+              <Text variant="bodySmall" color="textSecondary">Dating Method</Text>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="xs"
+                backgroundColor={isObLocked ? 'accentLight' : 'warmSurfaceSoft'}
+                borderRadius="full"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+              >
+                {isObLocked && <LockIcon size={12} color={theme.colors.accent} weight="fill" />}
+                <Text
+                  variant="caption"
+                  weight="semibold"
+                  color={isObLocked ? 'accent' : 'textPrimary'}
+                >
+                  {datingBadgeLabel}
+                </Text>
+              </Box>
+            </Box>
+            {datingSource === 'ultrasound' && user?.ultrasound_date && user?.ultrasound_ga_days != null && (
+              <>
+                <Box height={1} backgroundColor="border" />
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Text variant="bodySmall" color="textSecondary">Ultrasound Anchor</Text>
+                  <Text variant="bodySmall" weight="semibold" color="textPrimary">
+                    {formatDate(user.ultrasound_date, 'MMM d, yyyy')} at {formatGaDays(user.ultrasound_ga_days)}
+                  </Text>
+                </Box>
+              </>
+            )}
+            <Box height={1} backgroundColor="border" />
+            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+              <Text variant="bodySmall" color="textSecondary">Start Date (Day 0)</Text>
               <Text variant="bodySmall" weight="semibold" color="textPrimary">
-                {user?.pregnancy_start_date ? formatDate(new Date(user.pregnancy_start_date), 'MMM d, yyyy') : 'Not set'}
+                {user?.pregnancy_start_date ? formatDate(user.pregnancy_start_date, 'MMM d, yyyy') : 'Not set'}
               </Text>
             </Box>
             <Box height={1} backgroundColor="border" />
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
               <Text variant="bodySmall" color="textSecondary">Current Stage</Text>
               <Box
-                backgroundColor="secondaryLight"
+                backgroundColor={isWaitingMode ? 'accentLight' : 'secondaryLight'}
                 borderRadius="full"
                 paddingHorizontal="s"
                 paddingVertical="xs"
               >
-                <Text variant="caption" weight="bold" color="secondary">
-                  Week {currentWeek}
+                <Text
+                  variant="caption"
+                  weight="bold"
+                  color={isWaitingMode ? 'accent' : 'secondary'}
+                >
+                  {isWaitingMode ? `Week ${gestationalLabel} · Waiting` : `Week ${gestationalLabel}`}
                 </Text>
               </Box>
             </Box>
             <Box height={1} backgroundColor="border" />
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">Estimated Due Date</Text>
+              <Text variant="bodySmall" color="textSecondary">
+                {isObLocked ? 'Confirmed Due Date' : 'Estimated Due Date'}
+              </Text>
               <Text variant="bodySmall" weight="semibold" color="primaryDark">
                 {dueDate ? formatDate(dueDate, 'MMMM d, yyyy') : '—'}
               </Text>
             </Box>
+            {isWaitingMode && stillWaitingConfirmedAt && (
+              <>
+                <Box height={1} backgroundColor="border" />
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Text variant="bodySmall" color="textSecondary">Waiting Status</Text>
+                  <Text variant="caption" weight="semibold" color="accent">
+                    Confirmed still waiting
+                  </Text>
+                </Box>
+              </>
+            )}
           </Box>
 
           <Button
-            title="Update Pregnancy Start Date"
-            onPress={() => setShowDatePicker(true)}
+            title="Update Due Date / OB-Lock"
+            onPress={handleOpenDatePicker}
             variant="outline"
             size="sm"
           />
+
+          <Box marginTop="m" gap="s">
+            <Text variant="label" color="textSecondary">Babies in this pregnancy</Text>
+            <Box flexDirection="row" gap="s">
+              {([
+                { count: 1 as const, label: 'Singleton' },
+                { count: 2 as const, label: 'Twins' },
+                { count: 3 as const, label: 'Triplets' },
+              ]).map((opt) => {
+                const selected = babyCount === opt.count;
+                return (
+                  <Touchable key={opt.count} style={{ flex: 1 }} flex={1} onPress={() => handleSetBabyCount(opt.count)}>
+                    <Box
+                      alignItems="center"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                      borderWidth={1}
+                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'primary' : 'border'}
+                    >
+                      <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
+                        {opt.label}
+                      </Text>
+                    </Box>
+                  </Touchable>
+                );
+              })}
+            </Box>
+
+            <Text variant="label" color="textSecondary" marginTop="s">Size Display Style</Text>
+            <Box flexDirection="row" gap="s">
+              {([
+                { value: 'clinical' as SizeDisplayMode, label: 'Clinical (cm / g)' },
+                { value: 'comparison' as SizeDisplayMode, label: 'Size comparison' },
+              ]).map((opt) => {
+                const selected = sizeDisplayMode === opt.value;
+                return (
+                  <Touchable
+                    key={opt.value}
+                    style={{ flex: 1 }}
+                    flex={1}
+                    onPress={() => handleUpdateProfileField({ size_display_mode: opt.value })}
+                  >
+                    <Box
+                      alignItems="center"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                      borderWidth={1}
+                      backgroundColor={selected ? 'accent' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'accent' : 'border'}
+                    >
+                      <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
+                        {opt.label}
+                      </Text>
+                    </Box>
+                  </Touchable>
+                );
+              })}
+            </Box>
+          </Box>
+        </Card>
+
+        {/* Conditions & Measurements Card */}
+        <Card variant="elevated" style={styles.card}>
+          <Text variant="h3" color="textPrimary" marginBottom="xs">
+            Health Tracking Preferences
+          </Text>
+          <Text variant="caption" color="textMuted" marginBottom="m">
+            Conditions, glucose units, and pre-pregnancy baseline for weight curves
+          </Text>
+
+          <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="m">
+            <Text variant="bodySmall" color="textPrimary">Glucose Unit</Text>
+            <Box flexDirection="row" gap="s">
+              {(['mg/dL', 'mmol/L'] as GlucoseUnit[]).map((unit) => {
+                const selected = (user?.glucose_unit ?? 'mg/dL') === unit;
+                return (
+                  <Touchable key={unit} onPress={() => handleUpdateProfileField({ glucose_unit: unit })}>
+                    <Box
+                      paddingHorizontal="m"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                      borderWidth={1}
+                      backgroundColor={selected ? 'info' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'info' : 'border'}
+                    >
+                      <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
+                        {unit}
+                      </Text>
+                    </Box>
+                  </Touchable>
+                );
+              })}
+            </Box>
+          </Box>
+
+          <Text variant="label" color="textSecondary" marginBottom="xs">Conditions Noted</Text>
+          <Box flexDirection="row" flexWrap="wrap" gap="xs" marginBottom="m">
+            {HEALTH_CONDITIONS.filter((c) => c !== 'None of the above').map((condition) => {
+              const selected = (user?.health_conditions ?? []).includes(condition);
+              return (
+                <Touchable key={condition} onPress={() => handleToggleCondition(condition)}>
+                  <Box
+                    paddingHorizontal="s"
+                    paddingVertical="xs"
+                    borderRadius="full"
+                    borderWidth={1}
+                    backgroundColor={selected ? 'primaryLight' : 'warmSurfaceSoft'}
+                    borderColor={selected ? 'primary' : 'border'}
+                  >
+                    <Text variant="caption" color={selected ? 'primaryDark' : 'textSecondary'}>
+                      {condition}
+                    </Text>
+                  </Box>
+                </Touchable>
+              );
+            })}
+          </Box>
+
+          <Box flexDirection="row" gap="s" marginBottom="s">
+            <Box flex={1}>
+              <Input
+                label="Pre-preg. weight (kg)"
+                placeholder="Optional"
+                value={preWeightDraft}
+                onChangeText={setPreWeightDraft}
+                keyboardType="decimal-pad"
+              />
+            </Box>
+            <Box flex={1}>
+              <Input
+                label="Height (cm)"
+                placeholder="Optional"
+                value={heightDraft}
+                onChangeText={setHeightDraft}
+                keyboardType="numeric"
+              />
+            </Box>
+          </Box>
+          <Button
+            title="Save Baseline"
+            onPress={handleSaveBaseline}
+            loading={isSavingBaseline}
+            variant="outline"
+            size="sm"
+          />
+        </Card>
+
+        {/* Pregnancy Status & Archive History */}
+        <Card variant="elevated" style={styles.card}>
+          <Text variant="h3" color="textPrimary" marginBottom="xs">
+            Journey Status & History
+          </Text>
+          <Text variant="caption" color="textMuted" marginBottom="m">
+            {isPausedLoss
+              ? 'Your pregnancy timeline is paused. Previous records remain exportable and deletable below.'
+              : 'Pause gently if you experience a loss, while keeping past records exportable and under your control.'}
+          </Text>
+
+          <Box gap="s" marginBottom={archivedPregnancies.length ? 'm' : undefined}>
+            {!isPausedLoss ? (
+              <Button
+                title="Pause After Pregnancy Loss"
+                onPress={handlePauseForLoss}
+                loading={isUpdatingStatus}
+                variant="outline"
+                size="sm"
+              />
+            ) : (
+              <Button
+                title="Start a New Journey"
+                onPress={handleStartNewPregnancy}
+                loading={isUpdatingStatus}
+                variant="primary"
+                size="sm"
+              />
+            )}
+          </Box>
+
+          {archivedPregnancies.length > 0 && (
+            <Box gap="s" borderTopWidth={1} borderColor="border" paddingTop="m">
+              <Text variant="label" color="textSecondary">Previous Pregnancies</Text>
+              {archivedPregnancies.map((item) => (
+                <Box
+                  key={item.id}
+                  backgroundColor="mainBackground"
+                  borderRadius="m"
+                  padding="m"
+                  borderWidth={1}
+                  borderColor="border"
+                >
+                  <Text variant="bodySmall" weight="semibold" color="textPrimary">
+                    {item.label}
+                  </Text>
+                  <Text variant="caption" color="textMuted" marginBottom="s">
+                    {item.status === 'paused_loss' ? 'Paused after loss' : 'Archived'} · Ended {formatDate(item.ended_at, 'MMM d, yyyy')}
+                  </Text>
+                  <Box flexDirection="row" gap="s">
+                    <Box flex={1}>
+                      <Button title="Export" onPress={() => handleExportArchive(item)} variant="outline" size="sm" />
+                    </Box>
+                    <Box flex={1}>
+                      <Button title="Delete" onPress={() => handleDeleteArchive(item)} variant="danger" size="sm" />
+                    </Box>
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          )}
         </Card>
 
         {/* Weight Unit Card */}
@@ -469,7 +964,7 @@ export default function SettingsScreen() {
                 <Box>
                   <Text variant="caption" color="textMuted">First Name</Text>
                   <Text variant="body" weight="semibold" color="textPrimary">
-                    {user?.first_name ?? 'Mama'}
+                    {user?.first_name?.trim() || 'Not set'}
                   </Text>
                 </Box>
                 <Touchable onPress={() => setIsEditingName(true)}>
@@ -792,19 +1287,19 @@ export default function SettingsScreen() {
 
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
               <Box>
-                <Text variant="h3" color="textPrimary">Select Start Date</Text>
-                <Text variant="caption" color="textMuted">First day of last menstrual period</Text>
+                <Text variant="h3" color="textPrimary">Due Date & OB-Lock</Text>
+                <Text variant="caption" color="textMuted">Lock a doctor-confirmed date or ultrasound scan</Text>
               </Box>
               <CloseButton
                 onPress={() => setShowDatePicker(false)}
-                accessibilityLabel="Close start date picker"
+                accessibilityLabel="Close due date and OB-Lock picker"
               />
             </Box>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <CalendarPicker
-                selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
+              <DatingMethodSelector
+                value={datingDraft}
+                onChange={setDatingDraft}
               />
 
               <Box flexDirection="row" gap="m" marginTop="l" marginBottom="m">
@@ -817,7 +1312,7 @@ export default function SettingsScreen() {
                 </Box>
                 <Box flex={1}>
                   <Button
-                    title="Save Date"
+                    title="Save"
                     onPress={handleSaveStartDate}
                     loading={isSavingDate}
                     variant="primary"

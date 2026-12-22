@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { BellIcon } from 'phosphor-react-native';
+import { BellIcon, FileTextIcon } from 'phosphor-react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '@shopify/restyle';
 import { Screen } from '@/components/layout/Screen';
@@ -9,6 +9,8 @@ import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useAuthStore } from '@/stores/authStore';
+import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
+import { hasGdmCondition, hasHypertensionCondition } from '@/utils/pregnancy';
 import { type Theme } from '@/theme/theme';
 
 import { TrackingSummaryHeader } from '../components/TrackingSummaryHeader';
@@ -19,9 +21,13 @@ import { SymptomLogger } from '../components/SymptomLogger';
 import { WeightLogger } from '../components/WeightLogger';
 import { MealScanner } from '../components/MealScanner';
 import { KickCounter } from '../components/KickCounter';
+import { GlucoseLogger } from '../components/GlucoseLogger';
+import { BloodPressureLogger } from '../components/BloodPressureLogger';
 
 const TABS = [
   { id: 'all', label: 'All' },
+  { id: 'glucose', label: 'Glucose' },
+  { id: 'bp', label: 'BP' },
   { id: 'symptoms', label: 'Symptoms' },
   { id: 'meals', label: 'Nutrition' },
   { id: 'kicks', label: 'Kicks' },
@@ -43,7 +49,10 @@ function parseTrackTab(raw?: string): TrackTab {
 export function TrackScreen() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
+  const { isPausedLoss } = usePregnancyWeek();
   const { checkAndResetIfNewDay } = useTrackingStore();
+  const prioritizeGlucose = hasGdmCondition(user?.health_conditions);
+  const prioritizeBp = hasHypertensionCondition(user?.health_conditions);
   const params = useLocalSearchParams<{ tab?: string; section?: string; focus?: string }>();
   const [selectedTab, setSelectedTab] = useState<TrackTab>(() => parseTrackTab(params.tab));
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -108,30 +117,72 @@ export function TrackScreen() {
                 Health & Wellness
               </Text>
               <Text variant="bodySmall" color="textSecondary" marginTop="xs">
-                Track daily metrics to power your AI health insights, {user?.first_name ?? 'Mama'}
+                {user?.first_name?.trim()
+                  ? `Log daily metrics to support your care, ${user.first_name.trim()}`
+                  : 'Log daily metrics and export reports for your provider'}
               </Text>
             </Box>
-            <Touchable
-              onPress={() => router.push('/(modals)/reminders')}
-              activeScale={0.9}
-              accessibilityRole="button"
-              accessibilityLabel="Reminders and insights"
-            >
-              <Box
-                width={40}
-                height={40}
-                borderRadius="full"
-                backgroundColor="surfaceElevated"
-                borderWidth={1}
-                borderColor="border"
-                alignItems="center"
-                justifyContent="center"
+            <Box flexDirection="row" gap="xs">
+              <Touchable
+                onPress={() => router.push('/(modals)/doctor-report' as any)}
+                activeScale={0.9}
+                accessibilityRole="button"
+                accessibilityLabel="Doctor report export"
               >
-                <BellIcon size={19} color={theme.colors.primary} weight="fill" />
-              </Box>
-            </Touchable>
+                <Box
+                  width={40}
+                  height={40}
+                  borderRadius="full"
+                  backgroundColor="surfaceElevated"
+                  borderWidth={1}
+                  borderColor="border"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <FileTextIcon size={19} color={theme.colors.accent} weight="fill" />
+                </Box>
+              </Touchable>
+              <Touchable
+                onPress={() => router.push('/(modals)/reminders')}
+                activeScale={0.9}
+                accessibilityRole="button"
+                accessibilityLabel="Reminders and insights"
+              >
+                <Box
+                  width={40}
+                  height={40}
+                  borderRadius="full"
+                  backgroundColor="surfaceElevated"
+                  borderWidth={1}
+                  borderColor="border"
+                  alignItems="center"
+                  justifyContent="center"
+                >
+                  <BellIcon size={19} color={theme.colors.primary} weight="fill" />
+                </Box>
+              </Touchable>
+            </Box>
           </Box>
         </Animated.View>
+
+        {isPausedLoss && (
+          <Box paddingHorizontal="m" marginBottom="m">
+            <Box
+              backgroundColor="warmSurfaceSoft"
+              borderRadius="l"
+              padding="m"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <Text variant="bodySmall" weight="semibold" color="textPrimary">
+                Your timeline is paused
+              </Text>
+              <Text variant="caption" color="textSecondary" marginTop="xs">
+                Prenatal reminders and kick targets are paused. Previous logs remain available to view or export via Doctor Report.
+              </Text>
+            </Box>
+          </Box>
+        )}
 
         {/* Daily Summary Rings */}
         <Animated.View entering={FadeInUp.duration(400).delay(150)}>
@@ -224,6 +275,18 @@ export function TrackScreen() {
             }
           }}
         >
+          {(selectedTab === 'glucose' || (selectedTab === 'all' && prioritizeGlucose)) && (
+            <Animated.View entering={FadeInUp.duration(400).delay(220)}>
+              <GlucoseLogger />
+            </Animated.View>
+          )}
+
+          {(selectedTab === 'bp' || (selectedTab === 'all' && prioritizeBp)) && (
+            <Animated.View entering={FadeInUp.duration(400).delay(235)}>
+              <BloodPressureLogger />
+            </Animated.View>
+          )}
+
           {(selectedTab === 'all' || selectedTab === 'symptoms') && (
             <Animated.View entering={FadeInUp.duration(400).delay(250)}>
               <SymptomLogger />
@@ -236,7 +299,19 @@ export function TrackScreen() {
             </Animated.View>
           )}
 
-          {(selectedTab === 'all' || selectedTab === 'kicks') && (
+          {selectedTab === 'all' && !prioritizeGlucose && (
+            <Animated.View entering={FadeInUp.duration(400).delay(350)}>
+              <GlucoseLogger />
+            </Animated.View>
+          )}
+
+          {selectedTab === 'all' && !prioritizeBp && (
+            <Animated.View entering={FadeInUp.duration(400).delay(400)}>
+              <BloodPressureLogger />
+            </Animated.View>
+          )}
+
+          {((selectedTab === 'all' && !isPausedLoss) || selectedTab === 'kicks') && (
             <Animated.View entering={FadeInUp.duration(400).delay(450)}>
               <KickCounter />
             </Animated.View>

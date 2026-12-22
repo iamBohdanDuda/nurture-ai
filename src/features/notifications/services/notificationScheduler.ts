@@ -1,15 +1,16 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { NOTIFICATION_CATEGORIES, prepareNotifications } from '@/config/notifications';
+import { NOTIFICATION_CATEGORIES, hasNotificationPermission, prepareNotifications } from '@/config/notifications';
 import { formatTimeOfDay, localDateKey, parseTimeOfDay } from './habitTrendAnalyzer';
 
 export const MANAGED_PREFIX = 'nai:reminder:';
+export const GLUCOSE_TIMER_PREFIX = 'nai:glucose-timer:';
 
 export interface SchedulingReminder {
   id: string;
   title: string;
   body: string | null;
-  reminder_type: 'medication' | 'hydration' | 'appointment';
+  reminder_type: 'medication' | 'hydration' | 'appointment' | 'glucose' | 'blood_pressure';
   is_active: boolean;
   schedule_kind: 'daily' | 'interval' | 'weekdays' | 'one_time';
   time_of_day: string | null;
@@ -32,6 +33,7 @@ export interface ScheduleOptions {
   utcOffsetMinutes?: number;
   hydrationMet?: boolean;
   lastHydrationAt?: string | null;
+  pregnancyStatus?: 'active' | 'paused_loss' | 'completed';
 }
 
 export interface PlannedNotification {
@@ -46,10 +48,12 @@ const INTERVAL_HORIZON_DAYS = 2;
 // shortcut: local notifications only cover a rolling 7-day horizon and resync on app
 // foreground. A user who does not open the app for a week stops getting nudges;
 // upgrade to remote push if that matters.
-const DEFAULT_START: Record<'medication' | 'hydration' | 'appointment', string> = {
+const DEFAULT_START: Record<SchedulingReminder['reminder_type'], string> = {
   medication: '08:00',
   hydration: '09:00',
   appointment: '09:00',
+  glucose: '08:00',
+  blood_pressure: '09:00',
 };
 
 const MEDICATION_COPY = [
@@ -257,7 +261,53 @@ export function notificationContent(reminder: SchedulingReminder, dateKey: strin
 function channelFor(reminder: SchedulingReminder): string {
   if (reminder.reminder_type === 'hydration') return 'hydration';
   if (reminder.reminder_type === 'medication') return 'pills';
+  if (reminder.reminder_type === 'glucose') return 'glucose';
   return 'insights';
+}
+
+export async function cancelPostMealGlucoseTimer(): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const timers = scheduled.filter((request) => request.identifier.startsWith(GLUCOSE_TIMER_PREFIX));
+  await Promise.all(timers.map((request) => Notifications.cancelScheduledNotificationAsync(request.identifier)));
+}
+
+export async function schedulePostMealGlucoseTimer(
+  targetMinutes: 60 | 120,
+  mealName?: string,
+  now = new Date()
+): Promise<{ identifier: string; dueAtIso: string }> {
+  await prepareNotifications();
+  if (!(await hasNotificationPermission())) {
+    throw new Error('Notification permission is required to schedule the post-meal timer.');
+  }
+  await cancelPostMealGlucoseTimer();
+  const dueAt = new Date(now.getTime() + targetMinutes * 60 * 1000);
+  const identifier = `${GLUCOSE_TIMER_PREFIX}${dueAt.getTime()}`;
+  const label = targetMinutes === 60 ? '1-hour' : '2-hour';
+
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: {
+      title: `Time for your ${label} post-meal glucose check`,
+      body: mealName
+        ? `Logged after "${mealName}". Open NurtureAI to record your reading.`
+        : 'Open NurtureAI to record your post-meal glucose reading.',
+      sound: true,
+      categoryIdentifier: NOTIFICATION_CATEGORIES.glucose,
+      data: {
+        kind: 'glucose_timer',
+        targetMinutes,
+        url: '/(tabs)/track?tab=glucose',
+      },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: dueAt,
+      channelId: Platform.OS === 'android' ? 'glucose' : undefined,
+    },
+  });
+
+  return { identifier, dueAtIso: dueAt.toISOString() };
 }
 
 export async function cancelManagedNotifications(): Promise<void> {
@@ -272,7 +322,17 @@ export async function syncScheduledNotifications(
   options: ScheduleOptions = {}
 ): Promise<number> {
   await prepareNotifications();
+  // iOS rejects scheduling without authorization, so only clear stale entries.
+  if (!(await hasNotificationPermission())) {
+    await cancelManagedNotifications();
+    return 0;
+  }
   await cancelManagedNotifications();
+  // Never fire prenatal nudges when a pregnancy has been paused after loss or completed.
+  if (options.pregnancyStatus === 'paused_loss' || options.pregnancyStatus === 'completed') {
+    await cancelPostMealGlucoseTimer();
+    return 0;
+  }
   if (!preferences.notifications_enabled) return 0;
 
   const plan = buildNotificationPlan(reminders, preferences, options);

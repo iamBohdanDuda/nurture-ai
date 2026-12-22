@@ -1,6 +1,6 @@
 export type LegalDocumentKey = 'terms' | 'privacy' | 'disclaimer' | 'licenses';
 
-export const LEGAL_POLICY_VERSION = '2026-12-04.1';
+export const LEGAL_POLICY_VERSION = '2026-12-22.2';
 
 export interface LegalSection {
   heading: string;
@@ -52,13 +52,13 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
   privacy: {
     key: 'privacy',
     title: 'Privacy Policy',
-    lastUpdated: 'December 4, 2026',
+    lastUpdated: 'December 22, 2026',
     summary:
       'How NurtureAI collects, processes, protects, and lets you export or delete your personal and pregnancy wellness data.',
     sections: [
       {
         heading: '1. Data We Collect',
-        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated gestational week/due date, blood type, and emergency contact (if provided).\n• Daily Tracking Logs: Hydration, meals and calories, symptoms and severity, vitamins, weight, and fetal kick-count sessions.\n• Reminders & Preferences: Reminder titles, times, days, hydration and calorie goals, quiet hours, and notification toggles you configure.\n• AI Interactions: Chat messages, persistent AI memory notes, meal photos submitted for nutritional analysis (photos are processed transiently and not stored as persistent image blobs), and habit suggestions generated for you.',
+        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated or doctor-confirmed (OB-Lock) due date, optional ultrasound dating scan date and gestational age, dating source preference, baby count (singleton, twins, or triplets), baby labels, optional multiples type, pregnancy status (including paused after loss), size display preference, optional health conditions and dietary preferences, optional pre-pregnancy weight and height, glucose unit and clinician-entered reference targets, optional waiting-mode confirmation timestamp, blood type, and emergency contact (if provided).\n• Daily Tracking Logs: Hydration, meals and calories/macros, symptoms and severity, vitamins, weight, fetal kick-count sessions (tagged per baby for multiples), blood glucose logs (with meal context and carbs), and blood pressure logs (with pulse, position, and associated symptoms).\n• Previous Pregnancy Archives: If you pause after a pregnancy loss, a snapshot of that pregnancy is stored in your archive history so you can export it or delete it individually.\n• Reminders & Preferences: Reminder titles, times, days, hydration and calorie goals, quiet hours, post-meal glucose timer schedules, and notification toggles you configure.\n• AI Interactions: Chat messages, persistent AI memory notes, meal photos submitted for nutritional analysis (photos are processed transiently and not stored as persistent image blobs), and habit suggestions generated for you.',
       },
       {
         heading: '2. How We Use Your Data',
@@ -81,13 +81,17 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
   disclaimer: {
     key: 'disclaimer',
     title: 'Medical & AI Disclaimer',
-    lastUpdated: 'December 2, 2026',
+    lastUpdated: 'December 22, 2026',
     summary:
       'Important safety boundaries for using NurtureAI wellness tracking, AI chat, kick counter, meal scanner, and reminders.',
     sections: [
       {
         heading: 'Not a Medical Device or Healthcare Provider',
         body: 'NurtureAI is an informational wellness companion. It is not cleared or approved by the FDA, EMA, MHRA, or any medical regulatory authority as a medical device (SaMD). It does not diagnose, treat, cure, or prevent any disease or pregnancy complication.',
+      },
+      {
+        heading: 'Due Dates, OB-Lock & Waiting-Mode Guidance',
+        body: 'Due dates, ultrasound dating conversions, and gestational age displays (including OB-Lock and weeks 40–42 waiting-mode labor-sign checklists) are educational tracking tools only. They do not replace clinical ultrasound interpretation, fetal monitoring, or individualized care and induction guidance from your OB-GYN or midwife.',
       },
       {
         heading: 'Emergency Warning',
@@ -100,6 +104,14 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       {
         heading: 'AI Meal Scanner Limitations',
         body: 'Photo-based AI nutrition and pregnancy-safety estimates cannot detect hidden ingredients, cross-contamination, pasteurization status, foodborne pathogens (such as Listeria), or personal allergies. Always verify food preparation and safety directly.',
+      },
+      {
+        heading: 'Gestational Diabetes & Blood Pressure Logs',
+        body: 'Blood glucose and blood pressure trackers (including 1-hour/2-hour post-meal timers and PDF/CSV appointment summaries) are personal self-logging diaries only. NurtureAI is not cleared or certified for clinical diabetes monitoring, insulin or medication dosing, or hypertension diagnosis. Built-in reference thresholds (such as general ADA/ACOG targets or 140/90 and 160/110 mmHg alerts) are educational defaults only and never replace targets or urgent evaluation from your OB-GYN, midwife, or endocrinologist.',
+      },
+      {
+        heading: 'Multiples & Pregnancy Loss Support',
+        body: 'General delivery-planning windows and IOM weight-gain bands for twins or triplets are educational references only; twin (especially MCDA/MCMA) and triplet care must be directed by your OB-GYN or maternal-fetal medicine (MFM) specialist. Pausing your timeline after a pregnancy loss silences prenatal alerts and preserves exportable records under your control, but NurtureAI does not provide bereavement therapy or emergency medical/mental-health care.',
       },
       {
         heading: 'Reminders & Habit Insights',
@@ -116,7 +128,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
     sections: [
       {
         heading: 'Core Framework & Runtime',
-        body: '• Expo SDK & Expo Router (MIT License)\n• expo-clipboard (MIT License)\n• expo-local-authentication (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
+        body: '• Expo SDK & Expo Router (MIT License)\n• expo-clipboard, expo-print & expo-sharing (MIT License)\n• expo-local-authentication (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
       },
       {
         heading: 'UI, Icons & Typography',

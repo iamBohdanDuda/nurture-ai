@@ -71,6 +71,9 @@ Deno.test('isUrgent flags warning signs', () => {
   assert.ok(isUrgent("The baby isn't moving as much, fewer kicks today"));
   assert.ok(isUrgent('My water broke'));
   assert.ok(isUrgent('I have a severe headache and blurred vision'));
+  assert.ok(isUrgent('I have upper right pain and my BP is 160/110'));
+  assert.ok(isUrgent('I think I am having a miscarriage'));
+  assert.ok(isUrgent('I have ketones and very low blood sugar'));
   assert.ok(isUrgent("I can't breathe and I have chest pain"));
   assert.ok(isUrgent('I have a high temperature'));
   assert.ok(isUrgent('Sometimes I feel like I would kill myself'));

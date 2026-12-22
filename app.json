@@ -63,7 +63,8 @@
         {
           "faceIDPermission": "Allow NurtureAI to use Face ID to sign you in quickly and securely."
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

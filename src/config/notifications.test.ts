@@ -18,7 +18,7 @@ describe('notification configuration', () => {
     await config.prepareNotifications();
 
     expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
-    expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledTimes(2);
+    expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledTimes(3);
     expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledWith(
       config.NOTIFICATION_CATEGORIES.medication,
       [expect.objectContaining({ identifier: 'PRENATAL_TAKEN' })]
@@ -26,6 +26,10 @@ describe('notification configuration', () => {
     expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledWith(
       config.NOTIFICATION_CATEGORIES.hydration,
       [expect.objectContaining({ identifier: 'WATER_250' })]
+    );
+    expect(notifications.setNotificationCategoryAsync).toHaveBeenCalledWith(
+      config.NOTIFICATION_CATEGORIES.glucose,
+      [expect.objectContaining({ identifier: 'LOG_GLUCOSE' })]
     );
   });
 
@@ -36,7 +40,7 @@ describe('notification configuration', () => {
     await config.prepareNotifications();
     await config.prepareNotifications();
 
-    expect(notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(3);
+    expect(notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(4);
     expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
       'pills',
       expect.objectContaining({ importance: notifications.AndroidImportance.HIGH })

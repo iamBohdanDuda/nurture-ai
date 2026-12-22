@@ -13,16 +13,32 @@ import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { formatLogTimestamp } from '@/utils/date';
 
+function createSessionId(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export function KickCounter() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
-  const { currentWeek } = usePregnancyWeek();
+  const { currentWeek, babyLabels, isMultiple } = usePregnancyWeek();
   const { kickLogs, addKickLog } = useTrackingStore();
 
-  const [kickCount, setKickCount] = useState(0);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [selectedBaby, setSelectedBaby] = useState<string>(babyLabels[0] ?? 'Baby');
   const [isActive, setIsActive] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!babyLabels.includes(selectedBaby)) {
+      setSelectedBaby(babyLabels[0] ?? 'Baby');
+    }
+  }, [babyLabels, selectedBaby]);
 
   useEffect(() => {
     if (isActive) {
@@ -37,43 +53,60 @@ export function KickCounter() {
     };
   }, [isActive]);
 
-  const handleTapKick = () => {
+  const activeBaby = isMultiple ? selectedBaby : babyLabels[0] ?? 'Baby';
+  const activeCount = counts[activeBaby] ?? 0;
+  const totalCount = babyLabels.reduce((sum, label) => sum + (counts[label] ?? 0), 0);
+
+  const handleTapKick = (babyLabel: string) => {
     if (!isActive) {
       setIsActive(true);
     }
-    setKickCount((c) => c + 1);
+    setCounts((prev) => ({
+      ...prev,
+      [babyLabel]: (prev[babyLabel] ?? 0) + 1,
+    }));
   };
 
   const handleFinishSession = async () => {
-    if (kickCount === 0) return;
+    if (totalCount === 0 || isSaving) return;
     setIsActive(false);
     if (timerRef.current) clearInterval(timerRef.current);
 
     if (user?.id) {
+      setIsSaving(true);
       try {
-        const log = await trackingService.logKickSession(
-          user.id,
-          kickCount,
-          seconds,
-          currentWeek
-        );
-        addKickLog(log);
+        const sessionId = isMultiple ? createSessionId() : null;
+        const entries = babyLabels.filter((label) => (counts[label] ?? 0) > 0);
+        for (const label of entries) {
+          const log = await trackingService.logKickSession(
+            user.id,
+            counts[label] ?? 0,
+            seconds,
+            currentWeek,
+            undefined,
+            { babyLabel: label, sessionId }
+          );
+          addKickLog(log);
+        }
       } catch (err) {
-        // Keep the count on screen so Finish can be tapped again
+        // Keep counts on screen so Save Session can be tapped again
         console.warn('Failed to save kick session', err);
         Alert.alert('Not saved', 'Could not save this kick session. Check your connection and try again.');
+        setIsSaving(false);
         return;
+      } finally {
+        setIsSaving(false);
       }
     }
 
-    setKickCount(0);
+    setCounts({});
     setSeconds(0);
   };
 
   const handleResetSession = () => {
     setIsActive(false);
     if (timerRef.current) clearInterval(timerRef.current);
-    setKickCount(0);
+    setCounts({});
     setSeconds(0);
   };
 
@@ -83,7 +116,7 @@ export function KickCounter() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const isGoalReached = kickCount >= 10;
+  const isGoalReached = activeCount >= 10;
 
   return (
     <Card
@@ -91,7 +124,6 @@ export function KickCounter() {
       marginBottom="m"
       style={{ borderRadius: 20, overflow: 'hidden' }}
     >
-      {/* Subtle background gradient */}
       <LinearGradient
         colors={[
           theme.colors.surfaceElevated,
@@ -105,7 +137,7 @@ export function KickCounter() {
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
         <Box flexDirection="row" alignItems="center">
           <FootprintsIcon size={24} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
-          <Text variant="h3">Kick Counter</Text>
+          <Text variant="h3">{isMultiple ? 'Kick Counter (Per Baby)' : 'Kick Counter'}</Text>
         </Box>
         <Box
           backgroundColor={isGoalReached ? 'secondaryLight' : 'coralLight'}
@@ -117,7 +149,7 @@ export function KickCounter() {
             variant="overline"
             color={isGoalReached ? 'secondary' : 'coral'}
           >
-            TARGET: 10–12
+            {isMultiple ? `${activeBaby}: ${activeCount}/10` : 'TARGET: 10–12'}
           </Text>
         </Box>
       </Box>
@@ -129,18 +161,65 @@ export function KickCounter() {
           weight="fill"
           style={{ marginTop: 2 }}
         />
-        <Text
-          variant="bodySmall"
-          color="textSecondary"
-          style={{ flex: 1 }}
-        >
-          General reference: 10–12 movements in 2 hours. Normal patterns vary—contact your care provider right away if you notice any decrease in movement, regardless of count.
+        <Text variant="bodySmall" color="textSecondary" style={{ flex: 1 }}>
+          {isMultiple
+            ? 'Track movements separately for each baby using the tabs below. Contact your care provider right away if you notice a decrease in movement for any baby, regardless of count.'
+            : 'General reference: 10–12 movements in 2 hours. Normal patterns vary—contact your care provider right away if you notice any decrease in movement, regardless of count.'}
         </Text>
       </Box>
 
-      {/* Large Pulsing Kick Button */}
+      {/* Per-baby selector for Twins / Triplets */}
+      {isMultiple && (
+        <Box flexDirection="row" gap="s" marginBottom="m">
+          {babyLabels.map((label) => {
+            const count = counts[label] ?? 0;
+            const selected = activeBaby === label;
+            const done = count >= 10;
+            return (
+              <Touchable
+                key={label}
+                style={{ flex: 1 }}
+                flex={1}
+                onPress={() => setSelectedBaby(label)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Select ${label}, ${count} kicks`}
+              >
+                <Box
+                  alignItems="center"
+                  paddingVertical="s"
+                  paddingHorizontal="xs"
+                  borderRadius="l"
+                  borderWidth={selected ? 2 : 1}
+                  backgroundColor={done ? 'secondaryLight' : selected ? 'primaryLight' : 'surfaceElevated'}
+                  borderColor={done ? 'secondary' : selected ? 'primary' : 'border'}
+                >
+                  <Text
+                    variant="caption"
+                    weight="bold"
+                    color={done ? 'secondary' : selected ? 'primaryDark' : 'textPrimary'}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                  <Text variant="h3" color={done ? 'secondary' : 'textPrimary'}>
+                    {count}
+                  </Text>
+                </Box>
+              </Touchable>
+            );
+          })}
+        </Box>
+      )}
+
+      {/* Large Kick Button */}
       <Box alignItems="center" my="m">
-        <Touchable onPress={handleTapKick} activeScale={0.88}>
+        <Touchable
+          onPress={() => handleTapKick(activeBaby)}
+          activeScale={0.88}
+          accessibilityRole="button"
+          accessibilityLabel={`Record kick for ${activeBaby}`}
+        >
           <Box
             width={130}
             height={130}
@@ -150,11 +229,7 @@ export function KickCounter() {
             style={{ overflow: 'hidden' }}
           >
             <LinearGradient
-              colors={
-                isGoalReached
-                  ? (['#48BB78', '#68D391'])
-                  : (GRADIENTS.primary)
-              }
+              colors={isGoalReached ? ['#48BB78', '#68D391'] : GRADIENTS.primary}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -163,9 +238,7 @@ export function KickCounter() {
                 borderRadius: 65,
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: isGoalReached
-                  ? theme.colors.secondary
-                  : theme.colors.primary,
+                shadowColor: isGoalReached ? theme.colors.secondary : theme.colors.primary,
                 shadowOpacity: 0.3,
                 shadowOffset: { width: 0, height: 6 },
                 shadowRadius: 16,
@@ -173,10 +246,10 @@ export function KickCounter() {
               }}
             >
               <Text variant="display" color="textInverse">
-                {kickCount}
+                {activeCount}
               </Text>
               <Text variant="overline" color="textInverse" style={{ opacity: 0.85 }}>
-                TAP TO COUNT
+                {isMultiple ? activeBaby.toUpperCase() : 'TAP TO COUNT'}
               </Text>
             </LinearGradient>
           </Box>
@@ -184,7 +257,7 @@ export function KickCounter() {
       </Box>
 
       {/* Live Session Timer & Controls */}
-      {kickCount > 0 && (
+      {totalCount > 0 && (
         <Box alignItems="center" marginTop="s">
           <Box
             backgroundColor="peachSubtle"
@@ -198,6 +271,11 @@ export function KickCounter() {
               <Text variant="body" weight="semibold" color="textPrimary">
                 {formatTimer(seconds)}
               </Text>
+              {isMultiple && (
+                <Text variant="caption" color="textSecondary">
+                  · Total: {totalCount}
+                </Text>
+              )}
             </Box>
           </Box>
 
@@ -214,6 +292,7 @@ export function KickCounter() {
               <Button
                 title="Save Session"
                 onPress={handleFinishSession}
+                loading={isSaving}
                 variant="primary"
                 size="sm"
               />
@@ -229,7 +308,7 @@ export function KickCounter() {
             Recent Kick Log History
           </Text>
           <Box gap="xs">
-            {kickLogs.slice(0, 3).map((log) => (
+            {kickLogs.slice(0, 6).map((log) => (
               <Box
                 key={log.id}
                 flexDirection="row"
@@ -240,9 +319,10 @@ export function KickCounter() {
                 paddingHorizontal="m"
                 paddingVertical="s"
               >
-                <Box flexDirection="row" alignItems="center">
+                <Box flexDirection="row" alignItems="center" flex={1} marginRight="s">
                   <SparkleIcon size={16} color={theme.colors.primary} weight="fill" />
-                  <Text variant="bodySmall" marginLeft="xs" weight="semibold">
+                  <Text variant="bodySmall" marginLeft="xs" weight="semibold" numberOfLines={1}>
+                    {log.baby_label && log.baby_label !== 'Baby' ? `${log.baby_label}: ` : ''}
                     {log.kick_count} Kicks in {Math.round(log.duration_seconds / 60)} mins
                   </Text>
                 </Box>

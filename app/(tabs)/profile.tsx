@@ -23,7 +23,7 @@ export default function ProfileScreen() {
   const avatarUri = useAuthStore((s) => s.avatarUri);
   const setAvatarUri = useAuthStore((s) => s.setAvatarUri);
   const tier = useSubscriptionStore((s) => s.tier);
-  const { currentWeek, dueDate } = usePregnancyWeek();
+  const { gestationalLabel, dueDate, isObLocked } = usePregnancyWeek();
   const { signOut } = useAuth();
 
   const handlePickAvatar = async () => {
@@ -138,7 +138,7 @@ export default function ProfileScreen() {
         </Touchable>
 
         <Text variant="h2" color="textPrimary" marginTop="m" weight="bold">
-          {user?.first_name ?? 'Mama'}
+          {user?.first_name?.trim() || 'Account'}
         </Text>
         <Text variant="bodySmall" color="textSecondary" marginTop="xs">
           {user?.email ?? ''}
@@ -196,7 +196,7 @@ export default function ProfileScreen() {
                 CURRENT WEEK
               </Text>
               <Text variant="statValue" color="primary" marginTop="xs">
-                {currentWeek}
+                {gestationalLabel}
               </Text>
             </Box>
 
@@ -220,7 +220,7 @@ export default function ProfileScreen() {
 
             <Box alignItems="center">
               <Text variant="overline">
-                ESTIMATED DUE
+                {isObLocked ? 'CONFIRMED DUE' : 'ESTIMATED DUE'}
               </Text>
               <Text variant="statValue" color="coral" marginTop="xs">
                 {dueDate ? formatDate(dueDate, 'MMM d') : '—'}

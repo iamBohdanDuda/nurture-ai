@@ -143,8 +143,14 @@ describe('trackingService', () => {
 
       expect(context).toMatchObject({
         pregnancy_week: 21,
+        pregnancy_day: 0,
+        gestational_age: '21+0',
         trimester: 2,
         due_date: '2027-04-11',
+        dating_source: 'lmp',
+        ob_locked: false,
+        days_past_due: 0,
+        waiting_mode: false,
         hydration_by_date: {
           '2026-11-29': { total_ml: 250, entries_count: 1 },
           '2026-11-28': { total_ml: 300, entries_count: 1 },

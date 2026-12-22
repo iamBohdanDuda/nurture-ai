@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Image, Share, Alert, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
-import { FirstAidIcon, IdentificationCardIcon, SparkleIcon } from 'phosphor-react-native';
+import { FirstAidIcon, IdentificationCardIcon, LockIcon, SparkleIcon } from 'phosphor-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Screen } from '@/components/layout/Screen';
@@ -16,7 +16,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { authService } from '@/features/auth/services/authService';
 import { getWeekInfo } from '@/utils/pregnancy';
-import { getDueDateWeekRange } from '@/utils/date';
+import { formatTrimesterLabel, getDueDateWeekRange } from '@/utils/date';
 import { type Theme } from '@/theme/theme';
 
 export default function PregnancyCardScreen() {
@@ -25,12 +25,41 @@ export default function PregnancyCardScreen() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const avatarUri = useAuthStore((s) => s.avatarUri);
-  const { currentWeek, trimester, daysRemaining } = usePregnancyWeek();
+  const {
+    currentWeek,
+    gestationalLabel,
+    dueDate,
+    trimester,
+    daysRemaining,
+    daysPastDue,
+    isWaitingMode,
+    isObLocked,
+    datingSource,
+    babyCount,
+    babyLabels,
+    isMultiple,
+    expectedDeliveryWindow,
+    sizeDisplayMode,
+  } = usePregnancyWeek();
   const weekInfo = getWeekInfo(currentWeek);
 
-  const dueWeekText = user?.pregnancy_start_date
-    ? getDueDateWeekRange(user.pregnancy_start_date)
+  const dueWeekText = dueDate
+    ? getDueDateWeekRange(dueDate, { isDueDate: true })
     : 'Not set';
+  const trimesterLabel = formatTrimesterLabel(trimester);
+  const statusValue = isWaitingMode
+    ? `+${daysPastDue}d (Waiting)`
+    : daysRemaining === 0
+    ? 'Due date'
+    : `${daysRemaining} Days`;
+  const datingLabel =
+    datingSource === 'doctor_edd'
+      ? 'Doctor-Confirmed (OB-Lock)'
+      : datingSource === 'ultrasound'
+      ? isObLocked
+        ? 'Ultrasound (OB-Lock)'
+        : 'Ultrasound'
+      : 'Last Period (LMP)';
 
   const passIdSlug = user?.id
     ? `NURTURE-PASS-${user.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}-2026`
@@ -61,19 +90,26 @@ export default function PregnancyCardScreen() {
 
   const handleShareCard = async () => {
     try {
+      const sizeLine =
+        sizeDisplayMode === 'comparison'
+          ? `${weekInfo.comparisonName} (${weekInfo.babyLength} ${weekInfo.lengthBasis.toUpperCase()}, ${weekInfo.babyWeight})`
+          : `${weekInfo.babyLength} ${weekInfo.lengthBasis.toUpperCase()}, ${weekInfo.babyWeight}`;
       const shareMessage = `NurtureAI Digital Pregnancy Card\n\n` +
-        `Mother: ${user?.first_name ?? 'Mama'}\n` +
-        `Status: Week ${currentWeek} (${trimester}nd Trimester)\n` +
-        `Baby Size: ${weekInfo.fruitName}\n` +
+        `Name: ${user?.first_name?.trim() || 'Not set'}\n` +
+        `Status: Week ${gestationalLabel} (${trimesterLabel})\n` +
+        `Babies: ${babyCount} (${babyLabels.join(', ')})\n` +
+        `Dating: ${datingLabel}\n` +
+        `Estimated Size: ${sizeLine}\n` +
+        `${isMultiple ? `Typical Delivery Window: ${expectedDeliveryWindow.label}\n` : ''}` +
         `Expected Due Week: ${dueWeekText}\n` +
         `Blood Type: ${user?.blood_type ?? 'Not set'}\n` +
         `Emergency Contact: ${user?.emergency_contact ?? 'Not set'}\n` +
-        `Days Remaining: ${daysRemaining} days\n\n` +
+        `${isWaitingMode ? `Waiting Status: ${daysPastDue} days past EDD` : `Days Remaining: ${statusValue}`}\n\n` +
         `Logged with NurtureAI`;
 
       await Share.share({
         message: shareMessage,
-        title: `${user?.first_name ?? 'Mama'}'s Pregnancy Card`,
+        title: `${user?.first_name?.trim() ? `${user.first_name.trim()}'s ` : ''}Pregnancy Card`,
       });
     } catch (err) {
       console.warn('Share error:', err);
@@ -151,7 +187,7 @@ export default function PregnancyCardScreen() {
 
           <Box flex={1}>
             <Text variant="h2" color="white" weight="bold">
-              {user?.first_name ?? 'Mama'}
+              {user?.first_name?.trim() || 'Pregnancy Pass'}
             </Text>
             <Text variant="bodySmall" style={{ color: '#FFE6EC' }}>
               {user?.email ?? ''}
@@ -171,12 +207,12 @@ export default function PregnancyCardScreen() {
           <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
             <Box flex={1}>
               <Text variant="overline">CURRENT WEEK</Text>
-              <Text variant="h2" color="primary">Week {currentWeek}</Text>
+              <Text variant="h2" color="primary">Week {gestationalLabel}</Text>
             </Box>
 
             <Box flex={1} alignItems="flex-end">
               <Text variant="overline">TRIMESTER</Text>
-              <Text variant="h3" color="textPrimary">{trimester === 1 ? '1st' : trimester === 2 ? '2nd' : '3rd'} Trimester</Text>
+              <Text variant="h3" color="textPrimary">{trimesterLabel}</Text>
             </Box>
           </Box>
 
@@ -184,27 +220,47 @@ export default function PregnancyCardScreen() {
 
           <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
             <Box flex={1}>
-              <Text variant="overline">BABY SIZE</Text>
+              <Text variant="overline">{isMultiple ? 'EST. SIZE (EACH)' : 'ESTIMATED SIZE'}</Text>
               <Text variant="bodySmall" weight="bold" color="textPrimary">
-                {weekInfo.fruitName}
+                {sizeDisplayMode === 'comparison'
+                  ? weekInfo.comparisonName
+                  : `${weekInfo.babyLength} · ${weekInfo.babyWeight}`}
               </Text>
             </Box>
 
             <Box flex={1} alignItems="flex-end">
-              <Text variant="overline">DAYS REMAINING</Text>
-              <Text variant="bodySmall" weight="bold" color="secondary">
-                {daysRemaining} Days
+              <Text variant="overline">{isWaitingMode ? 'STATUS' : 'DAYS REMAINING'}</Text>
+              <Text variant="bodySmall" weight="bold" color={isWaitingMode ? 'accent' : 'secondary'}>
+                {statusValue}
               </Text>
             </Box>
           </Box>
 
           <Box height={1} backgroundColor="border" marginBottom="m" />
 
-          <Box>
-            <Text variant="overline">EXPECTED DUE WEEK</Text>
-            <Text variant="bodySmall" weight="bold" color="primaryDark">
-              {dueWeekText}
-            </Text>
+          <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+            <Box flex={1}>
+              <Text variant="overline">{isObLocked ? 'CONFIRMED DUE WEEK' : 'EXPECTED DUE WEEK'}</Text>
+              <Text variant="bodySmall" weight="bold" color="primaryDark">
+                {dueWeekText}
+              </Text>
+            </Box>
+            {isObLocked && (
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                gap="xs"
+                backgroundColor="accentLight"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="full"
+              >
+                <LockIcon size={11} color={theme.colors.accent} weight="fill" />
+                <Text variant="micro" weight="bold" color="accent">
+                  OB-LOCK
+                </Text>
+              </Box>
+            )}
           </Box>
         </Box>
 

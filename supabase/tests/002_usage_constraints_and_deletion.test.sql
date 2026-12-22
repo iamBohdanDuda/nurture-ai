@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(87);
+SELECT plan(96);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -80,6 +80,15 @@ INSERT INTO public.weight_logs (id, user_id, weight_kg) VALUES
 INSERT INTO public.kick_logs (id, user_id) VALUES
   ('90000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   ('90000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+INSERT INTO public.glucose_logs (id, user_id, value_mgdl, measurement_context) VALUES
+  ('b1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 98, 'fasting'),
+  ('b1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 112, 'post_1h');
+INSERT INTO public.blood_pressure_logs (id, user_id, systolic_mmhg, diastolic_mmhg) VALUES
+  ('c1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 118, 76),
+  ('c1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 124, 80);
+INSERT INTO public.archived_pregnancies (id, user_id, label, status, pregnancy_start_date) VALUES
+  ('d1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A prior', 'paused_loss', '2025-01-01'),
+  ('d1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B prior', 'completed', '2025-02-01');
 INSERT INTO public.edge_rate_limits (user_id, endpoint, requested_at) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'prune', now() - interval '3 hours');
 
@@ -163,7 +172,8 @@ DECLARE
   names text[] := ARRAY[
     'chats', 'reminders', 'hydration_logs', 'symptom_logs', 'meal_logs',
     'vitamin_logs', 'weight_logs', 'kick_logs', 'edge_rate_limits',
-    'notification_preferences', 'habit_proposals'
+    'notification_preferences', 'habit_proposals', 'glucose_logs',
+    'blood_pressure_logs', 'archived_pregnancies'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.chats (user_id, title)
@@ -187,7 +197,13 @@ DECLARE
     $cmd$INSERT INTO public.notification_preferences (user_id)
       VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')$cmd$,
     $cmd$INSERT INTO public.habit_proposals (user_id, category, proposal_type, title, summary, source)
-      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'hydration', 'habit_tip', 'orphan', 'orphan', 'code_rule')$cmd$
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'hydration', 'habit_tip', 'orphan', 'orphan', 'code_rule')$cmd$,
+    $cmd$INSERT INTO public.glucose_logs (user_id, value_mgdl, measurement_context)
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 95, 'fasting')$cmd$,
+    $cmd$INSERT INTO public.blood_pressure_logs (user_id, systolic_mmhg, diastolic_mmhg)
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 120, 80)$cmd$,
+    $cmd$INSERT INTO public.archived_pregnancies (user_id, label, status, pregnancy_start_date)
+      VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'orphan', 'paused_loss', '2025-01-01')$cmd$
   ];
   i integer;
 BEGIN
@@ -305,7 +321,8 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
-    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals'
+    'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals',
+    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') INTO deleted_count;

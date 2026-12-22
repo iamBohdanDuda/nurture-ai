@@ -114,6 +114,9 @@ const RED_FLAGS = [
   /chest pain|can'?t breathe|short(ness)? of breath|trouble breathing/,
   /faint(ed|ing)?|passed out|seizure/,
   /sudden swelling|swollen (face|hands)/,
+  /upper[- ]right (pain|belly|abdomen)|160\s*\/\s*110|severe high blood pressure/,
+  /very low blood sugar|hypoglycemi|ketones/,
+  /no heartbeat|miscarriage/,
   /suicid|kill myself|hurt myself|self[- ]harm|end my life|harm (my|the) baby/,
 ];
 

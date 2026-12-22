@@ -171,10 +171,11 @@ export const textVariants = {
   },
 } as const;
 
+// No lineHeight: iOS TextInput skips the baseline offset that centers Text inside an explicit line box,
+// so the value drifts below the unit label. Natural line height keeps inputs vertically centered.
 export const inputTextStyle: TextStyle = {
   fontFamily: FONT_FAMILIES.regular,
   fontSize: TYPE_SCALE.body.fontSize,
-  lineHeight: TYPE_SCALE.body.lineHeight,
   letterSpacing: TYPE_SCALE.body.letterSpacing,
 };
 

@@ -19,6 +19,8 @@ import { type Theme } from '@/theme/theme';
 import { formatLogTimestamp } from '@/utils/date';
 import { FREE_PHOTO_LIMIT } from '@/core/constants';
 import { type MealLog } from '@/types/database';
+import { hasGdmCondition } from '@/utils/pregnancy';
+import { schedulePostMealGlucoseTimer } from '@/features/notifications/services/notificationScheduler';
 
 function showScanError(err: any) {
   if (err?.message === 'free_limit_reached') {
@@ -35,7 +37,8 @@ export function MealScanner() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const isPremium = useSubscriptionStore((s) => s.isPremium);
-  const { todayCalories, mealLogs, addMealLog, removeMealLog } = useTrackingStore();
+  const { todayCalories, mealLogs, addMealLog, removeMealLog, setActivePostMealTimer } = useTrackingStore();
+  const hasGdm = hasGdmCondition(user?.health_conditions);
   
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -93,6 +96,48 @@ export function MealScanner() {
     addMealLog(log);
     if (!meal.is_pregnancy_safe) {
       Alert.alert('Pregnancy safety concern', meal.safety_analysis);
+    } else if (hasGdm) {
+      Alert.alert(
+        'Start post-meal glucose timer?',
+        `Track your blood sugar after "${meal.meal_name}".`,
+        [
+          { text: 'Skip', style: 'cancel' },
+          {
+            text: '1h Timer',
+            onPress: () => {
+              void schedulePostMealGlucoseTimer(60, meal.meal_name)
+                .then(({ identifier, dueAtIso }) =>
+                  setActivePostMealTimer({
+                    mealLogId: log.id,
+                    mealName: meal.meal_name,
+                    targetMinutes: 60,
+                    startedAtIso: new Date().toISOString(),
+                    dueAtIso,
+                    notificationId: identifier,
+                  })
+                )
+                .catch(() => {});
+            },
+          },
+          {
+            text: '2h Timer',
+            onPress: () => {
+              void schedulePostMealGlucoseTimer(120, meal.meal_name)
+                .then(({ identifier, dueAtIso }) =>
+                  setActivePostMealTimer({
+                    mealLogId: log.id,
+                    mealName: meal.meal_name,
+                    targetMinutes: 120,
+                    startedAtIso: new Date().toISOString(),
+                    dueAtIso,
+                    notificationId: identifier,
+                  })
+                )
+                .catch(() => {});
+            },
+          },
+        ]
+      );
     }
   };
 
@@ -294,7 +339,7 @@ export function MealScanner() {
                       marginLeft="s"
                     >
                       <Text variant="caption" color="secondary" weight="semibold">
-                        {meal.calories} kcal
+                        {meal.calories} kcal{hasGdm && meal.carbs_g != null ? ` · ${Math.round(meal.carbs_g)}g C` : ''}
                       </Text>
                     </Box>
                   </Box>

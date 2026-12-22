@@ -44,9 +44,17 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'Too many requests. Please wait a moment.' }, 429);
     }
 
-    const { image_base64 } = await req.json();
+    const { image_base64, health_conditions } = await req.json();
     if (typeof image_base64 !== 'string' || !image_base64) return json({ error: 'Missing image_base64' }, 400);
     if (image_base64.length > MAX_IMAGE_BASE64) return json({ error: 'Image too large' }, 413);
+
+    const conditions = Array.isArray(health_conditions)
+      ? health_conditions.filter((c): c is string => typeof c === 'string').slice(0, 10)
+      : [];
+    const hasGdm = conditions.some((c) => c.toLowerCase().includes('gestational diabetes'));
+    const userPrompt = hasGdm
+      ? 'Analyze this meal. Note estimated carbohydrates clearly because the user tracks gestational diabetes, without predicting exact blood sugar responses or suggesting insulin doses.'
+      : 'Analyze this meal.';
 
     const { scans } = await weeklyUsage(caller.supabase);
     if (scans >= FREE_WEEKLY_SCANS && !(await isPremium(caller.user.id))) {
@@ -58,7 +66,7 @@ Deno.serve(async (req: Request) => {
       contents: [
         {
           role: 'user',
-          parts: [{ text: 'Analyze this meal.' }, { inlineData: { mimeType: 'image/jpeg', data: image_base64 } }],
+          parts: [{ text: userPrompt }, { inlineData: { mimeType: 'image/jpeg', data: image_base64 } }],
         },
       ],
       generationConfig: {

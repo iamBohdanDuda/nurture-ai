@@ -1,4 +1,5 @@
 import { supabase } from '@/config/supabase';
+import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import {
   DEFAULT_DAILY_CALORIE_GOAL,
@@ -344,6 +345,7 @@ export const reminderService = {
       ...options,
       now: new Date(),
       utcOffsetMinutes: -new Date().getTimezoneOffset(),
+      pregnancyStatus: options.pregnancyStatus ?? useAuthStore.getState().user?.pregnancy_status ?? 'active',
     });
   },
 

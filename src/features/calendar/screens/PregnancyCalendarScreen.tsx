@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CalendarIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleIcon, ClockIcon, FlagIcon, PlantIcon, SparkleIcon, StarIcon } from 'phosphor-react-native';
+import { CalendarIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleIcon, ClockIcon, FlagIcon, LockIcon, PlantIcon, SparkleIcon, StarIcon } from 'phosphor-react-native';
 import { router } from 'expo-router';
 import {
   format,
@@ -22,9 +22,8 @@ import {
   addMonths,
   subMonths,
   differenceInDays,
-  differenceInWeeks,
   addDays,
-  parseISO,
+  startOfDay,
   isValid,
 } from 'date-fns';
 
@@ -33,9 +32,9 @@ import { ModalHeader } from '@/components/layout/ModalHeader';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
-import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
-import { getWeekInfo } from '@/utils/pregnancy';
+import { getMultipleWeekNote, getWeekInfo } from '@/utils/pregnancy';
+import { formatTrimesterLabel } from '@/utils/date';
 import { PREGNANCY_TOTAL_WEEKS } from '@/core/constants';
 
 // Trimester styling presets
@@ -67,14 +66,23 @@ const TRIMESTER_THEMES = {
     dot: '#DB2777',
     description: 'Lung maturity, nesting & birth preparation',
   },
+  waiting: {
+    name: 'Waiting Window',
+    weeks: 'Weeks 40+1–42',
+    bg: '#E0F2FE',
+    border: '#7DD3FC',
+    text: '#075985',
+    dot: '#0284C7',
+    description: 'Calm late-term waiting & provider check-ins',
+  },
   due: {
     name: 'Due Date',
-    weeks: 'Week 40',
+    weeks: 'Week 40+0',
     bg: '#FEF08A',
     border: '#FACC15',
     text: '#854D0E',
     dot: '#CA8A04',
-    description: 'Baby Arrival Goal Day!',
+    description: 'Estimated Due Date',
   },
 };
 
@@ -155,20 +163,46 @@ const PRENATAL_MILESTONES: PrenatalMilestone[] = [
   },
   {
     id: 'm8',
-    startWeek: 40,
+    startWeek: 39,
     endWeek: 40,
-    title: 'Expected Due Date · Baby Arrival Goal',
+    title: 'Estimated Due Week Window',
     category: 'goal',
-    description: 'The big day! Full term pregnancy completion. Monitor labor signs (regular contractions, water release).',
-    recommendedWeek: 'Week 40',
+    description: 'Full term! Only ~4% arrive on the exact date. Watch calmly for regular contractions or water breaking.',
+    recommendedWeek: 'Weeks 39–40',
+  },
+  {
+    id: 'm9',
+    startWeek: 41,
+    endWeek: 42,
+    title: 'Late-Term Waiting & Provider Check-In',
+    category: 'visit',
+    description: 'Still common and calm. Discuss routine monitoring (e.g. NST / fluid checks) and next steps with your provider.',
+    recommendedWeek: 'Weeks 41–42',
   },
 ];
 
 export function PregnancyCalendarScreen() {
   const theme = useTheme<Theme>();
   const insets = useSafeAreaInsets();
-  const user = useAuthStore((s) => s.user);
-  const { currentWeek, dueDate, progress, daysRemaining, trimester } = usePregnancyWeek();
+  const {
+    currentWeek,
+    gestationalLabel,
+    dueDate,
+    effectiveStartDate,
+    progress,
+    daysRemaining,
+    daysPastDue,
+    trimester,
+    isWaitingMode,
+    isObLocked,
+    babyCount,
+    babyLabels,
+    isMultiple,
+    expectedDeliveryWindow,
+    daysToWindowStart,
+    isPausedLoss,
+    sizeDisplayMode,
+  } = usePregnancyWeek();
 
   // Tracking data for calendar activity dots
   const hydrationLogs = useTrackingStore((s) => s.hydrationLogs);
@@ -178,15 +212,11 @@ export function PregnancyCalendarScreen() {
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
-  // Pregnancy start date
+  // Authoritative Day 0 honoring OB-Lock / ultrasound dating
   const startDate = useMemo(() => {
-    if (user?.pregnancy_start_date) {
-      const parsed = parseISO(user.pregnancy_start_date);
-      if (isValid(parsed)) return parsed;
-    }
-    // Fallback: derive start date from current week
-    return addDays(new Date(), -(currentWeek * 7));
-  }, [user?.pregnancy_start_date, currentWeek]);
+    if (effectiveStartDate && isValid(effectiveStartDate)) return effectiveStartDate;
+    return addDays(startOfDay(new Date()), -(currentWeek * 7));
+  }, [effectiveStartDate, currentWeek]);
 
   // Actual or estimated due date
   const calculatedDueDate = useMemo(() => {
@@ -194,25 +224,38 @@ export function PregnancyCalendarScreen() {
     return addDays(startDate, PREGNANCY_TOTAL_WEEKS * 7);
   }, [dueDate, startDate]);
 
-  // Gestational calculation for any date
+  // Clinical W+D gestational calculation (0-based completed weeks + days 0–6) matching HomeScreen
   const getGestationalInfoForDate = (date: Date) => {
-    const totalDays = differenceInDays(date, startDate);
+    const totalDays = differenceInDays(startOfDay(date), startOfDay(startDate));
     if (totalDays < 0) {
-      return { isBefore: true, week: 0, day: 0, trimester: null, isDueDate: false };
+      return {
+        isBefore: true,
+        isAfter: false,
+        isWaiting: false,
+        week: 0,
+        day: 0,
+        label: '0+0',
+        trimester: null as 1 | 2 | 3 | null,
+        isDueDate: false,
+        totalDays,
+      };
     }
     const isDue = isSameDay(date, calculatedDueDate);
-    const week = Math.floor(totalDays / 7) + 1;
-    const day = (totalDays % 7) + 1;
+    const week = Math.floor(totalDays / 7);
+    const day = totalDays % 7;
+    const isWaiting = totalDays > PREGNANCY_TOTAL_WEEKS * 7 && totalDays <= 42 * 7;
     let t: 1 | 2 | 3 | null = null;
     if (week <= 12) t = 1;
     else if (week <= 27) t = 2;
-    else if (week <= 42) t = 3;
+    else t = 3;
 
     return {
       isBefore: false,
       isAfter: week > 42,
-      week: Math.min(week, 42),
+      isWaiting,
+      week,
       day,
+      label: `${week}+${day}`,
       trimester: t,
       isDueDate: isDue,
       totalDays,
@@ -273,12 +316,13 @@ export function PregnancyCalendarScreen() {
   }, [currentMonth]);
 
   const currentWeekInfo = getWeekInfo(currentWeek);
+  const selectedMultipleNote = getMultipleWeekNote(selectedInfo.week || currentWeek, babyCount);
 
   return (
     <Box flex={1} backgroundColor="mainBackground">
       <ModalHeader
         title="Pregnancy Calendar"
-        subtitle="Your 40-Week Journey & Milestones"
+        subtitle="Your Journey, Milestones & Waiting Window"
         icon={CalendarIcon}
         iconColor={theme.colors.accent}
         iconBackgroundColor="accentLight"
@@ -308,9 +352,13 @@ export function PregnancyCalendarScreen() {
                 paddingVertical="xs"
                 borderRadius="full"
               >
-                <FlagIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
+                {isObLocked ? (
+                  <LockIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
+                ) : (
+                  <FlagIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
+                )}
                 <Text variant="overline" weight="bold" color="primaryDark">
-                  GOAL: BABY ARRIVAL
+                  {isWaitingMode ? 'CALM WAITING MODE' : isObLocked ? 'OB-LOCKED TIMELINE' : 'ESTIMATED TIMELINE'}
                 </Text>
               </Box>
 
@@ -321,7 +369,17 @@ export function PregnancyCalendarScreen() {
                 borderRadius="full"
               >
                 <Text variant="caption" weight="semibold" color="textInverse">
-                  {daysRemaining > 0 ? `${daysRemaining} days remaining` : 'Due date reached!'}
+                  {isPausedLoss
+                    ? 'Timeline paused'
+                    : isWaitingMode
+                      ? `+${daysPastDue}d · Waiting mode`
+                      : isMultiple && !isObLocked
+                        ? daysToWindowStart > 0
+                          ? `${daysToWindowStart}d to ${expectedDeliveryWindow.label}`
+                          : `Window: ${expectedDeliveryWindow.label}`
+                        : daysRemaining > 0
+                          ? `${daysRemaining} days to go`
+                          : 'Estimated due date'}
                 </Text>
               </Box>
             </Box>
@@ -330,12 +388,18 @@ export function PregnancyCalendarScreen() {
             <Box flexDirection="row" alignItems="center" gap="xs">
               <PlantIcon size={22} color="#FFFFFF" weight="fill" />
               <Text variant="statValue" color="textInverse">
-                Week {currentWeek} · {currentWeekInfo.fruitName}
+                {isPausedLoss
+                  ? 'Paused Journey'
+                  : sizeDisplayMode === 'comparison'
+                    ? `Week ${gestationalLabel} · ${currentWeekInfo.comparisonName}`
+                    : `Week ${gestationalLabel} · ${currentWeekInfo.babyLength}`}
               </Text>
             </Box>
 
             <Text variant="bodySmall" color="textInverse" style={{ opacity: 0.9, marginTop: 4 }}>
-              Due Date: {format(calculatedDueDate, 'MMMM d, yyyy')} ({trimester === 1 ? '1st' : trimester === 2 ? '2nd' : '3rd'} Trimester)
+              {isPausedLoss
+                ? 'Prenatal countdowns and alerts are paused.'
+                : `${isMultiple ? `${babyCount === 2 ? 'Twins' : 'Triplets'} (${babyLabels.join(', ')}) · Typical window ${expectedDeliveryWindow.label} · ` : ''}${isObLocked ? 'Confirmed Due Date: ' : 'Estimated Due Date: '}${format(calculatedDueDate, 'MMMM d, yyyy')} (${formatTrimesterLabel(trimester)})`}
             </Text>
 
             {/* Progress Bar to Goal */}
@@ -411,6 +475,22 @@ export function PregnancyCalendarScreen() {
               <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[3].dot }} marginRight="xs" />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 3rd Trim (W28–40)
+              </Text>
+            </Box>
+
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              backgroundColor="surfaceElevated"
+              paddingHorizontal="s"
+              paddingVertical="xs"
+              borderRadius="s"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES.waiting.dot }} marginRight="xs" />
+              <Text variant="caption" color="textPrimary" weight="semibold">
+                Waiting (W41–42)
               </Text>
             </Box>
 
@@ -508,6 +588,9 @@ export function PregnancyCalendarScreen() {
                       cellBg = TRIMESTER_THEMES.due.bg;
                       cellTextColor = TRIMESTER_THEMES.due.text;
                       borderColor = TRIMESTER_THEMES.due.border;
+                    } else if (gest.isWaiting) {
+                      cellBg = TRIMESTER_THEMES.waiting.bg;
+                      cellTextColor = TRIMESTER_THEMES.waiting.text;
                     } else if (gest.trimester === 1) {
                       cellBg = TRIMESTER_THEMES[1].bg;
                       cellTextColor = TRIMESTER_THEMES[1].text;
@@ -560,8 +643,8 @@ export function PregnancyCalendarScreen() {
                           {format(date, 'd')}
                         </Text>
 
-                        {/* Gestational Week indicator for Mondays */}
-                        {gest.week > 0 && gest.day === 1 && !gest.isDueDate && (
+                        {/* Gestational Week indicator at start of each completed week (+0) */}
+                        {gest.week > 0 && gest.day === 0 && !gest.isDueDate && (
                           <Text style={[styles.weekLabel, { color: cellTextColor }]}>
                             W{gest.week}
                           </Text>
@@ -606,10 +689,12 @@ export function PregnancyCalendarScreen() {
                 </Text>
               </Box>
 
-              {selectedInfo.week > 0 && (
+              {!selectedInfo.isBefore && (
                 <Box
                   backgroundColor={
-                    selectedInfo.trimester === 1
+                    selectedInfo.isWaiting
+                      ? 'mintLight'
+                      : selectedInfo.trimester === 1
                       ? 'accentLight'
                       : selectedInfo.trimester === 2
                       ? 'peachSubtle'
@@ -623,21 +708,23 @@ export function PregnancyCalendarScreen() {
                     variant="caption"
                     weight="bold"
                     color={
-                      selectedInfo.trimester === 1
+                      selectedInfo.isWaiting
+                        ? 'info'
+                        : selectedInfo.trimester === 1
                         ? 'accent'
                         : selectedInfo.trimester === 2
                         ? 'coral'
                         : 'primaryDark'
                     }
                   >
-                    Week {selectedInfo.week} · D{selectedInfo.day}
+                    Week {selectedInfo.label}
                   </Text>
                 </Box>
               )}
             </Box>
 
-            {/* Stage Description & Baby Size */}
-            {selectedInfo.week > 0 && (
+            {/* Stage Description & Estimated Measurements */}
+            {!isPausedLoss && selectedInfo.week > 0 && (
               <Box
                 backgroundColor="mainBackground"
                 borderRadius="m"
@@ -649,25 +736,32 @@ export function PregnancyCalendarScreen() {
                   <PlantIcon size={22} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
                   <Box flex={1}>
                     <Text variant="body" weight="semibold" color="textPrimary">
-                      Baby is a {selectedWeekInfo.fruitName} ({selectedWeekInfo.babyLength}, {selectedWeekInfo.babyWeight})
+                      {sizeDisplayMode === 'comparison'
+                        ? `${isMultiple ? 'Per baby: ' : ''}${selectedWeekInfo.comparisonName} (${selectedWeekInfo.babyLength} ${selectedWeekInfo.lengthBasis.toUpperCase()}, ${selectedWeekInfo.babyWeight})`
+                        : `Est. ${selectedWeekInfo.babyLength} (${selectedWeekInfo.lengthBasis.toUpperCase()}), ${selectedWeekInfo.babyWeight}${isMultiple ? ' each' : ''}`}
                     </Text>
                     <Text variant="caption" color="textSecondary">
                       {selectedWeekInfo.description}
                     </Text>
+                    {selectedMultipleNote && (
+                      <Text variant="caption" color="primaryDark" marginTop="xs">
+                        {selectedMultipleNote}
+                      </Text>
+                    )}
                   </Box>
                 </Box>
               </Box>
             )}
 
-            {/* Distance to Goal */}
+            {/* Distance to EDD / Calm waiting status */}
             <Box flexDirection="row" alignItems="center" marginTop="xs" marginBottom="m">
               <FlagIcon size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
               <Text variant="bodySmall" color="textSecondary">
-                {differenceInDays(calculatedDueDate, selectedDate) > 0
-                  ? `${differenceInDays(calculatedDueDate, selectedDate)} days until Baby Arrival Goal`
+                {differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)) > 0
+                  ? `${differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate))} days until estimated due date`
                   : isSameDay(selectedDate, calculatedDueDate)
-                  ? 'Due Date reached!'
-                  : `${Math.abs(differenceInDays(calculatedDueDate, selectedDate))} days past due date`}
+                  ? 'Estimated due date (40+0)'
+                  : `${Math.abs(differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)))} days past EDD — calm waiting window`}
               </Text>
             </Box>
 

@@ -147,6 +147,22 @@ export const authService = {
     email: string;
     first_name: string;
     pregnancy_start_date: string;
+    dating_source?: 'lmp' | 'ultrasound' | 'doctor_edd';
+    locked_due_date?: string | null;
+    ultrasound_date?: string | null;
+    ultrasound_ga_days?: number | null;
+    ob_lock_enabled?: boolean;
+    still_waiting_confirmed_at?: string | null;
+    baby_count?: number;
+    baby_labels?: string[];
+    multiples_type?: 'dcda' | 'mcda' | 'mcma' | 'triplets_unspecified' | 'unknown' | null;
+    pregnancy_status?: 'active' | 'paused_loss' | 'completed';
+    size_display_mode?: 'clinical' | 'comparison';
+    health_conditions?: string[];
+    dietary_preferences?: string[];
+    pre_pregnancy_weight_kg?: number | null;
+    height_cm?: number | null;
+    glucose_unit?: 'mg/dL' | 'mmol/L';
     blood_type?: string | null;
     emergency_contact?: string | null;
     accepted_terms_at?: string | null;
@@ -167,6 +183,22 @@ export const authService = {
       const fields = {
         first_name: profile.first_name,
         pregnancy_start_date: profile.pregnancy_start_date,
+        dating_source: profile.dating_source,
+        locked_due_date: profile.locked_due_date,
+        ultrasound_date: profile.ultrasound_date,
+        ultrasound_ga_days: profile.ultrasound_ga_days,
+        ob_lock_enabled: profile.ob_lock_enabled,
+        still_waiting_confirmed_at: profile.still_waiting_confirmed_at,
+        baby_count: profile.baby_count,
+        baby_labels: profile.baby_labels,
+        multiples_type: profile.multiples_type,
+        pregnancy_status: profile.pregnancy_status,
+        size_display_mode: profile.size_display_mode,
+        health_conditions: profile.health_conditions,
+        dietary_preferences: profile.dietary_preferences,
+        pre_pregnancy_weight_kg: profile.pre_pregnancy_weight_kg,
+        height_cm: profile.height_cm,
+        glucose_unit: profile.glucose_unit,
         blood_type: profile.blood_type,
         emergency_contact: profile.emergency_contact,
       };
@@ -188,13 +220,13 @@ export const authService = {
     return data;
   },
 
-  async initUserMemory(userId: string) {
+  async initUserMemory(userId: string, initialSummary?: string) {
     console.log(`[DB: authService] INSERT into user_memory (user: ${userId})`);
     const { error } = await supabase
       .from('user_memory')
       .upsert({
         user_id: userId,
-        markdown_summary: 'No history yet.',
+        markdown_summary: initialSummary?.trim() || 'No history yet.',
       });
     if (error) throw error;
   },

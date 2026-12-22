@@ -233,7 +233,8 @@ export function VitaminChecklist() {
                       paddingVertical="s"
                       paddingHorizontal="m"
                       style={{
-                        backgroundColor: isTaken ? theme.colors.accentLight : theme.colors.surfaceFrosted,
+                        // Opaque: the swipe actions sit behind this row and show through a translucent fill
+                        backgroundColor: isTaken ? theme.colors.accentLight : '#FFFFFF',
                       }}
                     >
                       <Box

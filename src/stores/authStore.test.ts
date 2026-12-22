@@ -6,6 +6,12 @@ import { useAuthStore } from './authStore';
 
 const user: User = {
   id: 'user-1', email: 'parent@example.com', first_name: 'Alex', pregnancy_start_date: '2026-01-01',
+  dating_source: 'lmp', locked_due_date: null, ultrasound_date: null, ultrasound_ga_days: null,
+  ob_lock_enabled: false, still_waiting_confirmed_at: null,
+  baby_count: 1, baby_labels: ['Baby'], multiples_type: null, pregnancy_status: 'active',
+  pregnancy_status_changed_at: null, size_display_mode: 'clinical', health_conditions: [],
+  dietary_preferences: [], pre_pregnancy_weight_kg: null, height_cm: null,
+  glucose_unit: 'mg/dL', glucose_targets: null,
   blood_type: null, emergency_contact: null, subscription_tier: 'free', accepted_terms_at: null,
   accepted_privacy_at: null, accepted_health_ai_consent_at: null, age_confirmed_at: null,
   legal_policy_version: null, created_at: '2026-01-01T00:00:00.000Z',
