@@ -166,7 +166,7 @@ export function SymptomLogger() {
           marginBottom="m"
           style={{ borderRadius: 16 }}
         >
-          <Text variant="bodySmall" fontFamily="Inter_600SemiBold" marginBottom="s">
+          <Text variant="bodySmall" weight="semibold" marginBottom="s">
             Severity for {activeSymptom}:
           </Text>
 
@@ -198,7 +198,7 @@ export function SymptomLogger() {
                     />
                     <Text
                       variant="caption"
-                      fontFamily={isChosen ? 'Inter_700Bold' : 'Inter_400Regular'}
+                      weight={isChosen ? 'bold' : 'regular'}
                       color="textSecondary"
                       marginTop="xs"
                     >
@@ -238,7 +238,7 @@ export function SymptomLogger() {
                 paddingVertical="s"
               >
                 <Box flexDirection="row" alignItems="center">
-                  <Text variant="bodySmall" fontFamily="Inter_600SemiBold">
+                  <Text variant="bodySmall" weight="semibold">
                     {log.symptom_name}
                   </Text>
                   <Box
@@ -253,7 +253,7 @@ export function SymptomLogger() {
                   >
                     <Text
                       variant="caption"
-                      fontFamily="Inter_700Bold"
+                      weight="bold"
                       style={{
                         color: SEVERITY_LEVELS[Math.min(log.severity - 1, 4)]?.color,
                       }}

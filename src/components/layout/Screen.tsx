@@ -15,6 +15,7 @@ interface ScreenProps {
   hasTabBar?: boolean;
   backgroundColor?: keyof Theme['colors'];
   style?: ViewStyle;
+  scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
 }
 
 export function Screen({
@@ -27,6 +28,7 @@ export function Screen({
   hasTabBar = true,
   backgroundColor = 'mainBackground',
   style,
+  scrollRef,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme<Theme>();
@@ -56,6 +58,7 @@ export function Screen({
     >
       {scrollable ? (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: extraBottomPadding }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

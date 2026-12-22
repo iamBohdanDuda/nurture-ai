@@ -63,16 +63,6 @@ describe('chatStore', () => {
     expect(useChatStore.getState().weekStartTimestamp).toBe(new Date(2026, 5, 8).getTime());
   });
 
-  it.each([
-    ['groq' as const, undefined, 'openai/gpt-oss-120b'],
-    ['openai' as const, undefined, 'gpt-4o-mini'],
-    ['gemini' as const, undefined, 'gemini-3.1-flash-lite'],
-    ['groq' as const, 'custom-model', 'custom-model'],
-  ])('selects provider %s with the expected model', (provider, model, expectedModel) => {
-    useChatStore.getState().setSelectedProvider(provider, model);
-    expect(useChatStore.getState()).toMatchObject({ selectedProvider: provider, selectedModel: expectedModel });
-  });
-
   it('persists quotas and preferences but not transient messages or streaming state', async () => {
     useChatStore.getState().addMessage(message('private'));
     useChatStore.getState().setStreaming(true);
@@ -85,26 +75,7 @@ describe('chatStore', () => {
     expect(raw).not.toContain('isStreaming');
     expect(JSON.parse(raw!).state).toMatchObject({
       weeklyMessageCount: 1, userMemoryMd: 'Private health notes',
-      selectedProvider: 'gemini', activeChatId: 'chat-private',
-    });
-  });
-
-  it('migrates persisted retired providers and models during rehydration', async () => {
-    await AsyncStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify({
-      state: { selectedProvider: 'openai', selectedModel: 'gpt-4o-mini' }, version: 0,
-    }));
-    await useChatStore.persist.rehydrate();
-    await flushPersistence();
-    expect(useChatStore.getState()).toMatchObject({
-      selectedProvider: 'groq', selectedModel: 'openai/gpt-oss-120b',
-    });
-    await AsyncStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify({
-      state: { selectedProvider: 'gemini', selectedModel: 'gemini-2.5-pro' }, version: 0,
-    }));
-    await useChatStore.persist.rehydrate();
-    await flushPersistence();
-    expect(useChatStore.getState()).toMatchObject({
-      selectedProvider: 'gemini', selectedModel: 'gemini-3.1-flash-lite',
+      activeChatId: 'chat-private',
     });
   });
 });

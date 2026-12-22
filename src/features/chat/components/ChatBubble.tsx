@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
-import { View, StyleSheet, Text as RNText, TouchableOpacity, Alert } from 'react-native';
-import { Bubble, type BubbleProps, type IMessage } from 'react-native-gifted-chat';
+import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { Bubble, Time, type BubbleProps, type IMessage } from 'react-native-gifted-chat';
 import { useTheme } from '@shopify/restyle';
+import { Text } from '@/theme/restyleComponents';
 import { type Theme } from '@/theme/theme';
 import { FlagIcon, SparkleIcon, WrenchIcon } from 'phosphor-react-native';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -62,14 +63,13 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
               style={{ marginRight: 4 }}
             />
           )}
-          <RNText
-            style={[
-              styles.hintText,
-              { color: isMemoryHint ? (theme.colors.primaryDark || '#D53F8C') : theme.colors.textMuted },
-            ]}
+          <Text
+            variant="micro"
+            weight="semibold"
+            style={{ color: isMemoryHint ? (theme.colors.primaryDark || '#D53F8C') : theme.colors.textMuted }}
           >
             {toolHint}
-          </RNText>
+          </Text>
         </View>
       )}
       <View ref={bubbleRef} collapsable={false} style={{ maxWidth: '100%' }}>
@@ -86,13 +86,22 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
             isUser={messageProps.currentMessage?.user?._id === 'current-user'}
           />
         )}
+        renderTime={(timeProps) => (
+          <Time
+            {...timeProps}
+            timeTextStyle={{
+              left: { color: theme.colors.textMuted },
+              right: { color: theme.colors.black },
+            }}
+          />
+        )}
         wrapperStyle={{
           left: {
             backgroundColor: theme.colors.chatBubbleAI,
             borderRadius: 20,
             borderBottomLeftRadius: 6,
-            paddingVertical: 4,
-            paddingHorizontal: 4,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
             marginBottom: 6,
             maxWidth: '100%',
             borderWidth: 1,
@@ -107,8 +116,8 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
             backgroundColor: theme.colors.chatBubbleUser,
             borderRadius: 20,
             borderBottomRightRadius: 6,
-            paddingVertical: 4,
-            paddingHorizontal: 4,
+            paddingVertical: 6,
+            paddingHorizontal: 8,
             marginBottom: 6,
             maxWidth: '100%',
             shadowColor: theme.colors.shadow,
@@ -122,9 +131,9 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
       </View>
       {isAI && (
         <View style={styles.aiFooterRow}>
-          <RNText style={[styles.aiFooterText, { color: theme.colors.textMuted }]}>
+          <Text variant="micro" weight="regular" color="textMuted">
             AI-generated • Informational only
-          </RNText>
+          </Text>
           <TouchableOpacity
             onPress={() =>
               Alert.alert(
@@ -138,9 +147,9 @@ export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props 
             accessibilityLabel="Report inaccurate or unsafe AI response"
           >
             <FlagIcon size={11} color={theme.colors.textMuted} />
-            <RNText style={[styles.aiFooterText, { color: theme.colors.textMuted, marginLeft: 3 }]}>
+            <Text variant="micro" weight="regular" color="textMuted" style={{ marginLeft: 3 }}>
               Report
-            </RNText>
+            </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -160,10 +169,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     marginBottom: 4,
   },
-  aiFooterText: {
-    fontSize: 10,
-    fontFamily: 'Inter_400Regular',
-  },
   reportButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -178,10 +183,5 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 4,
     marginLeft: 6,
-  },
-  hintText: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    fontWeight: '600',
   },
 });

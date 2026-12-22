@@ -4,6 +4,7 @@ import { ChartLineUpIcon, ChatCircleDotsIcon, HouseIcon, UserIcon } from 'phosph
 import { useTheme } from '@shopify/restyle';
 import { Platform, View, StyleSheet } from 'react-native';
 import { type Theme } from '@/theme/theme';
+import { tabBarLabelStyle } from '@/theme/typography';
 import { useAuthStore } from '@/stores/authStore';
 
 // Phosphor glyphs as template PNGs (regenerate with `node scripts/build-tab-icons.mjs`).
@@ -72,10 +73,8 @@ export default function TabLayout() {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.surfaceFrosted }]} />
         ),
         tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 11,
+          ...tabBarLabelStyle,
           marginTop: 2,
-          letterSpacing: 0.1,
         },
         tabBarItemStyle: {
           paddingVertical: 2,

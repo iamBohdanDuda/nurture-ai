@@ -109,7 +109,7 @@ export default function ProfileScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <Text variant="h1" color="primary" fontFamily="Inter_700Bold">
+                  <Text variant="h1" color="primary" weight="bold">
                     {user?.first_name ? user.first_name.charAt(0).toUpperCase() : 'M'}
                   </Text>
                 </Box>
@@ -137,7 +137,7 @@ export default function ProfileScreen() {
           </Box>
         </Touchable>
 
-        <Text variant="h2" color="textPrimary" marginTop="m" fontFamily="Inter_700Bold">
+        <Text variant="h2" color="textPrimary" marginTop="m" weight="bold">
           {user?.first_name ?? 'Mama'}
         </Text>
         <Text variant="bodySmall" color="textSecondary" marginTop="xs">
@@ -158,7 +158,7 @@ export default function ProfileScreen() {
               alignItems="center"
             >
               <SparkleIcon size={13} color={theme.colors.gold} weight="fill" style={{ marginRight: 5 }} />
-              <Text variant="caption" color="textPrimary" fontFamily="Inter_700Bold">
+              <Text variant="caption" color="textPrimary" weight="bold">
                 Nurture Pro Member
               </Text>
             </Box>
@@ -174,7 +174,7 @@ export default function ProfileScreen() {
               alignItems="center"
             >
               <LeafIcon size={13} color={theme.colors.secondary} style={{ marginRight: 5 }} />
-              <Text variant="caption" color="secondary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="secondary" weight="semibold">
                 Free Plan
               </Text>
             </Box>
@@ -192,7 +192,7 @@ export default function ProfileScreen() {
         >
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
             <Box alignItems="center">
-              <Text variant="caption" color="textMuted" style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.8 }}>
+              <Text variant="overline">
                 CURRENT WEEK
               </Text>
               <Text variant="statValue" color="primary" marginTop="xs">
@@ -219,7 +219,7 @@ export default function ProfileScreen() {
             </Box>
 
             <Box alignItems="center">
-              <Text variant="caption" color="textMuted" style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.8 }}>
+              <Text variant="overline">
                 ESTIMATED DUE
               </Text>
               <Text variant="statValue" color="coral" marginTop="xs">
@@ -265,7 +265,7 @@ export default function ProfileScreen() {
                 >
                   <item.icon size={20} color={item.color} />
                 </Box>
-                <Text variant="body" marginLeft="m" flex={1} fontFamily="Inter_500Medium">
+                <Text variant="body" marginLeft="m" flex={1} weight="medium">
                   {item.label}
                 </Text>
                 <CaretRightIcon size={18} color={theme.colors.textMuted} weight="bold" />
@@ -305,7 +305,7 @@ export default function ProfileScreen() {
                   <DiamondIcon size={20} color={theme.colors.primary} />
                 )}
               </Box>
-              <Text variant="body" marginLeft="m" flex={1} fontFamily="Inter_500Medium">
+              <Text variant="body" marginLeft="m" flex={1} weight="medium">
                 {isPremium ? 'Manage Membership' : 'Upgrade to Nurture Pro'}
               </Text>
               <CaretRightIcon size={18} color={theme.colors.textMuted} weight="bold" />

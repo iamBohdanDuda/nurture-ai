@@ -193,7 +193,7 @@ export function ResetPasswordScreen() {
 
         <Box alignItems="center" marginTop="l">
           <Touchable onPress={handleBackToLogin} accessibilityRole="link">
-            <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
+            <Text variant="bodySmall" color="primary" weight="semibold">
               Back to Sign In
             </Text>
           </Touchable>

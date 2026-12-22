@@ -26,7 +26,6 @@ import { DIETARY_PREFERENCES, HEALTH_CONDITIONS } from '@/utils/pregnancy';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import {
   BowlFoodIcon,
-  CalendarIcon,
   CheckIcon,
   FirstAidIcon,
   FlowerLotusIcon,
@@ -187,11 +186,10 @@ export function OnboardingScreen() {
     // Step 2: Pregnancy Start Date
     <Box key="date" width="100%" paddingHorizontal="m">
       <Animated.View entering={FadeInRight.duration(400)}>
-        <Box flexDirection="row" alignItems="center" justifyContent="center" gap="xs" marginBottom="xs">
+        <Box flexDirection="row" alignItems="center" justifyContent="center" marginBottom="xs">
           <Text variant="h2" textAlign="center" style={{ flexShrink: 1 }}>
             When did your pregnancy begin?
           </Text>
-          <CalendarIcon size={20} color={theme.colors.primary} weight="fill" />
         </Box>
         <Text variant="bodySmall" textAlign="center" marginBottom="m" color="textSecondary">
           Select date on the calendar below. We'll calculate your due date.
@@ -243,7 +241,7 @@ export function OnboardingScreen() {
                     {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
                     <Text
                       variant="bodySmall"
-                      fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
+                      weight={selected ? 'semibold' : 'regular'}
                       style={{
                         color: selected ? '#FFFFFF' : theme.colors.textPrimary,
                       }}
@@ -299,7 +297,7 @@ export function OnboardingScreen() {
                     {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
                     <Text
                       variant="bodySmall"
-                      fontFamily={selected ? 'Inter_600SemiBold' : 'Inter_400Regular'}
+                      weight={selected ? 'semibold' : 'regular'}
                       style={{
                         color: selected ? '#FFFFFF' : theme.colors.textPrimary,
                       }}
@@ -350,7 +348,7 @@ export function OnboardingScreen() {
                 >
                   <Text
                     variant="label"
-                    fontFamily="Inter_600SemiBold"
+                    weight="semibold"
                     color={isSelected ? 'textInverse' : 'textPrimary'}
                   >
                     {bt}

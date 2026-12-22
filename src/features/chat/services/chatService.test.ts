@@ -165,14 +165,14 @@ describe('chatService', () => {
       });
       invoke.mockResolvedValue({ reply: 'Everything looks fine.', tool_call_hint: null });
 
-      const result = await chatService.sendMessage('user-1', 'chat-1', 'Is this safe?', undefined, 'gemini', 'flash');
+      const result = await chatService.sendMessage('user-1', 'chat-1', 'Is this safe?');
 
       expect(result.role).toBe('assistant');
       expect(result.content).toBe('Everything looks fine.');
       const payload = invoke.mock.calls[0][1];
       expect(invoke.mock.calls[0][0]).toBe('chat-orchestrator');
-      expect(payload.provider).toBe('gemini');
-      expect(payload.model).toBe('flash');
+      expect(payload.provider).toBeUndefined();
+      expect(payload.model).toBeUndefined();
       expect(payload.health_context).toEqual({ water: 1000 });
       expect(payload.messages.at(-1)).toEqual({ role: 'user', content: 'Is this safe?' });
 

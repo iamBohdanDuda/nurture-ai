@@ -57,15 +57,11 @@ export function useSendMessage() {
       chatId,
       content,
       imageUrl,
-      provider,
-      model,
     }: {
       chatId: string;
       content: string;
       imageUrl?: string;
-      provider?: string;
-      model?: string;
-    }) => chatService.sendMessage(userId, chatId, content, imageUrl, provider, model),
+    }) => chatService.sendMessage(userId, chatId, content, imageUrl),
 
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({

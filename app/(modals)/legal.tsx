@@ -3,8 +3,9 @@ import { ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
-import { FileTextIcon, ScalesIcon, ShieldCheckIcon, WarningCircleIcon, XIcon } from 'phosphor-react-native';
+import { FileTextIcon, ScalesIcon, ShieldCheckIcon, WarningCircleIcon } from 'phosphor-react-native';
 import { Box, Card, Text } from '@/theme/restyleComponents';
+import { ModalHeader } from '@/components/layout/ModalHeader';
 import { Touchable } from '@/components/primitives/Touchable';
 import { type Theme } from '@/theme/theme';
 import { LEGAL_DOCUMENTS, type LegalDocumentKey } from '@/content/legalDocuments';
@@ -32,53 +33,32 @@ export default function LegalDocumentScreen() {
   const [activeDoc, setActiveDoc] = useState<LegalDocumentKey>(initialDoc);
   const document = LEGAL_DOCUMENTS[activeDoc];
 
-  const renderDocIcon = () => {
-    switch (activeDoc) {
-      case 'privacy':
-        return <ShieldCheckIcon size={20} color={theme.colors.secondary} weight="fill" />;
-      case 'disclaimer':
-        return <WarningCircleIcon size={20} color={theme.colors.warning} weight="fill" />;
-      case 'licenses':
-        return <FileTextIcon size={20} color={theme.colors.accent} weight="fill" />;
-      default:
-        return <ScalesIcon size={20} color={theme.colors.primary} weight="fill" />;
-    }
-  };
+  const docIcon =
+    activeDoc === 'privacy'
+      ? ShieldCheckIcon
+      : activeDoc === 'disclaimer'
+        ? WarningCircleIcon
+        : activeDoc === 'licenses'
+          ? FileTextIcon
+          : ScalesIcon;
+  const docIconColor =
+    activeDoc === 'privacy'
+      ? theme.colors.secondary
+      : activeDoc === 'disclaimer'
+        ? theme.colors.warning
+        : activeDoc === 'licenses'
+          ? theme.colors.accent
+          : theme.colors.primary;
 
   return (
-    <Box flex={1} backgroundColor="mainBackground" style={{ paddingTop: insets.top }}>
-      {/* Header */}
-      <Box
-        flexDirection="row"
-        alignItems="center"
-        justifyContent="space-between"
-        paddingHorizontal="m"
-        paddingVertical="m"
-        backgroundColor="surfaceElevated"
-        borderBottomWidth={1}
-        borderBottomColor="border"
-      >
-        <Box flexDirection="row" alignItems="center" gap="s">
-          {renderDocIcon()}
-          <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
-            {document.title}
-          </Text>
-        </Box>
-        <Touchable onPress={() => router.back()} accessibilityLabel="Close legal document">
-          <Box
-            width={34}
-            height={34}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            alignItems="center"
-            justifyContent="center"
-            borderWidth={1}
-            borderColor="border"
-          >
-            <XIcon size={18} color={theme.colors.textPrimary} weight="bold" />
-          </Box>
-        </Touchable>
-      </Box>
+    <Box flex={1} backgroundColor="mainBackground">
+      <ModalHeader
+        title={document.title}
+        icon={docIcon}
+        iconColor={docIconColor}
+        onClose={() => router.back()}
+        closeLabel="Close legal document"
+      />
 
       {/* Document Switcher Tabs */}
       <Box
@@ -108,7 +88,7 @@ export default function LegalDocumentScreen() {
               >
                 <Text
                   variant="caption"
-                  fontFamily="Inter_600SemiBold"
+                  weight="semibold"
                   color={isActive ? 'textInverse' : 'textSecondary'}
                 >
                   {tab.label}
@@ -130,17 +110,17 @@ export default function LegalDocumentScreen() {
           <Text variant="caption" color="textMuted" marginBottom="xs">
             Last Updated: {document.lastUpdated}
           </Text>
-          <Text variant="bodySmall" color="textSecondary" style={{ lineHeight: 20 }}>
+          <Text variant="bodySmall" color="textSecondary">
             {document.summary}
           </Text>
         </Card>
 
         {document.sections.map((section) => (
           <Card key={section.heading} variant="elevated" padding="m" marginBottom="s">
-            <Text variant="h3" color="textPrimary" marginBottom="xs" style={{ fontSize: 16 }}>
+            <Text variant="body" weight="semibold" color="textPrimary" marginBottom="xs">
               {section.heading}
             </Text>
-            <Text variant="bodySmall" color="textSecondary" style={{ lineHeight: 21 }}>
+            <Text variant="bodySmall" color="textSecondary">
               {section.body}
             </Text>
           </Card>

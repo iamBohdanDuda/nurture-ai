@@ -6,6 +6,7 @@ import { EyeIcon, EyeSlashIcon } from 'phosphor-react-native';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
 import { type Theme } from '@/theme/theme';
+import { inputTextStyle } from '@/theme/typography';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -91,9 +92,8 @@ export function Input({
           onBlur={handleBlur}
           placeholderTextColor={theme.colors.inputPlaceholder}
           style={{
+            ...inputTextStyle,
             flex: 1,
-            fontFamily: 'Inter_400Regular',
-            fontSize: 16,
             color: theme.colors.textPrimary,
           }}
         />

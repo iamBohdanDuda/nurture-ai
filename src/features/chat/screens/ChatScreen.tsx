@@ -7,17 +7,18 @@ import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Box, Text } from '@/theme/restyleComponents';
+import { CloseButton } from '@/components/layout/CloseButton';
+import { Touchable } from '@/components/primitives/Touchable';
 import { ChatBubble } from '../components/ChatBubble';
 import { ChatInputBar } from '../components/ChatInputBar';
 import { SuggestedQuestions } from '../components/SuggestedQuestions';
 import { MessageActionMenu, type BubbleRect, type MessageMenuAction, type MessageMenuTarget } from '../components/MessageActionMenu';
 import { MessageLimitBanner } from '../components/MessageLimitBanner';
-import { AIProviderSelector } from '../components/AIProviderSelector';
 import { UserMemoryModal } from '../components/UserMemoryModal';
 import { useChat } from '../hooks/useChat';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { type ChatMessageUI } from '@/types/common';
-import { ArrowsClockwiseIcon, ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, CopyIcon, HeartIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
+import { ArrowsClockwiseIcon, BrainIcon, ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, CopyIcon, HeartIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TrashIcon } from 'phosphor-react-native';
 
 type AnimatedListRef = NonNullable<
   React.ComponentProps<typeof GiftedChat>['messagesContainerRef']
@@ -59,9 +60,6 @@ export function ChatScreen() {
     isPremium,
     showSuggestions,
     isSending,
-    selectedProvider,
-    selectedModel,
-    setSelectedProvider,
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,
@@ -224,7 +222,6 @@ export function ChatScreen() {
           marginTop="s"
           color="textSecondary"
           paddingHorizontal="l"
-          style={{ lineHeight: 22 }}
         >
           I'm your AI pregnancy wellness companion. Ask me about general nutrition, daily tracking, or upload a meal photo — always consult your healthcare provider for medical advice.
         </Text>
@@ -274,7 +271,7 @@ export function ChatScreen() {
                 <SparkleIcon size={20} color={theme.colors.primary} weight="fill" />
               </Box>
               <Box flex={1}>
-                <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
+                <Text variant="h3" color="textPrimary" weight="bold">
                   Nurture Companion
                 </Text>
                 <Box flexDirection="row" alignItems="center" marginTop="xs">
@@ -301,20 +298,16 @@ export function ChatScreen() {
                 accessibilityLabel="View AI Memory Notes"
               >
                 <Box
+                  width={36}
                   height={36}
-                  paddingHorizontal="m"
                   borderRadius="full"
                   backgroundColor="warmSurfaceSoft"
                   borderWidth={1}
                   borderColor="border"
-                  flexDirection="row"
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <SparkleIcon size={13} color={theme.colors.primary} weight="fill" style={{ marginRight: 4 }} />
-                  <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
-                    Memory
-                  </Text>
+                  <BrainIcon size={18} color={theme.colors.primary} weight="bold" />
                 </Box>
               </TouchableOpacity>
 
@@ -340,13 +333,6 @@ export function ChatScreen() {
             </Box>
           </Box>
 
-          {/* AI Provider Switcher */}
-          <AIProviderSelector
-            selectedProvider={selectedProvider}
-            selectedModel={selectedModel}
-            onSelectProvider={setSelectedProvider}
-          />
-
           {/* Persistent Medical & Emergency Notice */}
           <TouchableOpacity
             onPress={() => router.push('/(modals)/legal?doc=disclaimer')}
@@ -361,9 +347,9 @@ export function ChatScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Text variant="caption" color="textMuted" style={{ fontSize: 10.5, lineHeight: 14 }}>
+              <Text variant="micro" weight="regular" color="textMuted">
                 Informational AI only—not medical advice. For emergencies or urgent symptoms, contact your OB-GYN or emergency services.{' '}
-                <Text variant="caption" color="primary" style={{ fontSize: 10.5, textDecorationLine: 'underline' }}>
+                <Text variant="micro" weight="medium" color="primary" style={{ textDecorationLine: 'underline' }}>
                   Disclaimer
                 </Text>
               </Text>
@@ -372,53 +358,60 @@ export function ChatScreen() {
 
           {/* Inline message limit progress card */}
           {!isPremium && (
-            <Box
-              marginTop="s"
-              paddingHorizontal="m"
-              paddingVertical="s"
-              borderRadius="m"
-              backgroundColor="warmSurfaceSoft"
-              borderWidth={1}
-              borderColor="border"
+            <Touchable
+              onPress={() => router.push('/(modals)/paywall')}
+              activeScale={0.98}
+              accessibilityRole="button"
+              accessibilityLabel="View upgrade options"
             >
               <Box
-                flexDirection="row"
-                justifyContent="space-between"
-                alignItems="center"
-                marginBottom="xs"
+                marginTop="s"
+                paddingHorizontal="m"
+                paddingVertical="s"
+                borderRadius="m"
+                backgroundColor="warmSurfaceSoft"
+                borderWidth={1}
+                borderColor="border"
               >
-                <Box flexDirection="row" alignItems="center">
-                  <ChatsCircleIcon size={13} color={theme.colors.textSecondary} style={{ marginRight: 6 }} />
-                  <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold">
-                    {weeklyMessageCount}/{weeklyMessageLimit} messages this week
-                  </Text>
-                </Box>
-                {weeklyMessageCount >= weeklyMessageLimit ? (
-                  <Box
-                    backgroundColor="primary"
-                    paddingHorizontal="s"
-                    borderRadius="full"
-                  >
-                    <Text variant="caption" color="textInverse" fontFamily="Inter_700Bold">
-                      Limit reached
+                <Box
+                  flexDirection="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  marginBottom="xs"
+                >
+                  <Box flexDirection="row" alignItems="center">
+                    <ChatsCircleIcon size={13} color={theme.colors.textSecondary} style={{ marginRight: 6 }} />
+                    <Text variant="caption" color="textSecondary" weight="semibold">
+                      {weeklyMessageCount}/{weeklyMessageLimit} messages this week
                     </Text>
                   </Box>
-                ) : (
-                  <Text variant="caption" color="textMuted">
-                    {weeklyMessageLimit - weeklyMessageCount} left
-                  </Text>
-                )}
-              </Box>
+                  {weeklyMessageCount >= weeklyMessageLimit ? (
+                    <Box
+                      backgroundColor="primary"
+                      paddingHorizontal="s"
+                      borderRadius="full"
+                    >
+                      <Text variant="caption" color="textInverse" weight="bold">
+                        Limit reached
+                      </Text>
+                    </Box>
+                  ) : (
+                    <Text variant="caption" color="textMuted">
+                      {weeklyMessageLimit - weeklyMessageCount} left
+                    </Text>
+                  )}
+                </Box>
 
-              <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
-                <Box
-                  height={4}
-                  borderRadius="full"
-                  backgroundColor={weeklyMessageCount >= weeklyMessageLimit ? 'error' : 'primary'}
-                  style={{ width: `${limitPercent}%` }}
-                />
+                <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
+                  <Box
+                    height={4}
+                    borderRadius="full"
+                    backgroundColor={weeklyMessageCount >= weeklyMessageLimit ? 'error' : 'primary'}
+                    style={{ width: `${limitPercent}%` }}
+                  />
+                </Box>
               </Box>
-            </Box>
+            </Touchable>
           )}
         </Box>
 
@@ -550,9 +543,10 @@ export function ChatScreen() {
           >
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="l">
               <Text variant="h2">Previous Chats</Text>
-              <TouchableOpacity onPress={() => setChatListVisible(false)}>
-                <XIcon size={24} color={theme.colors.textPrimary} weight="bold" />
-              </TouchableOpacity>
+              <CloseButton
+                onPress={() => setChatListVisible(false)}
+                accessibilityLabel="Close previous chats"
+              />
             </Box>
 
             <TouchableOpacity 
@@ -570,7 +564,7 @@ export function ChatScreen() {
                 marginBottom="m"
               >
                 <PlusIcon size={24} color={theme.colors.accent} weight="bold" />
-                <Text variant="body" color="accent" marginLeft="s" fontFamily="Inter_600SemiBold">
+                <Text variant="body" color="accent" marginLeft="s" weight="semibold">
                   Start New Chat
                 </Text>
               </Box>
@@ -590,7 +584,7 @@ export function ChatScreen() {
                   >
                     <ChatsCircleIcon size={28} color={theme.colors.accent} />
                   </Box>
-                  <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary" textAlign="center">
+                  <Text variant="body" weight="semibold" color="textPrimary" textAlign="center">
                     No Previous Chats Yet
                   </Text>
                   <Text variant="bodySmall" color="textMuted" textAlign="center" marginTop="xs">
@@ -645,7 +639,7 @@ export function ChatScreen() {
                           <Box flexDirection="row" alignItems="center">
                             <Text
                               variant="body"
-                              fontFamily={isActive ? 'Inter_600SemiBold' : 'Inter_500Medium'}
+                              weight={isActive ? 'semibold' : 'medium'}
                               color={isActive ? 'primary' : 'textPrimary'}
                               numberOfLines={1}
                               style={{ flexShrink: 1 }}
@@ -660,7 +654,7 @@ export function ChatScreen() {
                                 borderRadius="s"
                                 marginLeft="xs"
                               >
-                                <Text style={{ fontSize: 10, color: theme.colors.primaryDark, fontWeight: '700' }}>
+                                <Text variant="micro" weight="bold" color="primaryDark">
                                   Active
                                 </Text>
                               </Box>

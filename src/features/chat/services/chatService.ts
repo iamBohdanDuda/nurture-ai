@@ -218,11 +218,9 @@ export const chatService = {
     userId: string,
     chatId: string,
     content: string,
-    imageUrl?: string,
-    provider: string = 'gemini',
-    model?: string
+    imageUrl?: string
   ): Promise<ChatMessage> {
-    console.log('[ChatService] sendMessage called:', { chatId, provider, model });
+    console.log('[ChatService] sendMessage called:', { chatId });
 
     // 1. Persist the user message. Prefer the server row so local and remote copies share one id.
     let userMessage: ChatMessage = {
@@ -277,8 +275,6 @@ export const chatService = {
       messages: history,
       health_context: healthContext,
       utc_offset_minutes: -new Date().getTimezoneOffset(),
-      provider,
-      model,
     });
     return this.saveAndReturnAIResponse(
       userId,
@@ -296,9 +292,7 @@ export const chatService = {
   async regenerateMessage(
     userId: string,
     chatId: string,
-    content: string,
-    provider: string = 'gemini',
-    model?: string
+    content: string
   ): Promise<ChatMessage> {
     const messages = await this.getMessages(userId, chatId, AI_HISTORY_LIMIT);
     const targetIndex = messages.findIndex((message) => message.role === 'user');
@@ -334,7 +328,7 @@ export const chatService = {
       )
     );
 
-    return this.sendMessage(userId, chatId, content, undefined, provider, model);
+    return this.sendMessage(userId, chatId, content);
   },
 
   /**

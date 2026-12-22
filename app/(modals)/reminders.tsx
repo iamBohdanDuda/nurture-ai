@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Switch, TextInput, useWindowDimensions } from 'react-native';
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import {
   BellIcon,
@@ -17,9 +16,9 @@ import {
   PillIcon,
   SparkleIcon,
   TrashIcon,
-  XIcon,
 } from 'phosphor-react-native';
 import { Screen } from '@/components/layout/Screen';
+import { ModalHeader } from '@/components/layout/ModalHeader';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { Touchable } from '@/components/primitives/Touchable';
@@ -43,6 +42,7 @@ import {
   type Reminder,
 } from '@/types/database';
 import { type Theme } from '@/theme/theme';
+import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DEFAULT_VITAMINS = [
@@ -96,7 +96,7 @@ function TimeField({
           backgroundColor="warmSurfaceSoft"
         >
           <TextInput
-            style={{ fontFamily: 'Inter_500Medium', fontSize: 15, color: theme.colors.textPrimary, paddingVertical: 10 }}
+            style={{ ...TYPE_SCALE.bodyCompact, fontFamily: FONT_FAMILIES.medium, color: theme.colors.textPrimary, paddingVertical: 10 }}
             value={value}
             onChangeText={onChangeText}
             placeholder="2000"
@@ -127,7 +127,7 @@ function TimeField({
               alignItems="center"
             >
               <ClockIcon size={18} color={theme.colors.primary} />
-              <Text variant="bodySmall" color="textPrimary" flex={1} marginLeft="s" fontFamily="Inter_600SemiBold">
+              <Text variant="bodySmall" color="textPrimary" flex={1} marginLeft="s" weight="semibold">
                 {value}
               </Text>
               {showPicker ? (
@@ -281,7 +281,6 @@ function ReminderRow({
 
 export default function RemindersScreen() {
   const theme = useTheme<Theme>();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const userId = useAuthStore((s) => s.user?.id);
   const isPremium = useSubscriptionStore((s) => s.isPremium);
@@ -561,50 +560,14 @@ export default function RemindersScreen() {
       backgroundColor="mainBackground"
       style={{ width: '100%' }}
     >
-      <Box
-        paddingHorizontal="m"
-        paddingBottom="m"
-        backgroundColor="surfaceElevated"
-        borderBottomWidth={1}
-        borderColor="border"
-        flexDirection="row"
-        alignItems="center"
-        style={{ paddingTop: Math.max(insets.top + 8, 20) }}
-      >
-        <Touchable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Close reminders">
-          <Box
-            width={34}
-            height={34}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            borderWidth={1}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-            marginRight="m"
-          >
-            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-          </Box>
-        </Touchable>
-        <Box flex={1}>
-          <Text variant="h2" color="textPrimary">
-            Your Gentle Routine
-          </Text>
-          <Text variant="caption" color="textMuted">
-            Reminders, quiet hours and habits, all in one place
-          </Text>
-        </Box>
-        <Box
-          width={38}
-          height={38}
-          borderRadius="full"
-          backgroundColor="primaryLight"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <BellIcon size={19} color={theme.colors.primary} weight="fill" />
-        </Box>
-      </Box>
+      <ModalHeader
+        title="Your Gentle Routine"
+        subtitle="Reminders, quiet hours and habits, all in one place"
+        icon={BellIcon}
+        iconBackgroundColor="primaryLight"
+        onClose={() => router.back()}
+        closeLabel="Close reminders"
+      />
 
       {loading ? (
         <Box flex={1} alignItems="center" justifyContent="center">
@@ -736,7 +699,7 @@ export default function RemindersScreen() {
                           <Text
                             variant="caption"
                             color={selected ? 'secondary' : 'textSecondary'}
-                            fontFamily={selected ? 'Inter_700Bold' : 'Inter_500Medium'}
+                            weight={selected ? 'bold' : 'medium'}
                           >
                             {option.label}
                           </Text>
@@ -775,7 +738,7 @@ export default function RemindersScreen() {
                           <Text
                             variant="caption"
                             color={selected ? 'textInverse' : 'textSecondary'}
-                            fontFamily="Inter_700Bold"
+                            weight="bold"
                           >
                             {label}
                           </Text>
@@ -847,7 +810,7 @@ export default function RemindersScreen() {
                           <Text
                             variant="caption"
                             color={selected ? 'info' : 'textSecondary'}
-                            fontFamily={selected ? 'Inter_700Bold' : 'Inter_500Medium'}
+                            weight={selected ? 'bold' : 'medium'}
                           >
                             Every {minutes} min
                           </Text>

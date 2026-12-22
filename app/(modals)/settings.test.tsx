@@ -3,6 +3,7 @@ import { Share } from 'react-native';
 import SettingsScreen from './settings';
 import { supabase } from '@/config/supabase';
 import { useAuthStore } from '@/stores/authStore';
+import { useTrackingStore } from '@/stores/trackingStore';
 import { authService } from '@/features/auth/services/authService';
 import { biometricAuthService } from '@/features/auth/services/biometricAuthService';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -75,6 +76,7 @@ function tableQuery(table: string) {
 
 describe('SettingsScreen biometric security toggle', () => {
   beforeEach(() => {
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useAuthStore.setState({ user: testUser, isAuthenticated: true });
     (useAuth as jest.Mock).mockReturnValue({
       signOut: jest.fn(),
@@ -153,6 +155,15 @@ describe('SettingsScreen biometric security toggle', () => {
 
     await waitFor(() => expect(biometrics.clearCredentials).toHaveBeenCalled());
     expect(screen.getByLabelText('Sign in with Face ID').props.value).toBe(false);
+  });
+
+  it('switches the weight unit between kg and lbs', async () => {
+    const screen = await renderWithProviders(<SettingsScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Pounds' }));
+    expect(useTrackingStore.getState().weightUnit).toBe('lbs');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Kilograms' }));
+    expect(useTrackingStore.getState().weightUnit).toBe('kg');
   });
 
   it('exports reminders, notification preferences and habit proposals', async () => {

@@ -89,6 +89,16 @@ export const trackingService = {
     return data;
   },
 
+  async deleteMeal(userId: string, mealId: string): Promise<void> {
+    const { error } = await supabase
+      .from('meal_logs')
+      .delete()
+      .eq('id', mealId)
+      .eq('user_id', userId);
+
+    if (error) throw error;
+  },
+
   /**
    * Log Water / Hydration Intake with ISO Timestamp
    */
@@ -288,5 +298,12 @@ export const trackingService = {
   async extractMealNutrition(imageBase64: string): Promise<MealAnalysis> {
     const data = await invokeFunction<unknown>('meal-scanner', { image_base64: imageBase64 });
     return MealAnalysisSchema.parse(data);
+  },
+
+  /** This week's meal scans already consumed on the free plan (server-side counter). */
+  async getWeeklyScans(): Promise<number> {
+    const { data, error } = await supabase.rpc('get_ai_usage').maybeSingle();
+    if (error) throw error;
+    return (data as { scans?: number } | null)?.scans ?? 0;
   },
 };

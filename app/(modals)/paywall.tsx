@@ -4,8 +4,9 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases, { type PurchasesOffering } from 'react-native-purchases';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CameraIcon, ChatCircleDotsIcon, HeartbeatIcon, LockIcon, ShieldCheckIcon, SparkleIcon, XIcon, type Icon } from 'phosphor-react-native';
+import { CameraIcon, ChatCircleDotsIcon, HeartbeatIcon, LockIcon, ShieldCheckIcon, SparkleIcon, type Icon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
@@ -124,28 +125,11 @@ export default function PaywallScreen() {
       {/* Floating Top Dismiss Button */}
       <Box
         position="absolute"
-        left={20}
+        right={20}
         zIndex={20}
         style={{ top: Math.max(insets.top + 8, 20) }}
       >
-        <Touchable
-          onPress={handleDismiss}
-          hitSlop={14}
-          accessibilityLabel="Close subscription paywall"
-        >
-          <Box
-            width={34}
-            height={34}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            borderWidth={1}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-          >
-            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-          </Box>
-        </Touchable>
+        <CloseButton onPress={handleDismiss} accessibilityLabel="Close subscription paywall" />
       </Box>
 
       <ScrollView
@@ -176,10 +160,9 @@ export default function PaywallScreen() {
             marginBottom="s"
           >
             <Text
-              variant="caption"
+              variant="overline"
               color="secondary"
-              fontFamily="Inter_700Bold"
-              style={{ fontSize: 11, letterSpacing: 1 }}
+              weight="bold"
             >
               NURTURE+ WELLNESS PASS
             </Text>
@@ -189,7 +172,6 @@ export default function PaywallScreen() {
             variant="h1"
             textAlign="center"
             color="textPrimary"
-            style={{ fontSize: 28, lineHeight: 34 }}
           >
             Empower Your Pregnancy with Confident Care
           </Text>
@@ -234,14 +216,13 @@ export default function PaywallScreen() {
                     <feat.icon size={20} color={theme.colors.primary} weight="fill" />
                   </Box>
                   <Box flex={1}>
-                    <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
+                    <Text variant="body" weight="bold" color="textPrimary">
                       {feat.title}
                     </Text>
                     <Text
                       variant="caption"
                       color="textSecondary"
                       marginTop="xs"
-                      style={{ lineHeight: 16 }}
                     >
                       {feat.subtitle}
                     </Text>
@@ -281,7 +262,7 @@ export default function PaywallScreen() {
                   />
                   <Box>
                     <Box flexDirection="row" alignItems="center" gap="xs">
-                      <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
+                      <Text variant="body" weight="bold" color="textPrimary">
                         Annual Access
                       </Text>
                       {savePercent > 0 && (
@@ -292,10 +273,9 @@ export default function PaywallScreen() {
                           paddingVertical="xs"
                         >
                           <Text
-                            variant="caption"
+                            variant="micro"
                             color="coral"
-                            fontFamily="Inter_700Bold"
-                            style={{ fontSize: 9 }}
+                            weight="bold"
                           >
                             SAVE {savePercent}%
                           </Text>
@@ -309,7 +289,7 @@ export default function PaywallScreen() {
                 </Box>
 
                 <Box alignItems="flex-end">
-                  <Text variant="body" fontFamily="Inter_700Bold" color="primaryDark">
+                  <Text variant="body" weight="bold" color="primaryDark">
                     {trial ? `${trial} free` : annualPrice}
                   </Text>
                   <Text variant="caption" color="textMuted">
@@ -345,7 +325,7 @@ export default function PaywallScreen() {
                     marginRight="m"
                   />
                   <Box>
-                    <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
+                    <Text variant="body" weight="bold" color="textPrimary">
                       Monthly Access
                     </Text>
                     <Text variant="caption" color="textMuted" marginTop="xs">
@@ -355,7 +335,7 @@ export default function PaywallScreen() {
                 </Box>
 
                 <Box alignItems="flex-end">
-                  <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
+                  <Text variant="body" weight="bold" color="textPrimary">
                     {monthlyPrice}
                   </Text>
                   <Text variant="caption" color="textMuted">
@@ -386,10 +366,10 @@ export default function PaywallScreen() {
           />
 
           <Text
-            variant="caption"
+            variant="micro"
+            weight="regular"
             textAlign="center"
             color="textMuted"
-            style={{ fontSize: 11, lineHeight: 15 }}
           >
             {selectedPlan === 'annual' && trial
               ? `After your ${trial} free trial, your subscription automatically renews at ${annualPrice}/year unless cancelled at least 24 hours before the end of the current period.`
@@ -410,13 +390,13 @@ export default function PaywallScreen() {
         >
           <Box flexDirection="row" alignItems="center">
             <ShieldCheckIcon size={16} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
-            <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold" style={{ fontSize: 11 }}>
+            <Text variant="micro" color="textSecondary" weight="semibold">
               Informational Guide
             </Text>
           </Box>
           <Box flexDirection="row" alignItems="center">
             <LockIcon size={14} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
-            <Text variant="caption" color="textSecondary" fontFamily="Inter_600SemiBold" style={{ fontSize: 11 }}>
+            <Text variant="micro" color="textSecondary" weight="semibold">
               Private & Encrypted
             </Text>
           </Box>
@@ -431,19 +411,19 @@ export default function PaywallScreen() {
           marginTop="s"
         >
           <Touchable onPress={handleRestore}>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 11, textDecorationLine: 'underline' }}>
+            <Text variant="micro" weight="regular" color="textMuted" style={{ textDecorationLine: 'underline' }}>
               Restore Purchases
             </Text>
           </Touchable>
-          <Text variant="caption" color="textMuted">•</Text>
+          <Text variant="micro" color="textMuted">•</Text>
           <Touchable onPress={() => router.push('/(modals)/legal?doc=terms')}>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 11, textDecorationLine: 'underline' }}>
+            <Text variant="micro" weight="regular" color="textMuted" style={{ textDecorationLine: 'underline' }}>
               Terms of Service
             </Text>
           </Touchable>
-          <Text variant="caption" color="textMuted">•</Text>
+          <Text variant="micro" color="textMuted">•</Text>
           <Touchable onPress={() => router.push('/(modals)/legal?doc=privacy')}>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 11, textDecorationLine: 'underline' }}>
+            <Text variant="micro" weight="regular" color="textMuted" style={{ textDecorationLine: 'underline' }}>
               Privacy Policy
             </Text>
           </Touchable>

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Image, Share, Alert, Modal } from 'react-native';
+import { Image, Share, Alert, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
-import { FirstAidIcon, SparkleIcon, XIcon } from 'phosphor-react-native';
+import { FirstAidIcon, IdentificationCardIcon, SparkleIcon } from 'phosphor-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Screen } from '@/components/layout/Screen';
+import { ModalHeader } from '@/components/layout/ModalHeader';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -18,6 +21,7 @@ import { type Theme } from '@/theme/theme';
 
 export default function PregnancyCardScreen() {
   const theme = useTheme<Theme>();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const avatarUri = useAuthStore((s) => s.avatarUri);
@@ -77,27 +81,17 @@ export default function PregnancyCardScreen() {
   };
 
   return (
-    <Screen scrollable safeTop backgroundColor="mainBackground">
-      {/* Header Bar */}
-      <Box flexDirection="row" alignItems="center" marginBottom="m">
-        <Touchable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Close pregnancy card">
-          <Box
-            width={34}
-            height={34}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            borderWidth={1}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-            marginRight="m"
-          >
-            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-          </Box>
-        </Touchable>
-        <Text variant="h2">Pregnancy Card</Text>
-      </Box>
-
+    <Screen scrollable={false} padded={false} safeTop={false} hasTabBar={false} backgroundColor="mainBackground">
+      <ModalHeader
+        title="Pregnancy Card"
+        icon={IdentificationCardIcon}
+        onClose={() => router.back()}
+        closeLabel="Close pregnancy card"
+      />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom + 24, 32) }}
+      >
       {/* Premium Digital Health Pass Container */}
       <Box
         borderRadius="2xl"
@@ -116,7 +110,7 @@ export default function PregnancyCardScreen() {
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
           <Box flexDirection="row" alignItems="center">
             <SparkleIcon size={18} color="#FEF3D1" weight="fill" style={{ marginRight: 6 }} />
-            <Text variant="caption" color="white" fontFamily="Inter_700Bold" style={{ letterSpacing: 1.5 }}>
+            <Text variant="overline" color="white" weight="bold">
               NURTURE WELLNESS CARD
             </Text>
           </Box>
@@ -126,7 +120,7 @@ export default function PregnancyCardScreen() {
             paddingHorizontal="m"
             paddingVertical="xs"
           >
-            <Text variant="caption" color="textInverse" fontFamily="Inter_700Bold" style={{ fontSize: 10 }}>
+            <Text variant="micro" color="textInverse" weight="bold">
               ACTIVE
             </Text>
           </Box>
@@ -149,14 +143,14 @@ export default function PregnancyCardScreen() {
             {avatarUri ? (
               <Image source={{ uri: avatarUri }} style={{ width: 64, height: 64, borderRadius: 32 }} />
             ) : (
-              <Text variant="h2" color="primary" fontFamily="Inter_700Bold">
+              <Text variant="h2" color="primary" weight="bold">
                 {user?.first_name ? user.first_name.charAt(0).toUpperCase() : 'M'}
               </Text>
             )}
           </Box>
 
           <Box flex={1}>
-            <Text variant="h2" color="white" fontFamily="Inter_700Bold">
+            <Text variant="h2" color="white" weight="bold">
               {user?.first_name ?? 'Mama'}
             </Text>
             <Text variant="bodySmall" style={{ color: '#FFE6EC' }}>
@@ -176,12 +170,12 @@ export default function PregnancyCardScreen() {
         >
           <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
             <Box flex={1}>
-              <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>CURRENT WEEK</Text>
+              <Text variant="overline">CURRENT WEEK</Text>
               <Text variant="h2" color="primary">Week {currentWeek}</Text>
             </Box>
 
             <Box flex={1} alignItems="flex-end">
-              <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>TRIMESTER</Text>
+              <Text variant="overline">TRIMESTER</Text>
               <Text variant="h3" color="textPrimary">{trimester === 1 ? '1st' : trimester === 2 ? '2nd' : '3rd'} Trimester</Text>
             </Box>
           </Box>
@@ -190,15 +184,15 @@ export default function PregnancyCardScreen() {
 
           <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
             <Box flex={1}>
-              <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>BABY SIZE</Text>
-              <Text variant="bodySmall" fontFamily="Inter_700Bold" color="textPrimary">
+              <Text variant="overline">BABY SIZE</Text>
+              <Text variant="bodySmall" weight="bold" color="textPrimary">
                 {weekInfo.fruitName}
               </Text>
             </Box>
 
             <Box flex={1} alignItems="flex-end">
-              <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>DAYS REMAINING</Text>
-              <Text variant="bodySmall" fontFamily="Inter_700Bold" color="secondary">
+              <Text variant="overline">DAYS REMAINING</Text>
+              <Text variant="bodySmall" weight="bold" color="secondary">
                 {daysRemaining} Days
               </Text>
             </Box>
@@ -207,8 +201,8 @@ export default function PregnancyCardScreen() {
           <Box height={1} backgroundColor="border" marginBottom="m" />
 
           <Box>
-            <Text variant="caption" color="textMuted" style={{ fontSize: 10, letterSpacing: 0.8 }}>EXPECTED DUE WEEK</Text>
-            <Text variant="bodySmall" fontFamily="Inter_700Bold" color="primaryDark">
+            <Text variant="overline">EXPECTED DUE WEEK</Text>
+            <Text variant="bodySmall" weight="bold" color="primaryDark">
               {dueWeekText}
             </Text>
           </Box>
@@ -238,18 +232,16 @@ export default function PregnancyCardScreen() {
             />
           </Box>
           <Text
-            variant="caption"
+            variant="overline"
+            weight="bold"
             style={{
               color: '#FFFFFF',
               marginTop: 10,
-              fontSize: 11,
-              fontFamily: 'Inter_700Bold',
-              letterSpacing: 1.2,
             }}
           >
             PASS ID: {passIdSlug}
           </Text>
-          <Text variant="caption" style={{ color: '#FFE6EC', marginTop: 2, fontSize: 10 }}>
+          <Text variant="micro" weight="regular" style={{ color: '#FFE6EC', marginTop: 2 }}>
             Personal pregnancy summary card (not a medical record)
           </Text>
         </Box>
@@ -263,7 +255,7 @@ export default function PregnancyCardScreen() {
             <Text variant="h3" marginLeft="s">Medical & Emergency Info</Text>
           </Box>
           <Touchable onPress={() => setIsEditing(true)}>
-            <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+            <Text variant="caption" color="primary" weight="semibold">
               Edit
             </Text>
           </Touchable>
@@ -272,12 +264,12 @@ export default function PregnancyCardScreen() {
         <Box gap="s">
           <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="xs">
             <Text variant="bodySmall" color="textSecondary">Blood Type:</Text>
-            <Text variant="bodySmall" fontFamily="Inter_700Bold">{user?.blood_type ?? 'Not set'}</Text>
+            <Text variant="bodySmall" weight="bold">{user?.blood_type ?? 'Not set'}</Text>
           </Box>
 
           <Box flexDirection="row" justifyContent="space-between" alignItems="center" paddingVertical="xs">
             <Text variant="bodySmall" color="textSecondary">Emergency Contact:</Text>
-            <Text variant="bodySmall" fontFamily="Inter_700Bold">{user?.emergency_contact ?? 'Not set'}</Text>
+            <Text variant="bodySmall" weight="bold">{user?.emergency_contact ?? 'Not set'}</Text>
           </Box>
         </Box>
       </Card>
@@ -299,67 +291,77 @@ export default function PregnancyCardScreen() {
 
       {/* Edit Health Details Modal */}
       <Modal visible={isEditing} animationType="slide" transparent onRequestClose={() => setIsEditing(false)}>
-        <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
-          <Box
-            backgroundColor="primaryBackground"
-            borderTopLeftRadius="xl"
-            borderTopRightRadius="xl"
-            padding="l"
-          >
-            <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
-              <Text variant="h3">Edit Health Details</Text>
-              <Touchable onPress={() => setIsEditing(false)}>
-                <XIcon size={24} color={theme.colors.textPrimary} weight="bold" />
-              </Touchable>
-            </Box>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              style={{ flexGrow: 0, maxHeight: '85%' }}
+            >
+              <Box
+                backgroundColor="primaryBackground"
+                borderTopLeftRadius="xl"
+                borderTopRightRadius="xl"
+                padding="l"
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
+                  <Text variant="h3">Edit Health Details</Text>
+                  <CloseButton
+                    onPress={() => setIsEditing(false)}
+                    accessibilityLabel="Close edit health details"
+                  />
+                </Box>
 
-            <Text variant="label" marginBottom="xs" color="textSecondary">
-              Select Blood Type
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap="xs" marginBottom="m">
-              {['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'].map((bt) => {
-                const isSelected = bloodType === bt;
-                return (
-                  <Touchable key={bt} onPress={() => setBloodType(bt)}>
-                    <Box
-                      backgroundColor={isSelected ? 'primary' : 'inputBackground'}
-                      borderRadius="s"
-                      paddingHorizontal="m"
-                      paddingVertical="s"
-                    >
-                      <Text variant="bodySmall" color={isSelected ? 'textInverse' : 'textPrimary'}>
-                        {bt}
-                      </Text>
-                    </Box>
-                  </Touchable>
-                );
-              })}
-            </Box>
+                <Text variant="label" marginBottom="xs" color="textSecondary">
+                  Select Blood Type
+                </Text>
+                <Box flexDirection="row" flexWrap="wrap" gap="xs" marginBottom="m">
+                  {['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'].map((bt) => {
+                    const isSelected = bloodType === bt;
+                    return (
+                      <Touchable key={bt} onPress={() => setBloodType(bt)}>
+                        <Box
+                          backgroundColor={isSelected ? 'primary' : 'inputBackground'}
+                          borderRadius="s"
+                          paddingHorizontal="m"
+                          paddingVertical="s"
+                        >
+                          <Text variant="bodySmall" color={isSelected ? 'textInverse' : 'textPrimary'}>
+                            {bt}
+                          </Text>
+                        </Box>
+                      </Touchable>
+                    );
+                  })}
+                </Box>
 
-            <Input
-              label="Emergency Contact Phone"
-              placeholder="e.g. +1 (555) 019-2831"
-              value={emergencyPhone}
-              onChangeText={setEmergencyPhone}
-              keyboardType="phone-pad"
-            />
+                <Input
+                  label="Emergency Contact Phone"
+                  placeholder="e.g. +1 (555) 019-2831"
+                  value={emergencyPhone}
+                  onChangeText={setEmergencyPhone}
+                  keyboardType="phone-pad"
+                />
 
-            <Box marginTop="l" gap="s">
-              <Button
-                title="Save Changes"
-                onPress={handleSaveHealthInfo}
-                loading={isSaving}
-                variant="primary"
-              />
-              <Button
-                title="Cancel"
-                onPress={() => setIsEditing(false)}
-                variant="ghost"
-              />
-            </Box>
+                <Box marginTop="l" gap="s">
+                  <Button
+                    title="Save Changes"
+                    onPress={handleSaveHealthInfo}
+                    loading={isSaving}
+                    variant="primary"
+                  />
+                  <Button
+                    title="Cancel"
+                    onPress={() => setIsEditing(false)}
+                    variant="ghost"
+                  />
+                </Box>
+              </Box>
+            </ScrollView>
           </Box>
-        </Box>
+        </KeyboardAvoidingView>
       </Modal>
+      </ScrollView>
     </Screen>
   );
 }

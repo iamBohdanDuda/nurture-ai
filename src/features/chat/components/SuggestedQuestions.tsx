@@ -38,7 +38,7 @@ export function SuggestedQuestions({ onSelect, visible }: SuggestedQuestionsProp
     <Animated.View entering={FadeInDown.duration(400).delay(150)}>
       <Box paddingVertical="s">
         <Box paddingHorizontal="m" marginBottom="xs">
-          <Text variant="caption" color="textMuted" style={{ letterSpacing: 0.5, textTransform: 'uppercase' }}>
+          <Text variant="overline">
             Suggested questions
           </Text>
         </Box>
@@ -71,7 +71,7 @@ export function SuggestedQuestions({ onSelect, visible }: SuggestedQuestionsProp
                 }}
               >
                 <suggestion.icon size={16} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
-                <Text variant="caption" color="textPrimary" fontFamily="Inter_500Medium">
+                <Text variant="caption" color="textPrimary" weight="medium">
                   {suggestion.text}
                 </Text>
               </Box>

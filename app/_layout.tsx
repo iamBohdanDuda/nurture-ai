@@ -5,9 +5,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
   Inter_400Regular,
+  Inter_400Regular_Italic,
   Inter_500Medium,
   Inter_600SemiBold,
+  Inter_600SemiBold_Italic,
   Inter_700Bold,
+  Inter_700Bold_Italic,
 } from '@expo-google-fonts/inter';
 import { Providers } from '@/core/providers';
 
@@ -20,9 +23,12 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
+    Inter_400Regular_Italic,
     Inter_500Medium,
     Inter_600SemiBold,
+    Inter_600SemiBold_Italic,
     Inter_700Bold,
+    Inter_700Bold_Italic,
   });
 
   useEffect(() => {

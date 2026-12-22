@@ -15,10 +15,11 @@ import {
   ScanSmileyIcon,
   SparkleIcon,
   UserIcon,
-  XIcon,
 } from 'phosphor-react-native';
 import { supabase } from '@/config/supabase';
 import { Screen } from '@/components/layout/Screen';
+import { ModalHeader } from '@/components/layout/ModalHeader';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -26,6 +27,7 @@ import { CalendarPicker } from '@/components/ui/CalendarPicker';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { useTrackingStore } from '@/stores/trackingStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/authService';
@@ -39,6 +41,8 @@ export default function SettingsScreen() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const tier = useSubscriptionStore((s) => s.tier);
+  const weightUnit = useTrackingStore((s) => s.weightUnit);
+  const setWeightUnit = useTrackingStore((s) => s.setWeightUnit);
   const { currentWeek, dueDate } = usePregnancyWeek();
   const { signOut, deleteAccount } = useAuth();
 
@@ -270,57 +274,13 @@ export default function SettingsScreen() {
 
   return (
     <Screen scrollable={false} padded={false} safeTop={false} backgroundColor="mainBackground">
-      {/* Top Header */}
-      <Box
-        paddingHorizontal="m"
-        paddingBottom="m"
-        backgroundColor="surfaceElevated"
-        borderBottomWidth={1}
-        borderColor="border"
-        flexDirection="row"
-        alignItems="center"
-        style={{ paddingTop: Math.max(insets.top + 8, 20) }}
-      >
-        <Touchable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Close settings">
-          <Box
-            width={34}
-            height={34}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            borderWidth={1}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-            marginRight="m"
-          >
-            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-          </Box>
-        </Touchable>
-
-        <Box flexDirection="row" alignItems="center" flex={1}>
-          <Box
-            width={38}
-            height={38}
-            borderRadius="full"
-            backgroundColor="warmSurfaceSoft"
-            borderWidth={1}
-            borderColor="border"
-            alignItems="center"
-            justifyContent="center"
-            marginRight="s"
-          >
-            <GearIcon size={20} color={theme.colors.primary} weight="fill" />
-          </Box>
-          <Box>
-            <Text variant="h2" color="textPrimary">
-              Settings
-            </Text>
-            <Text variant="caption" color="textMuted">
-              Preferences & account management
-            </Text>
-          </Box>
-        </Box>
-      </Box>
+      <ModalHeader
+        title="Settings"
+        subtitle="Preferences & account management"
+        icon={GearIcon}
+        onClose={() => router.back()}
+        closeLabel="Close settings"
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -366,7 +326,7 @@ export default function SettingsScreen() {
           >
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
               <Text variant="bodySmall" color="textSecondary">Start Date</Text>
-              <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="textPrimary">
+              <Text variant="bodySmall" weight="semibold" color="textPrimary">
                 {user?.pregnancy_start_date ? formatDate(new Date(user.pregnancy_start_date), 'MMM d, yyyy') : 'Not set'}
               </Text>
             </Box>
@@ -379,7 +339,7 @@ export default function SettingsScreen() {
                 paddingHorizontal="s"
                 paddingVertical="xs"
               >
-                <Text variant="caption" fontFamily="Inter_700Bold" color="secondary">
+                <Text variant="caption" weight="bold" color="secondary">
                   Week {currentWeek}
                 </Text>
               </Box>
@@ -387,7 +347,7 @@ export default function SettingsScreen() {
             <Box height={1} backgroundColor="border" />
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
               <Text variant="bodySmall" color="textSecondary">Estimated Due Date</Text>
-              <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="primaryDark">
+              <Text variant="bodySmall" weight="semibold" color="primaryDark">
                 {dueDate ? formatDate(dueDate, 'MMMM d, yyyy') : '—'}
               </Text>
             </Box>
@@ -399,6 +359,47 @@ export default function SettingsScreen() {
             variant="outline"
             size="sm"
           />
+        </Card>
+
+        {/* Weight Unit Card */}
+        <Card variant="elevated" style={styles.card}>
+          <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+            <Box flex={1} marginRight="m">
+              <Text variant="h3" color="textPrimary">
+                Weight Unit
+              </Text>
+              <Text variant="caption" color="textMuted">
+                Used for weight logs and averages
+              </Text>
+            </Box>
+            <Box flexDirection="row" gap="s">
+              {(['kg', 'lbs'] as const).map((unit) => {
+                const selected = weightUnit === unit;
+                return (
+                  <Touchable
+                    key={unit}
+                    onPress={() => setWeightUnit(unit)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={unit === 'kg' ? 'Kilograms' : 'Pounds'}
+                  >
+                    <Box
+                      paddingHorizontal="m"
+                      paddingVertical="xs"
+                      borderRadius="full"
+                      borderWidth={1}
+                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'primary' : 'border'}
+                    >
+                      <Text variant="label" color={selected ? 'textInverse' : 'textSecondary'}>
+                        {unit}
+                      </Text>
+                    </Box>
+                  </Touchable>
+                );
+              })}
+            </Box>
+          </Box>
         </Card>
 
         {/* Profile Details Card */}
@@ -467,7 +468,7 @@ export default function SettingsScreen() {
               >
                 <Box>
                   <Text variant="caption" color="textMuted">First Name</Text>
-                  <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
+                  <Text variant="body" weight="semibold" color="textPrimary">
                     {user?.first_name ?? 'Mama'}
                   </Text>
                 </Box>
@@ -480,7 +481,7 @@ export default function SettingsScreen() {
                     borderWidth={1}
                     borderColor="border"
                   >
-                    <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+                    <Text variant="caption" color="primary" weight="semibold">
                       Edit Name
                     </Text>
                   </Box>
@@ -496,7 +497,7 @@ export default function SettingsScreen() {
               borderColor="border"
             >
               <Text variant="caption" color="textMuted">Account Email</Text>
-              <Text variant="body" fontFamily="Inter_400Regular" color="textPrimary" marginTop="xs">
+              <Text variant="body" weight="regular" color="textPrimary" marginTop="xs">
                 {user?.email ?? '—'}
               </Text>
             </Box>
@@ -542,7 +543,7 @@ export default function SettingsScreen() {
             alignItems="center"
           >
             <Box flex={1} marginRight="m">
-              <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="textPrimary">
+              <Text variant="bodySmall" weight="semibold" color="textPrimary">
                 {biometricStatus?.available
                   ? `Sign in with ${biometricStatus.label}`
                   : 'Biometric Sign-In'}
@@ -644,7 +645,7 @@ export default function SettingsScreen() {
           >
             <Box>
               <Text variant="caption" color="textMuted">Current Status</Text>
-              <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary" marginTop="xs">
+              <Text variant="body" weight="bold" color="textPrimary" marginTop="xs">
                 {tier === 'premium' ? 'Nurture+ Pro Member' : 'Standard Free Tier'}
               </Text>
             </Box>
@@ -655,10 +656,9 @@ export default function SettingsScreen() {
               paddingVertical="xs"
             >
               <Text
-                variant="caption"
-                fontFamily="Inter_700Bold"
+                variant="micro"
+                weight="bold"
                 color={tier === 'premium' ? 'accent' : 'secondary'}
-                style={{ fontSize: 11 }}
               >
                 {tier === 'premium' ? 'ACTIVE PRO' : 'FREE'}
               </Text>
@@ -735,7 +735,7 @@ export default function SettingsScreen() {
                   justifyContent="space-between"
                   alignItems="center"
                 >
-                  <Text variant="bodySmall" color="textPrimary" fontFamily="Inter_600SemiBold">
+                  <Text variant="bodySmall" color="textPrimary" weight="semibold">
                     {item.label}
                   </Text>
                   <ExportIcon size={15} color={theme.colors.textMuted} />
@@ -795,18 +795,10 @@ export default function SettingsScreen() {
                 <Text variant="h3" color="textPrimary">Select Start Date</Text>
                 <Text variant="caption" color="textMuted">First day of last menstrual period</Text>
               </Box>
-              <Touchable onPress={() => setShowDatePicker(false)} hitSlop={10}>
-                <Box
-                  width={30}
-                  height={30}
-                  borderRadius="full"
-                  backgroundColor="warmSurfaceSoft"
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <XIcon size={18} color={theme.colors.textPrimary} weight="bold" />
-                </Box>
-              </Touchable>
+              <CloseButton
+                onPress={() => setShowDatePicker(false)}
+                accessibilityLabel="Close start date picker"
+              />
             </Box>
 
             <ScrollView showsVerticalScrollIndicator={false}>

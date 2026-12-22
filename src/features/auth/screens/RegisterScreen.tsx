@@ -181,18 +181,18 @@ export function RegisterScreen() {
           marginBottom="m"
         >
           <ConsentCheckbox checked={ageConfirmed} onToggle={() => setAgeConfirmed((v) => !v)}>
-            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+            <Text variant="caption" color="textSecondary">
               I confirm that I am at least 18 years old (or the age of majority in my jurisdiction).
             </Text>
           </ConsentCheckbox>
 
           <ConsentCheckbox checked={termsAccepted} onToggle={() => setTermsAccepted((v) => !v)}>
-            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+            <Text variant="caption" color="textSecondary">
               I agree to the{' '}
               <Text
                 variant="caption"
                 color="primary"
-                fontFamily="Inter_600SemiBold"
+                weight="semibold"
                 style={{ textDecorationLine: 'underline' }}
                 onPress={() => router.push('/(modals)/legal?doc=terms')}
               >
@@ -202,7 +202,7 @@ export function RegisterScreen() {
               <Text
                 variant="caption"
                 color="primary"
-                fontFamily="Inter_600SemiBold"
+                weight="semibold"
                 style={{ textDecorationLine: 'underline' }}
                 onPress={() => router.push('/(modals)/legal?doc=privacy')}
               >
@@ -213,12 +213,12 @@ export function RegisterScreen() {
           </ConsentCheckbox>
 
           <ConsentCheckbox checked={healthAiConsent} onToggle={() => setHealthAiConsent((v) => !v)}>
-            <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+            <Text variant="caption" color="textSecondary">
               I explicitly consent to NurtureAI processing my pregnancy & wellness data and sending chat and meal-photo inputs to third-party AI providers (Google Gemini / Groq) for informational guidance, and I acknowledge the{' '}
               <Text
                 variant="caption"
                 color="primary"
-                fontFamily="Inter_600SemiBold"
+                weight="semibold"
                 style={{ textDecorationLine: 'underline' }}
                 onPress={() => router.push('/(modals)/legal?doc=disclaimer')}
               >
@@ -252,7 +252,7 @@ export function RegisterScreen() {
         >
           <Text variant="bodySmall">Already have an account? </Text>
           <Touchable onPress={() => router.back()}>
-            <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
+            <Text variant="bodySmall" color="primary" weight="semibold">
               Sign In
             </Text>
           </Touchable>

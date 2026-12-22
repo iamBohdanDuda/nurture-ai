@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEYS } from '@/core/constants';
 import { type HydrationLog, type KickLog, type MealLog, type SymptomLog } from '@/types/database';
-import { useTrackingStore } from './trackingStore';
+import { getAllVitamins, useTrackingStore } from './trackingStore';
 
 const NOW = new Date(2026, 5, 10, 12, 0, 0);
 const TODAY = '2026-06-10';
@@ -146,6 +146,34 @@ describe('trackingStore', () => {
     expect(useTrackingStore.getState().vitaminsTaken).toEqual([]);
   });
 
+  it('edits and removes both default and custom vitamins via getAllVitamins', () => {
+    const store = useTrackingStore.getState();
+
+    store.addCustomVitamin('Vitamin D');
+    const customId = useTrackingStore.getState().customVitamins[0].id;
+    store.toggleVitamin('prenatal');
+    store.toggleVitamin(customId);
+
+    expect(store.updateVitamin('prenatal', '  Prenatal Pro  ')).toBe(true);
+    expect(store.updateVitamin(customId, '  Vitamin D3  ')).toBe(true);
+    expect(store.updateVitamin('prenatal', '   ')).toBe(false);
+    expect(store.updateVitamin('missing-id', 'Zinc')).toBe(false);
+
+    expect(getAllVitamins(useTrackingStore.getState()).map((v) => v.name)).toContain('Prenatal Pro');
+    expect(getAllVitamins(useTrackingStore.getState()).map((v) => v.name)).toContain('Vitamin D3');
+
+    store.removeVitamin('prenatal');
+    store.removeVitamin(customId);
+
+    const remainingIds = getAllVitamins(useTrackingStore.getState()).map((v) => v.id);
+    expect(remainingIds).not.toContain('prenatal');
+    expect(remainingIds).not.toContain(customId);
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual([]);
+
+    store.resetDaily();
+    expect(getAllVitamins(useTrackingStore.getState()).map((v) => v.id)).not.toContain('prenatal');
+  });
+
   it('keeps a symptom once when the same symptom is logged again', () => {
     const store = useTrackingStore.getState();
 
@@ -166,6 +194,26 @@ describe('trackingStore', () => {
     expect(useTrackingStore.getState().todayCalories).toBe(650);
     expect(useTrackingStore.getState().mealLogs.map((log) => log.id)).toEqual(['meal-2', 'meal-1']);
     expect(useTrackingStore.getState().kickLogs.map((log) => log.id)).toEqual(['kick-1']);
+  });
+
+  it('removes a meal log and only subtracts its calories when it was logged today', () => {
+    const store = useTrackingStore.getState();
+    const yesterdayLog = { ...mealLog('meal-old', 300), logged_at: '2026-06-09T12:00:00.000Z' };
+
+    store.addMealLog(yesterdayLog);
+    store.addMealLog(mealLog('meal-today', 400));
+    expect(useTrackingStore.getState().todayCalories).toBe(700);
+
+    store.removeMealLog('meal-today');
+    expect(useTrackingStore.getState().mealLogs.map((log) => log.id)).toEqual(['meal-old']);
+    expect(useTrackingStore.getState().todayCalories).toBe(300);
+  });
+
+  it('stores the preferred weight unit', () => {
+    expect(useTrackingStore.getState().weightUnit).toBe('kg');
+
+    useTrackingStore.getState().setWeightUnit('lbs');
+    expect(useTrackingStore.getState().weightUnit).toBe('lbs');
   });
 
   it('caps the log history at 500 entries and keeps the newest', () => {

@@ -1,20 +1,25 @@
 // Pure helpers for chat-orchestrator (no Deno globals, so helpers.test.ts runs under Deno or Node).
 
-const EXTRA_MODELS: Record<string, string[]> = {
-  groq: ['openai/gpt-oss-120b'],
-  openai: ['gpt-4o-mini'],
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
+
+export type ProviderCandidate = {
+  provider: 'gemini' | 'groq';
+  model: string;
 };
 
-/** Clients pick from an allowlist only; anything else falls back to the default Gemini model. */
-export function pickModel(
-  provider: unknown,
-  model: unknown,
+/** Ordered automatic routing plan: Google Gemini first, with Groq as fallback if configured. */
+export function buildProviderPlan(
   defaultGemini: string,
-  configured: Record<string, boolean>
-): { provider: string; model: string } {
-  const allowed = typeof provider === 'string' && configured[provider] ? EXTRA_MODELS[provider] : undefined;
-  if (!allowed) return { provider: 'gemini', model: defaultGemini };
-  return { provider: provider as string, model: allowed.includes(model as string) ? (model as string) : allowed[0] };
+  configured: { gemini: boolean; groq: boolean }
+): ProviderCandidate[] {
+  const plan: ProviderCandidate[] = [];
+  if (configured.gemini) {
+    plan.push({ provider: 'gemini', model: defaultGemini });
+  }
+  if (configured.groq) {
+    plan.push({ provider: 'groq', model: DEFAULT_GROQ_MODEL });
+  }
+  return plan;
 }
 
 export const MEMORY_SECTIONS = ['Profile', 'Medical & Safety', 'Preferences & Lifestyle', 'Ongoing Symptoms'];

@@ -1,7 +1,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
 import { DropIcon, LightbulbIcon, PlusIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
@@ -104,10 +103,8 @@ export function WaterTracker() {
         marginTop="m"
         overflow="hidden"
       >
-        <LinearGradient
-          colors={['#63B3ED', '#4299E1']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
+        <Box
+          backgroundColor="info"
           style={{
             height: 8,
             borderRadius: 9999,

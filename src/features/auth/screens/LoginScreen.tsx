@@ -201,7 +201,7 @@ export function LoginScreen() {
           accessibilityLabel="Forgot password?"
           style={{ alignSelf: 'flex-end', marginBottom: 16 }}
         >
-          <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
+          <Text variant="bodySmall" color="primary" weight="semibold">
             Forgot Password?
           </Text>
         </Touchable>
@@ -244,7 +244,7 @@ export function LoginScreen() {
         >
           <Text variant="bodySmall">Don't have an account? </Text>
           <Touchable onPress={() => router.push('/(auth)/register')}>
-            <Text variant="bodySmall" color="primary" fontFamily="Inter_600SemiBold">
+            <Text variant="bodySmall" color="primary" weight="semibold">
               Sign Up
             </Text>
           </Touchable>

@@ -40,13 +40,10 @@ export function useChat() {
     weeklyMessageCount,
     weeklyMessageLimit,
     userMemoryMd,
-    selectedProvider,
-    selectedModel,
     setStreaming,
     incrementMessageCount,
     canSendMessage,
     setUserMemory,
-    setSelectedProvider,
     activeChatId,
     setActiveChatId,
   } = useChatStore();
@@ -104,9 +101,7 @@ export function useChat() {
         const aiResponse = await chatService.regenerateMessage(
           userId || 'current-user',
           activeChatId,
-          content,
-          selectedProvider,
-          selectedModel
+          content
         );
 
         incrementMessageCount();
@@ -154,8 +149,6 @@ export function useChat() {
       isStreaming,
       incrementMessageCount,
       userId,
-      selectedModel,
-      selectedProvider,
       setStreaming,
       queryClient,
     ]
@@ -212,8 +205,6 @@ export function useChat() {
           chatId: currentChatId,
           content: message.text,
           imageUrl: message.image,
-          provider: selectedProvider,
-          model: selectedModel,
         });
 
         console.log('[useChat] AI response received:', aiResponse?.content?.substring(0, 80));
@@ -259,7 +250,7 @@ export function useChat() {
 
       return { blocked: false };
     },
-    [userId, isPremium, canSendMessage, incrementMessageCount, setStreaming, sendMessageMutation, selectedProvider, selectedModel, activeChatId, setActiveChatId, isStreaming]
+    [userId, isPremium, canSendMessage, incrementMessageCount, setStreaming, sendMessageMutation, activeChatId, setActiveChatId, isStreaming]
   );
 
   /**
@@ -286,9 +277,6 @@ export function useChat() {
     weeklyMessageLimit,
     isPremium,
     showSuggestions,
-    selectedProvider,
-    selectedModel,
-    setSelectedProvider,
     isSending: sendMessageMutation.isPending,
     handleSend,
     handleRegenerate,

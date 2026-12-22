@@ -1,7 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { checkRateLimit, corsHeaders, corsHeadersFor, gemini, getCaller, isPremium, json, sanitizeInput, weeklyUsage } from '../_shared/auth.ts';
-import { MEMORY_SECTIONS, URGENT_NOTICE, addFact, dedupeFacts, fenceData, isUrgent, parseReply, pickModel } from './helpers.ts';
+import { MEMORY_SECTIONS, URGENT_NOTICE, addFact, buildProviderPlan, dedupeFacts, fenceData, isUrgent, parseReply } from './helpers.ts';
 
 const DEFAULT_GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
 const OPENAI_COMPATIBLE: Record<string, { url: string; key?: string }> = {
@@ -604,16 +604,36 @@ Deno.serve(async (req: Request) => {
     };
     const system = buildSystemPrompt(ctx.notes, body.health_context);
 
-    const { provider, model } = pickModel(body.provider, body.model, DEFAULT_GEMINI_MODEL, {
+    const plan = buildProviderPlan(DEFAULT_GEMINI_MODEL, {
+      gemini: !!Deno.env.get('GEMINI_API_KEY'),
       groq: !!OPENAI_COMPATIBLE.groq.key,
-      openai: !!OPENAI_COMPATIBLE.openai.key,
     });
-    const modelReply =
-      provider === 'gemini'
-        ? await chatGemini(model, system, history, ctx)
-        : await chatOpenAICompatible(provider, model, system, history, ctx);
-    const { answer, suggestedQuestions } = parseReply(modelReply.text);
-    if (!answer) throw new Error('Model reply had no usable answer');
+    if (!plan.length) throw new Error('No AI providers configured');
+
+    let modelReply: ModelReply | undefined;
+    let parsed: { answer: string; suggestedQuestions: string[] } | undefined;
+    let lastError: unknown;
+    for (const candidate of plan) {
+      const attemptCtx: Ctx = { ...ctx, hints: [] };
+      try {
+        const candidateReply =
+          candidate.provider === 'gemini'
+            ? await chatGemini(candidate.model, system, history, attemptCtx)
+            : await chatOpenAICompatible(candidate.provider, candidate.model, system, history, attemptCtx);
+        const candidateParsed = parseReply(candidateReply.text);
+        if (!candidateParsed.answer) throw new Error('Model reply had no usable answer');
+        modelReply = candidateReply;
+        parsed = candidateParsed;
+        ctx.hints = attemptCtx.hints;
+        ctx.notes = attemptCtx.notes;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`chat-orchestrator provider ${candidate.provider} failed, trying fallback:`, err);
+      }
+    }
+    if (!modelReply || !parsed) throw lastError ?? new Error('AI service unavailable');
+    const { answer, suggestedQuestions } = parsed;
 
     // Deterministic safety net: warning signs always get this notice, whatever the model said.
     let reply = modelReply.truncated && !answer.endsWith('…') ? `${answer}…` : answer;
@@ -627,8 +647,6 @@ Deno.serve(async (req: Request) => {
       reply,
       suggested_questions: suggestedQuestions,
       tool_call_hint: ctx.hints.join(' · ') || null,
-      provider,
-      model,
     });
   } catch (err) {
     console.error('chat-orchestrator error:', err);

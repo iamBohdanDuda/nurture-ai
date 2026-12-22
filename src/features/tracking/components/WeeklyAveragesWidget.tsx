@@ -6,11 +6,12 @@ import { ChartBarIcon, DropIcon, ForkKnifeIcon, HandIcon, PersonIcon } from 'pho
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { GradientBadge } from '@/components/ui/GradientComponents';
 import { useTrackingStore } from '@/stores/trackingStore';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import { formatWeight } from '@/utils/weight';
+import { type Theme } from '@/theme/theme';
 
 export function WeeklyAveragesWidget() {
   const theme = useTheme<Theme>();
-  const { todayCalories, todayWeight, kickLogs, mealLogs, hydrationLogs } = useTrackingStore();
+  const { todayCalories, todayWeight, weightUnit, kickLogs, mealLogs, hydrationLogs } = useTrackingStore();
 
   // Compute 7-day metrics based on stored logs
   const calculateAverages = () => {
@@ -60,7 +61,7 @@ export function WeeklyAveragesWidget() {
       : '—';
 
     // 4. Weight: only today's entry lives on the device, so it isn't an average
-    const avgWeightText = todayWeight ? `${todayWeight.toFixed(1)} kg` : '—';
+    const avgWeightText = todayWeight ? formatWeight(todayWeight, weightUnit) : '—';
 
     return {
       avgWater: avgWaterText,
@@ -109,7 +110,7 @@ export function WeeklyAveragesWidget() {
           borderWidth={1}
           borderColor="border"
         >
-          <Text variant="caption" color="textMuted" style={{ textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 10 }}>
+          <Text variant="overline">
             THIS WEEK
           </Text>
         </Box>
@@ -129,7 +130,7 @@ export function WeeklyAveragesWidget() {
           >
             <Box flexDirection="row" alignItems="center" marginBottom="xs">
               <metric.icon size={15} color={metric.color} />
-              <Text variant="caption" color="textMuted" marginLeft="xs" style={{ fontSize: 11, letterSpacing: 0.3 }}>
+              <Text variant="micro" weight="regular" color="textMuted" marginLeft="xs">
                 {metric.label}
               </Text>
             </Box>

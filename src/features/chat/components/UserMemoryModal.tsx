@@ -14,7 +14,9 @@ import {
 import { Box, Text } from '@/theme/restyleComponents';
 import { useTheme } from '@shopify/restyle';
 import { type Theme, GRADIENTS } from '@/theme/theme';
-import { BookmarkSimpleIcon, CheckIcon, InfoIcon, NotePencilIcon, PencilSimpleIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
+import { TYPE_SCALE } from '@/theme/typography';
+import { BookmarkSimpleIcon, CheckIcon, InfoIcon, NotePencilIcon, PencilSimpleIcon, SparkleIcon, TrashIcon } from 'phosphor-react-native';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MarkdownMessage } from './MarkdownMessage';
 
@@ -135,7 +137,7 @@ export function UserMemoryModal({
                 <SparkleIcon size={18} color="#FFFFFF" weight="fill" />
               </LinearGradient>
               <Box marginLeft="s">
-                <Text variant="h3" color="textPrimary" style={{ fontSize: 17, lineHeight: 22 }}>
+                <Text variant="h3" color="textPrimary">
                   AI Memory & Notes
                 </Text>
                 <Text variant="caption" color="textMuted">
@@ -144,13 +146,7 @@ export function UserMemoryModal({
               </Box>
             </Box>
 
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={styles.closeButton}
-            >
-              <XIcon size={22} color={theme.colors.textMuted} weight="bold" />
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} accessibilityLabel="Close AI memory and notes" />
           </Box>
 
           <ScrollView
@@ -178,7 +174,7 @@ export function UserMemoryModal({
                 <Text
                   variant="bodySmall"
                   color="textSecondary"
-                  style={{ flex: 1, lineHeight: 18 }}
+                  style={{ flex: 1 }}
                 >
                   NurtureAI automatically remembers key facts from your chats (e.g. allergies, due date, conditions, dietary preferences). You can also edit them here anytime.
                 </Text>
@@ -188,7 +184,7 @@ export function UserMemoryModal({
             {/* Memory Content */}
             {isEditing ? (
               <Box marginBottom="m">
-                <Text variant="bodySmall" color="textSecondary" marginBottom="xs" fontWeight="600">
+                <Text variant="bodySmall" color="textSecondary" marginBottom="xs" weight="semibold">
                   Edit Notes (Markdown supported):
                 </Text>
                 <TextInput
@@ -217,7 +213,7 @@ export function UserMemoryModal({
                     style={[styles.btnSecondary, { borderColor: theme.colors.border }]}
                     disabled={isSaving}
                   >
-                    <Text variant="bodySmall" color="textSecondary" fontWeight="600">
+                    <Text variant="bodySmall" color="textSecondary" weight="semibold">
                       Cancel
                     </Text>
                   </TouchableOpacity>
@@ -236,7 +232,7 @@ export function UserMemoryModal({
                       ) : (
                         <>
                           <CheckIcon size={16} color="#FFFFFF" weight="bold" style={{ marginRight: 6 }} />
-                          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                          <Text variant="buttonSmall" color="textInverse" weight="bold">
                             Save Notes
                           </Text>
                         </>
@@ -266,7 +262,7 @@ export function UserMemoryModal({
                 >
                   <BookmarkSimpleIcon size={28} color={theme.colors.primary} />
                 </Box>
-                <Text variant="h3" color="textPrimary" style={{ fontSize: 17 }} marginBottom="xs">
+                <Text variant="h3" color="textPrimary" marginBottom="xs">
                   No notes saved yet
                 </Text>
                 <Text
@@ -288,7 +284,7 @@ export function UserMemoryModal({
                     style={styles.gradientButton}
                   >
                     <NotePencilIcon size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                    <Text variant="buttonSmall" color="textInverse" weight="bold">
                       Add Notes Manually
                     </Text>
                   </LinearGradient>
@@ -322,7 +318,7 @@ export function UserMemoryModal({
                     style={[styles.btnSecondary, { borderColor: theme.colors.primary }]}
                   >
                     <PencilSimpleIcon size={14} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
-                    <Text variant="bodySmall" color="primary" fontWeight="700">
+                    <Text variant="buttonSmall" color="primary" weight="bold">
                       Edit Notes
                     </Text>
                   </TouchableOpacity>
@@ -332,7 +328,7 @@ export function UserMemoryModal({
                     style={styles.btnClear}
                   >
                     <TrashIcon size={15} color={theme.colors.errorDark || '#E53E3E'} style={{ marginRight: 4 }} />
-                    <Text style={{ color: theme.colors.errorDark || '#E53E3E', fontSize: 13, fontWeight: '600' }}>
+                    <Text variant="buttonSmall" color="errorDark" weight="semibold">
                       Clear Memory
                     </Text>
                   </TouchableOpacity>
@@ -370,22 +366,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeButton: {
-    padding: 4,
-  },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 40,
   },
   textInput: {
+    ...TYPE_SCALE.bodySmall,
     minHeight: 180,
     borderWidth: 1.5,
     borderRadius: 12,
     padding: 12,
-    fontSize: 14,
-    lineHeight: 20,
-    fontFamily: 'Inter_400Regular',
   },
   btnPrimary: {
     borderRadius: 20,

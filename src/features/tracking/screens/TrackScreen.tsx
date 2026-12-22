@@ -1,16 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BellIcon } from 'phosphor-react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useAuthStore } from '@/stores/authStore';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import { type Theme } from '@/theme/theme';
 
 import { TrackingSummaryHeader } from '../components/TrackingSummaryHeader';
 import { WeeklyAveragesWidget } from '../components/WeeklyAveragesWidget';
@@ -25,34 +24,84 @@ const TABS = [
   { id: 'all', label: 'All' },
   { id: 'symptoms', label: 'Symptoms' },
   { id: 'meals', label: 'Nutrition' },
-  { id: 'kicks', label: 'Kicks & Weight' },
-];
+  { id: 'kicks', label: 'Kicks' },
+  { id: 'weight', label: 'Weight' },
+] as const;
+
+type TrackTab = (typeof TABS)[number]['id'];
+type ScrollTarget = 'top' | 'tabs' | 'weight';
+
+const VALID_TABS = new Set<TrackTab>(TABS.map((tab) => tab.id));
+
+function parseTrackTab(raw?: string): TrackTab {
+  if (raw && VALID_TABS.has(raw as TrackTab)) {
+    return raw as TrackTab;
+  }
+  return 'all';
+}
 
 export function TrackScreen() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { checkAndResetIfNewDay } = useTrackingStore();
-  const params = useLocalSearchParams<{ tab?: string }>();
-  const [selectedTab, setSelectedTab] = useState(params.tab || 'all');
+  const params = useLocalSearchParams<{ tab?: string; section?: string; focus?: string }>();
+  const [selectedTab, setSelectedTab] = useState<TrackTab>(() => parseTrackTab(params.tab));
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabsYRef = useRef<number | null>(null);
+  const trackersYRef = useRef<number | null>(null);
+  const weightYRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<ScrollTarget | null>(null);
+
+  const tryScroll = useCallback((target: ScrollTarget) => {
+    if (!scrollRef.current) return;
+    if (target === 'top') {
+      scrollRef.current.scrollTo({ y: 0, animated: true });
+      pendingScrollRef.current = null;
+      return;
+    }
+    if (target === 'tabs' && tabsYRef.current !== null) {
+      scrollRef.current.scrollTo({ y: Math.max(0, tabsYRef.current - 12), animated: true });
+      pendingScrollRef.current = null;
+      return;
+    }
+    if (target === 'weight' && trackersYRef.current !== null && weightYRef.current !== null) {
+      scrollRef.current.scrollTo({
+        y: Math.max(0, trackersYRef.current + weightYRef.current - 12),
+        animated: true,
+      });
+      pendingScrollRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
-    if (params.tab) {
-      setSelectedTab(params.tab);
-    }
-  }, [params.tab]);
+    if (!params.tab && !params.section && !params.focus) return;
+
+    const nextTab = params.section === 'weight' ? 'weight' : parseTrackTab(params.tab);
+    setSelectedTab(nextTab);
+
+    const target: ScrollTarget =
+      params.section === 'weight'
+        ? 'weight'
+        : nextTab === 'all'
+          ? 'top'
+          : 'tabs';
+    pendingScrollRef.current = target;
+    const frame = requestAnimationFrame(() => tryScroll(target));
+    return () => cancelAnimationFrame(frame);
+  }, [params.tab, params.section, params.focus, tryScroll]);
 
   useEffect(() => {
     checkAndResetIfNewDay();
   }, [checkAndResetIfNewDay]);
 
   return (
-    <Screen scrollable safeTop padded={false} backgroundColor="mainBackground">
+    <Screen scrollRef={scrollRef} scrollable safeTop padded={false} backgroundColor="mainBackground">
       <Box paddingBottom="l">
         {/* Header */}
         <Animated.View entering={FadeInDown.duration(400).delay(80)}>
           <Box paddingHorizontal="m" marginBottom="m" paddingTop="s" flexDirection="row" alignItems="flex-start">
             <Box flex={1}>
-              <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
+              <Text variant="overline" color="textSecondary">
                 DAILY LOGS
               </Text>
               <Text variant="h1" color="textPrimary" marginTop="xs">
@@ -111,7 +160,15 @@ export function TrackScreen() {
         </Animated.View>
 
         {/* Segmented Filter Tabs */}
-        <Animated.View entering={FadeInUp.duration(400).delay(200)}>
+        <Animated.View
+          entering={FadeInUp.duration(400).delay(200)}
+          onLayout={(event) => {
+            tabsYRef.current = event.nativeEvent.layout.y;
+            if (pendingScrollRef.current === 'tabs') {
+              tryScroll('tabs');
+            }
+          }}
+        >
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -144,7 +201,7 @@ export function TrackScreen() {
                     >
                       <Text
                         variant="caption"
-                        fontFamily={isSelected ? 'Inter_700Bold' : 'Inter_500Medium'}
+                        weight={isSelected ? 'bold' : 'medium'}
                         color={isSelected ? 'primary' : 'textSecondary'}
                       >
                         {tab.label}
@@ -158,7 +215,15 @@ export function TrackScreen() {
         </Animated.View>
 
         {/* Trackers List based on Active Tab */}
-        <Box paddingHorizontal="m">
+        <Box
+          paddingHorizontal="m"
+          onLayout={(event) => {
+            trackersYRef.current = event.nativeEvent.layout.y;
+            if (pendingScrollRef.current === 'weight') {
+              tryScroll('weight');
+            }
+          }}
+        >
           {(selectedTab === 'all' || selectedTab === 'symptoms') && (
             <Animated.View entering={FadeInUp.duration(400).delay(250)}>
               <SymptomLogger />
@@ -172,14 +237,23 @@ export function TrackScreen() {
           )}
 
           {(selectedTab === 'all' || selectedTab === 'kicks') && (
-            <>
-              <Animated.View entering={FadeInUp.duration(400).delay(450)}>
-                <KickCounter />
-              </Animated.View>
-              <Animated.View entering={FadeInUp.duration(400).delay(500)}>
-                <WeightLogger />
-              </Animated.View>
-            </>
+            <Animated.View entering={FadeInUp.duration(400).delay(450)}>
+              <KickCounter />
+            </Animated.View>
+          )}
+
+          {(selectedTab === 'all' || selectedTab === 'weight') && (
+            <Animated.View
+              entering={FadeInUp.duration(400).delay(500)}
+              onLayout={(event) => {
+                weightYRef.current = event.nativeEvent.layout.y;
+                if (pendingScrollRef.current === 'weight') {
+                  tryScroll('weight');
+                }
+              }}
+            >
+              <WeightLogger />
+            </Animated.View>
           )}
         </Box>
 

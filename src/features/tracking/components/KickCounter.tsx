@@ -114,9 +114,8 @@ export function KickCounter() {
           borderRadius="full"
         >
           <Text
-            variant="statLabel"
+            variant="overline"
             color={isGoalReached ? 'secondary' : 'coral'}
-            style={{ textTransform: 'uppercase' }}
           >
             TARGET: 10–12
           </Text>
@@ -173,10 +172,10 @@ export function KickCounter() {
                 elevation: 8,
               }}
             >
-              <Text variant="displayLarge" color="textInverse" style={{ fontSize: 42 }}>
+              <Text variant="display" color="textInverse">
                 {kickCount}
               </Text>
-              <Text variant="statLabel" color="textInverse" style={{ opacity: 0.85 }}>
+              <Text variant="overline" color="textInverse" style={{ opacity: 0.85 }}>
                 TAP TO COUNT
               </Text>
             </LinearGradient>
@@ -196,7 +195,7 @@ export function KickCounter() {
           >
             <Box flexDirection="row" alignItems="center" gap="xs">
               <ClockIcon size={16} color={theme.colors.textPrimary} weight="bold" />
-              <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
+              <Text variant="body" weight="semibold" color="textPrimary">
                 {formatTimer(seconds)}
               </Text>
             </Box>
@@ -243,7 +242,7 @@ export function KickCounter() {
               >
                 <Box flexDirection="row" alignItems="center">
                   <SparkleIcon size={16} color={theme.colors.primary} weight="fill" />
-                  <Text variant="bodySmall" marginLeft="xs" fontFamily="Inter_600SemiBold">
+                  <Text variant="bodySmall" marginLeft="xs" weight="semibold">
                     {log.kick_count} Kicks in {Math.round(log.duration_seconds / 60)} mins
                   </Text>
                 </Box>

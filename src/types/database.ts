@@ -488,7 +488,10 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_ai_usage: {
+        Args: Record<PropertyKey, never>;
+        Returns: { messages: number; scans: number }[];
+      };
     };
     Enums: {
       [_ in never]: never;

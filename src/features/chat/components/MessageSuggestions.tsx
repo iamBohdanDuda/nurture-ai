@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '@shopify/restyle';
+import { Text } from '@/theme/restyleComponents';
 import { type Theme } from '@/theme/theme';
 import { ArrowBendDownRightIcon } from 'phosphor-react-native';
 
@@ -29,7 +30,7 @@ export function MessageSuggestions({ questions, onSelect }: MessageSuggestionsPr
           ]}
         >
           <ArrowBendDownRightIcon size={12} color={theme.colors.primary} style={styles.icon} />
-          <Text style={[styles.text, { color: theme.colors.primary }]} numberOfLines={2}>
+          <Text variant="caption" weight="medium" color="primary" style={styles.text} numberOfLines={2}>
             {question}
           </Text>
         </TouchableOpacity>
@@ -60,9 +61,6 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   text: {
-    fontSize: 12,
-    fontFamily: 'Inter_500Medium',
-    lineHeight: 16,
     flexShrink: 1,
   },
 });

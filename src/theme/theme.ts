@@ -1,4 +1,5 @@
 import { createTheme } from '@shopify/restyle';
+import { textVariants } from './typography';
 
 const palette = {
   // Primary — Cashmere Rose & Warm Blush (nurturing, soft, elegant)
@@ -198,92 +199,7 @@ const theme = createTheme({
     full: 9999,
   },
 
-  textVariants: {
-    defaults: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 16,
-      lineHeight: 24,
-      color: 'textPrimary',
-    },
-    displayLarge: {
-      fontFamily: 'Inter_700Bold',
-      fontSize: 38,
-      lineHeight: 46,
-      letterSpacing: -0.8,
-      color: 'textPrimary',
-    },
-    h1: {
-      fontFamily: 'Inter_700Bold',
-      fontSize: 30,
-      lineHeight: 38,
-      letterSpacing: -0.6,
-      color: 'textPrimary',
-    },
-    h2: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 23,
-      lineHeight: 30,
-      letterSpacing: -0.4,
-      color: 'textPrimary',
-    },
-    h3: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 19,
-      lineHeight: 26,
-      letterSpacing: -0.2,
-      color: 'textPrimary',
-    },
-    body: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 16,
-      lineHeight: 24,
-      color: 'textPrimary',
-    },
-    bodySmall: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 14,
-      lineHeight: 21,
-      color: 'textSecondary',
-    },
-    caption: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 12,
-      lineHeight: 17,
-      color: 'textMuted',
-    },
-    button: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 16,
-      lineHeight: 24,
-      color: 'textInverse',
-    },
-    buttonSmall: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 14,
-      lineHeight: 20,
-      color: 'textInverse',
-    },
-    label: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 14,
-      lineHeight: 20,
-      color: 'textPrimary',
-    },
-    statValue: {
-      fontFamily: 'Inter_700Bold',
-      fontSize: 26,
-      lineHeight: 32,
-      letterSpacing: -0.5,
-      color: 'textPrimary',
-    },
-    statLabel: {
-      fontFamily: 'Inter_600SemiBold',
-      fontSize: 11,
-      lineHeight: 15,
-      letterSpacing: 0.8,
-      color: 'textMuted',
-    },
-  },
+  textVariants,
 
   breakpoints: {
     phone: 0,

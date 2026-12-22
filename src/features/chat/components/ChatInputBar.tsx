@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, TextInput, Pressable, Text } from 'react-native';
+import { View, StyleSheet, TextInput, Pressable } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@shopify/restyle';
 import { ArrowUpIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
+import { Text } from '@/theme/restyleComponents';
 import { type Theme, GRADIENTS } from '@/theme/theme';
+import { inputTextStyle } from '@/theme/typography';
 
 interface ChatInputBarProps {
   text: string;
@@ -39,7 +41,7 @@ export function ChatInputBar({
       {isEditing && (
         <View style={styles.editBanner}>
           <PencilSimpleIcon size={14} color={theme.colors.primary} />
-          <Text style={[styles.editText, { color: theme.colors.primary }]}>Editing message</Text>
+          <Text variant="caption" weight="semibold" color="primary" flex={1}>Editing message</Text>
           <Pressable onPress={onCancelEdit} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel editing">
             <XIcon size={16} color={theme.colors.textMuted} />
           </Pressable>
@@ -77,9 +79,9 @@ export function ChatInputBar({
           maxLength={2000}
           style={[
             styles.textInput,
+            inputTextStyle,
             {
               color: theme.colors.textPrimary,
-              fontFamily: 'Inter_400Regular',
             },
           ]}
         />
@@ -129,11 +131,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingBottom: 6,
   },
-  editText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-  },
   container: {
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -149,8 +146,6 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    fontSize: 16,
-    lineHeight: 20,
     maxHeight: 120,
     paddingLeft: 14,
     paddingRight: 8,

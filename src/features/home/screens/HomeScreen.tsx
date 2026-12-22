@@ -6,27 +6,49 @@ import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuthStore } from '@/stores/authStore';
-import { useTrackingStore } from '@/stores/trackingStore';
+import { getAllVitamins, useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { reminderService } from '@/features/notifications/services/reminderService';
 import { getWeekInfo } from '@/utils/pregnancy';
 import { formatDate, getDueDate, getDueDateWeekRange } from '@/utils/date';
-import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, RulerIcon, SparkleIcon, XCircleIcon } from 'phosphor-react-native';
+import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, InfoIcon, PersonIcon, PillIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
 export function HomeScreen() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { currentWeek, trimester, progress, daysRemaining } = usePregnancyWeek();
-  const { todayCalories, todayWater, vitaminsTaken, logWater, toggleVitamin } = useTrackingStore();
+  const {
+    todayCalories,
+    todayWater,
+    vitaminsTaken,
+    customVitamins,
+    hiddenDefaultVitamins,
+    renamedDefaultVitamins,
+    logWater,
+    toggleVitamin,
+  } = useTrackingStore();
   const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
   const calorieGoal = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
   const weekInfo = getWeekInfo(currentWeek);
   const [showDueModal, setShowDueModal] = useState(false);
+
+  const allVitamins = getAllVitamins({
+    customVitamins,
+    hiddenDefaultVitamins,
+    renamedDefaultVitamins,
+  });
+  const pendingVitamins = allVitamins.filter((vitamin) => !vitaminsTaken.includes(vitamin.id));
+  const currentVitamin = pendingVitamins[0] ?? null;
+  const takenVitaminCount = allVitamins.length - pendingVitamins.length;
+  const vitaminsPercent = allVitamins.length
+    ? Math.round((takenVitaminCount / allVitamins.length) * 100)
+    : 100;
 
   // Same saves as the Track tab; these taps used to change only the on-device totals
   const addWater = async () => {
@@ -43,19 +65,19 @@ export function HomeScreen() {
     }
   };
 
-  const togglePrenatal = () => {
-    toggleVitamin('prenatal');
-    if (!user?.id || vitaminsTaken.includes('prenatal')) return;
+  const logVitamin = (vitamin: { id: string; name: string }) => {
+    toggleVitamin(vitamin.id);
+    if (!user?.id) return;
     trackingService
-      .logVitamin(user.id, 'Prenatal Multivitamin')
+      .logVitamin(user.id, vitamin.name)
       .then(() =>
         reminderService
-          .afterVitaminLogged('prenatal')
+          .afterVitaminLogged(vitamin.id)
           .catch((error) => console.warn('Failed to update pill reminders', error))
       )
       .catch((err) => {
         console.warn('Failed to sync vitamin log', err);
-        toggleVitamin('prenatal');
+        toggleVitamin(vitamin.id);
         Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
       });
   };
@@ -72,7 +94,14 @@ export function HomeScreen() {
 
   const waterPercent = Math.min(100, Math.round((todayWater / waterGoal) * 100));
   const waterGoalLabel = waterGoal % 1000 === 0 ? `${waterGoal / 1000}L` : `${waterGoal}ml`;
-  const isPrenatalTaken = vitaminsTaken.includes('prenatal');
+  const allVitaminsTaken = currentVitamin === null;
+
+  const navigateToTrack = (tab: 'all' | 'symptoms' | 'meals' | 'kicks' | 'weight', section?: 'weight') => {
+    router.push({
+      pathname: '/(tabs)/track',
+      params: { tab, ...(section ? { section } : {}), focus: String(Date.now()) },
+    } as any);
+  };
 
   return (
     <Screen scrollable safeTop padded={false} backgroundColor="mainBackground">
@@ -87,7 +116,7 @@ export function HomeScreen() {
           alignItems="center"
         >
           <Box flex={1}>
-            <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
+            <Text variant="overline" color="textSecondary">
               {greeting()},
             </Text>
             <Text variant="h1" color="textPrimary" marginTop="xs">
@@ -141,7 +170,7 @@ export function HomeScreen() {
               }}
             >
               <CalendarIcon size={17} color={theme.colors.primary} style={{ marginRight: 6 }} />
-              <Text variant="caption" fontFamily="Inter_600SemiBold" color="textPrimary">
+              <Text variant="caption" weight="semibold" color="textPrimary">
                 Week {currentWeek}
               </Text>
             </Box>
@@ -182,10 +211,8 @@ export function HomeScreen() {
                 marginBottom="m"
               >
                 <Text
-                  variant="caption"
-                  fontFamily="Inter_600SemiBold"
+                  variant="overline"
                   color="textSecondary"
-                  style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}
                 >
                   WEEK {weekInfo.week} · {trimesterLabel}
                 </Text>
@@ -241,7 +268,7 @@ export function HomeScreen() {
               </Box>
 
               {/* Fruit Name & Subtitle */}
-              <Text variant="caption" color="textSecondary" style={{ letterSpacing: 0.5 }}>
+              <Text variant="overline" color="textSecondary">
                 Your baby is the size of a
               </Text>
               <Box
@@ -253,7 +280,7 @@ export function HomeScreen() {
                 marginBottom="s"
               >
                 <PlantIcon size={20} color={theme.colors.primary} weight="fill" />
-                <Text variant="h2" color="textPrimary" fontFamily="Inter_700Bold">
+                <Text variant="h2" color="textPrimary" weight="bold">
                   {weekInfo.fruitName}
                 </Text>
               </Box>
@@ -270,7 +297,7 @@ export function HomeScreen() {
                 >
                   <Box flexDirection="row" alignItems="center" gap="xs">
                     <RulerIcon size={14} color={theme.colors.textPrimary} />
-                    <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+                    <Text variant="caption" color="textPrimary" weight="semibold">
                       {weekInfo.babyLength}
                     </Text>
                   </Box>
@@ -285,7 +312,7 @@ export function HomeScreen() {
                 >
                   <Box flexDirection="row" alignItems="center" gap="xs">
                     <PersonIcon size={14} color={theme.colors.textPrimary} weight="fill" />
-                    <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+                    <Text variant="caption" color="textPrimary" weight="semibold">
                       {weekInfo.babyWeight}
                     </Text>
                   </Box>
@@ -297,7 +324,7 @@ export function HomeScreen() {
                 variant="bodySmall"
                 textAlign="center"
                 color="textSecondary"
-                style={{ lineHeight: 22, maxWidth: '92%' }}
+                style={{ maxWidth: '92%' }}
                 marginBottom="l"
               >
                 {weekInfo.description}
@@ -306,7 +333,7 @@ export function HomeScreen() {
               {/* Pregnancy Journey Progress Track */}
               <Box width="100%">
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
-                  <Text variant="caption" fontFamily="Inter_600SemiBold" color="primary">
+                  <Text variant="caption" weight="semibold" color="primary">
                     {Math.round(progress)}% of your journey
                   </Text>
                   <Text variant="caption" color="textMuted">
@@ -336,13 +363,13 @@ export function HomeScreen() {
 
                 {/* Trimester Milestone Indicators */}
                 <Box flexDirection="row" justifyContent="space-between" width="100%" marginTop="xs">
-                  <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                  <Text variant="micro" weight="regular" color="textMuted">
                     1st Trimester
                   </Text>
-                  <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                  <Text variant="micro" weight="regular" color="textMuted">
                     2nd Trimester
                   </Text>
-                  <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                  <Text variant="micro" weight="regular" color="textMuted">
                     3rd Trimester
                   </Text>
                 </Box>
@@ -355,8 +382,8 @@ export function HomeScreen() {
         <Animated.View entering={FadeInUp.duration(500).delay(250)}>
           <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="s">
             <Text variant="h3">Today's Daily Care</Text>
-            <Touchable onPress={() => router.push('/(tabs)/track')}>
-              <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+            <Touchable onPress={() => navigateToTrack('all')}>
+              <Text variant="caption" color="primary" weight="semibold">
                 View All
               </Text>
             </Touchable>
@@ -364,94 +391,98 @@ export function HomeScreen() {
 
           <Box flexDirection="row" gap="s" marginBottom="l">
             {/* 1. Interactive Water Card */}
-            <Card
-              variant="elevated"
+            <Touchable
+              style={{ flex: 1 }}
               flex={1}
-              padding="m"
-              style={{
-                borderRadius: 22,
-                backgroundColor: '#FFFFFF',
-              }}
+              onPress={addWater}
+              activeScale={0.96}
+              accessibilityRole="button"
+              accessibilityLabel="Add 250 ml water"
             >
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
-                <Box
-                  width={34}
-                  height={34}
-                  borderRadius="full"
-                  backgroundColor="mintLight"
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <DropIcon size={17} color={theme.colors.info} weight="fill" />
-                </Box>
-                <Touchable
-                  onPress={addWater}
-                  activeScale={0.88}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add 250 ml water"
-                >
+              <Card
+                variant="elevated"
+                flex={1}
+                padding="m"
+                style={{
+                  borderRadius: 22,
+                  backgroundColor: '#FFFFFF',
+                }}
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
+                  <Box
+                    width={34}
+                    height={34}
+                    borderRadius="full"
+                    backgroundColor="mintLight"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <DropIcon size={17} color={theme.colors.info} weight="fill" />
+                  </Box>
                   <Box
                     backgroundColor="mintLight"
-                    paddingHorizontal="s"
-                    paddingVertical="xs"
+                    width={24}
+                    height={24}
                     borderRadius="full"
+                    alignItems="center"
+                    justifyContent="center"
                   >
-                    <Text variant="caption" color="info" fontFamily="Inter_600SemiBold">
-                      +250ml
-                    </Text>
+                    <PlusIcon size={14} color={theme.colors.info} weight="bold" />
                   </Box>
-                </Touchable>
-              </Box>
+                </Box>
 
-              <Text variant="h3" color="textPrimary" marginTop="xs">
-                {todayWater}
-                <Text variant="caption" color="textMuted"> ml</Text>
-              </Text>
-              <Text variant="caption" color="textMuted" marginBottom="s">
-                {waterPercent}% of {waterGoalLabel}
-              </Text>
+                <Text variant="h3" color="textPrimary" marginTop="xs">
+                  {todayWater}
+                  <Text variant="caption" color="textMuted"> ml</Text>
+                </Text>
+                <Text variant="caption" color="textMuted" marginBottom="s">
+                  {waterPercent}% of {waterGoalLabel}
+                </Text>
 
-              {/* Mini progress line */}
-              <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
-                <Box
-                  height={4}
-                  borderRadius="full"
-                  backgroundColor="info"
-                  style={{ width: `${waterPercent}%` }}
-                />
-              </Box>
-            </Card>
+                {/* Mini progress line */}
+                <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
+                  <Box
+                    height={4}
+                    borderRadius="full"
+                    backgroundColor="info"
+                    style={{ width: `${waterPercent}%` }}
+                  />
+                </Box>
+              </Card>
+            </Touchable>
 
             {/* 2. Interactive Vitamins Card */}
-            <Card
-              variant="elevated"
+            <Touchable
+              style={{ flex: 1, opacity: 1 }}
               flex={1}
-              padding="m"
-              style={{
-                borderRadius: 22,
-                backgroundColor: '#FFFFFF',
-              }}
+              onPress={() => currentVitamin && logVitamin(currentVitamin)}
+              disabled={!currentVitamin}
+              activeScale={0.96}
+              accessibilityRole="button"
+              accessibilityLabel={currentVitamin ? `Log ${currentVitamin.name}` : 'All vitamins taken'}
             >
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
-                <Box
-                  width={34}
-                  height={34}
-                  borderRadius="full"
-                  backgroundColor="secondaryLight"
-                  alignItems="center"
-                  justifyContent="center"
-                >
-                  <PillIcon size={17} color={theme.colors.secondary} weight="fill" />
-                </Box>
-                <Touchable
-                  onPress={togglePrenatal}
-                  activeScale={0.88}
-                  hitSlop={8}
-                  accessibilityLabel="Toggle prenatal vitamin"
-                >
+              <Card
+                variant="elevated"
+                flex={1}
+                padding="m"
+                style={{
+                  borderRadius: 22,
+                  backgroundColor: '#FFFFFF',
+                }}
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
                   <Box
-                    backgroundColor={isPrenatalTaken ? 'secondary' : 'secondaryLight'}
+                    width={34}
+                    height={34}
+                    borderRadius="full"
+                    backgroundColor="secondaryLight"
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <PillIcon size={17} color={theme.colors.secondary} weight="fill" />
+                  </Box>
+                  <Box
+                    backgroundColor={allVitaminsTaken ? 'secondary' : 'secondaryLight'}
                     width={24}
                     height={24}
                     borderRadius="full"
@@ -460,31 +491,31 @@ export function HomeScreen() {
                   >
                     <CheckIcon
                       size={15}
-                      color={isPrenatalTaken ? '#FFFFFF' : theme.colors.secondary}
+                      color={allVitaminsTaken ? '#FFFFFF' : theme.colors.secondary}
                       weight="bold"
                     />
                   </Box>
-                </Touchable>
-              </Box>
+                </Box>
 
-              <Text variant="h3" color="textPrimary" marginTop="xs">
-                {vitaminsTaken.length}
-                <Text variant="caption" color="textMuted"> done</Text>
-              </Text>
-              <Text variant="caption" color="textMuted" marginBottom="s">
-                {isPrenatalTaken ? 'Prenatal taken' : 'Prenatal pending'}
-              </Text>
+                <Text variant="h3" color="textPrimary" marginTop="xs">
+                  {takenVitaminCount}
+                  <Text variant="caption" color="textMuted"> done</Text>
+                </Text>
+                <Text variant="caption" color="textMuted" marginBottom="s" numberOfLines={2}>
+                  {currentVitamin ? currentVitamin.name : 'All taken'}
+                </Text>
 
-              {/* Status Indicator */}
-              <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
-                <Box
-                  height={4}
-                  borderRadius="full"
-                  backgroundColor="secondary"
-                  style={{ width: isPrenatalTaken ? '100%' : '25%' }}
-                />
-              </Box>
-            </Card>
+                {/* Status Indicator */}
+                <Box width="100%" height={4} backgroundColor="border" borderRadius="full" overflow="hidden">
+                  <Box
+                    height={4}
+                    borderRadius="full"
+                    backgroundColor="secondary"
+                    style={{ width: `${vitaminsPercent}%` }}
+                  />
+                </Box>
+              </Card>
+            </Touchable>
 
             {/* 3. Nutrition Card */}
             <Touchable
@@ -547,7 +578,7 @@ export function HomeScreen() {
                 icon: ChatCircleDotsIcon,
                 title: 'Ask NurtureAI',
                 subtitle: 'AI wellness & nutrition info',
-                route: '/(tabs)/chat',
+                onPress: () => router.push('/(tabs)/chat'),
                 color: theme.colors.primary,
                 bg: theme.colors.primaryLight,
               },
@@ -555,7 +586,7 @@ export function HomeScreen() {
                 icon: CameraIcon,
                 title: 'Scan Meal',
                 subtitle: 'Instant safety check',
-                route: '/(tabs)/track?tab=meals',
+                onPress: () => navigateToTrack('meals'),
                 color: theme.colors.secondary,
                 bg: theme.colors.secondaryLight,
               },
@@ -563,7 +594,7 @@ export function HomeScreen() {
                 icon: HandIcon,
                 title: 'Kick Counter',
                 subtitle: 'Record baby movement',
-                route: '/(tabs)/track?tab=kicks',
+                onPress: () => navigateToTrack('kicks'),
                 color: theme.colors.accent,
                 bg: theme.colors.accentLight,
               },
@@ -571,13 +602,13 @@ export function HomeScreen() {
                 icon: PersonIcon,
                 title: 'Weight & Body',
                 subtitle: 'Log pregnancy metrics',
-                route: '/(tabs)/track',
+                onPress: () => navigateToTrack('weight'),
                 color: theme.colors.coral,
                 bg: theme.colors.coralLight,
               },
             ].map((action) => (
               <Box key={action.title} width="48.5%">
-                <Touchable onPress={() => router.push(action.route as any)} activeScale={0.96}>
+                <Touchable onPress={action.onPress} activeScale={0.96}>
                   <Card
                     variant="elevated"
                     padding="m"
@@ -597,7 +628,7 @@ export function HomeScreen() {
                     >
                       <action.icon size={22} color={action.color} weight="fill" />
                     </Box>
-                    <Text variant="label" fontFamily="Inter_600SemiBold">
+                    <Text variant="label">
                       {action.title}
                     </Text>
                     <Text variant="caption" color="textMuted" marginTop="xs">
@@ -637,7 +668,7 @@ export function HomeScreen() {
                   <GiftIcon size={24} color={theme.colors.primary} />
                 </Box>
                 <Box flex={1}>
-                  <Text variant="caption" color="textMuted" style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                  <Text variant="overline">
                     EXPECTED DUE WINDOW
                   </Text>
                   <Text variant="h3" color="textPrimary" marginTop="xs">
@@ -680,12 +711,13 @@ export function HomeScreen() {
                 </Box>
                 <Text variant="h3">Due Date Guide</Text>
               </Box>
-              <Touchable onPress={() => setShowDueModal(false)} hitSlop={10}>
-                <XCircleIcon size={26} color={theme.colors.textMuted} weight="fill" />
-              </Touchable>
+              <CloseButton
+                onPress={() => setShowDueModal(false)}
+                accessibilityLabel="Close due date guide"
+              />
             </Box>
 
-            <Text variant="bodySmall" color="textSecondary" marginBottom="m" style={{ lineHeight: 21 }}>
+            <Text variant="bodySmall" color="textSecondary" marginBottom="m">
               Here is how your pregnancy timeline and estimated due week are calculated:
             </Text>
 
@@ -697,10 +729,10 @@ export function HomeScreen() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <Text variant="label" fontFamily="Inter_600SemiBold" color="primary" marginBottom="xs">
+                <Text variant="label" color="primary" marginBottom="xs">
                   1. Standard 40-Week Model
                 </Text>
-                <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+                <Text variant="caption" color="textSecondary">
                   Calculated using Naegele's Rule — 280 days (40 weeks) from your recorded pregnancy start date.
                 </Text>
               </Box>
@@ -712,10 +744,10 @@ export function HomeScreen() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <Text variant="label" fontFamily="Inter_600SemiBold" color="coral" marginBottom="xs">
+                <Text variant="label" color="coral" marginBottom="xs">
                   2. 7-Day Target Window
                 </Text>
-                <Text variant="caption" color="textSecondary" style={{ lineHeight: 18 }}>
+                <Text variant="caption" color="textSecondary">
                   Only ~4% of babies arrive on their exact day. A 7-day range gives you a realistic, stress-free window.
                 </Text>
               </Box>
@@ -723,17 +755,17 @@ export function HomeScreen() {
               {user?.pregnancy_start_date && (
                 <Box backgroundColor="peachLight" padding="m" borderRadius="l" borderWidth={1} borderColor="border">
                   <Text variant="caption" color="textMuted">RECORDED START DATE</Text>
-                  <Text variant="bodySmall" fontFamily="Inter_600SemiBold" marginBottom="xs">
+                  <Text variant="bodySmall" weight="semibold" marginBottom="xs">
                     {formatDate(user.pregnancy_start_date, 'MMMM d, yyyy')}
                   </Text>
 
                   <Text variant="caption" color="textMuted" marginTop="xs">ESTIMATED DUE DATE</Text>
-                  <Text variant="bodySmall" fontFamily="Inter_700Bold" color="primary" marginBottom="xs">
+                  <Text variant="bodySmall" weight="bold" color="primary" marginBottom="xs">
                     {formatDate(getDueDate(user.pregnancy_start_date), 'MMMM d, yyyy')}
                   </Text>
 
                   <Text variant="caption" color="textMuted" marginTop="xs">DUE WEEK RANGE</Text>
-                  <Text variant="bodySmall" fontFamily="Inter_700Bold" color="coral">
+                  <Text variant="bodySmall" weight="bold" color="coral">
                     {getDueDateWeekRange(user.pregnancy_start_date)}
                   </Text>
                 </Box>

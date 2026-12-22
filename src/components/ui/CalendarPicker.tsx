@@ -177,7 +177,7 @@ export function CalendarPicker({
       <Box flexDirection="row" marginBottom="s">
         {WEEKDAYS.map((day) => (
           <Box key={day} flex={1} alignItems="center">
-            <Text variant="caption" color="textMuted" fontFamily="Inter_600SemiBold">
+            <Text variant="caption" color="textMuted" weight="semibold">
               {day}
             </Text>
           </Box>
@@ -216,7 +216,7 @@ export function CalendarPicker({
                 >
                   <Text
                     variant="bodySmall"
-                    fontFamily={selected ? 'Inter_700Bold' : 'Inter_400Regular'}
+                    weight={selected ? 'bold' : 'regular'}
                     color={
                       selected
                         ? 'textInverse'
@@ -254,7 +254,7 @@ export function CalendarPicker({
                 paddingHorizontal="s"
                 paddingVertical="xs"
               >
-                <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+                <Text variant="caption" color="primary" weight="semibold">
                   {preset.label}
                 </Text>
               </Box>
@@ -274,7 +274,7 @@ export function CalendarPicker({
         >
           <Box flexDirection="row" alignItems="center" gap="xs">
             <CalendarIcon size={16} color={theme.colors.primaryDark} weight="fill" />
-            <Text variant="bodySmall" color="primaryDark" fontFamily="Inter_600SemiBold" style={{ flexShrink: 1 }}>
+            <Text variant="bodySmall" color="primaryDark" weight="semibold" style={{ flexShrink: 1 }}>
               {validSelectedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
               {weeksPregnant ? ` • Approx. Week ${weeksPregnant}` : ''}
             </Text>

@@ -6,11 +6,12 @@ import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
+import { fromKg } from '@/utils/weight';
 import { type Theme } from '@/theme/theme';
 
 export function TrackingSummaryHeader() {
   const theme = useTheme<Theme>();
-  const { todayWater, todayCalories, todaySymptoms, vitaminsTaken, todayWeight } = useTrackingStore();
+  const { todayWater, todayCalories, todaySymptoms, vitaminsTaken, todayWeight, weightUnit } = useTrackingStore();
   const waterTarget = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
   const caloriesTarget = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
 
@@ -48,8 +49,8 @@ export function TrackingSummaryHeader() {
     },
     {
       label: 'WEIGHT',
-      value: todayWeight ? `${todayWeight}` : '—',
-      unit: todayWeight ? 'kg' : '',
+      value: todayWeight ? `${Number(fromKg(todayWeight, weightUnit).toFixed(1))}` : '—',
+      unit: todayWeight ? weightUnit : '',
       percent: todayWeight ? 100 : 0,
       color: theme.colors.coral,
       icon: PersonIcon,
@@ -87,10 +88,10 @@ export function TrackingSummaryHeader() {
             >
               <metric.icon size={18} color={metric.color} weight="fill" />
             </ProgressRing>
-            <Text variant="caption" color="textMuted" marginTop="xs" style={{ fontSize: 10, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+            <Text variant="overline" marginTop="xs">
               {metric.label}
             </Text>
-            <Text variant="caption" fontFamily="Inter_700Bold" color="textPrimary" marginTop="0">
+            <Text variant="caption" weight="bold" color="textPrimary" marginTop="0">
               {metric.value}{metric.unit ? ` ${metric.unit}` : ''}
             </Text>
           </Box>

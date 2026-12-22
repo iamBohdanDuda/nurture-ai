@@ -90,9 +90,9 @@ describe('useChatMessages', () => {
     const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
     const { result } = await renderHook(() => useSendMessage(), { wrapper });
 
-    await result.current.mutateAsync({ chatId: 'chat-1', content: 'hello', provider: 'gemini', model: 'flash' });
+    await result.current.mutateAsync({ chatId: 'chat-1', content: 'hello' });
 
-    expect(sendMessage).toHaveBeenCalledWith('user-1', 'chat-1', 'hello', undefined, 'gemini', 'flash');
+    expect(sendMessage).toHaveBeenCalledWith('user-1', 'chat-1', 'hello', undefined);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chat', 'messages', 'user-1', 'chat-1', 0] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['chats', 'user-1'] });
   });

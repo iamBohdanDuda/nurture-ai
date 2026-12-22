@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, Text as RNText, ScrollView } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';
+import { FONT_FAMILIES, ITALIC_FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 
 interface MarkdownMessageProps {
   text: string;
@@ -25,6 +26,8 @@ function renderInlineFormattedText(
   text: string,
   baseStyle: object,
   boldStyle: object,
+  italicStyle: object,
+  boldItalicStyle: object,
   codeStyle: object
 ) {
   // Regex to match ***bold italic***, **bold**, *italic*, `code`
@@ -37,7 +40,7 @@ function renderInlineFormattedText(
     if (part.startsWith('***') && part.endsWith('***')) {
       const content = part.slice(3, -3);
       return (
-        <RNText key={index} style={[baseStyle, boldStyle, { fontStyle: 'italic' }]}>
+        <RNText key={index} style={[baseStyle, boldItalicStyle]}>
           {content}
         </RNText>
       );
@@ -55,7 +58,7 @@ function renderInlineFormattedText(
     if (part.startsWith('*') && part.endsWith('*')) {
       const content = part.slice(1, -1);
       return (
-        <RNText key={index} style={[baseStyle, { fontStyle: 'italic' }]}>
+        <RNText key={index} style={[baseStyle, italicStyle]}>
           {content}
         </RNText>
       );
@@ -257,6 +260,8 @@ function renderTableCellContent(
   cellText: string,
   baseStyle: any,
   boldStyle: any,
+  italicStyle: any,
+  boldItalicStyle: any,
   codeStyle: any,
   alignment: 'left' | 'center' | 'right',
   isFirstColumn: boolean
@@ -283,11 +288,11 @@ function renderTableCellContent(
         if (bulletMatch) {
           return (
             <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <RNText style={[baseStyle, { marginRight: 4, color: '#D53F8C', fontSize: 13, lineHeight: baseStyle.lineHeight }]}>
+              <RNText style={[baseStyle, { marginRight: 4, color: '#D53F8C' }]}>
                 •
               </RNText>
               <RNText style={[baseStyle, { flex: 1, textAlign: alignment }]}>
-                {renderInlineFormattedText(bulletMatch[1], baseStyle, boldStyle, codeStyle)}
+                {renderInlineFormattedText(bulletMatch[1], baseStyle, boldStyle, italicStyle, boldItalicStyle, codeStyle)}
               </RNText>
             </View>
           );
@@ -301,7 +306,7 @@ function renderTableCellContent(
                 {numberMatch[1]}.
               </RNText>
               <RNText style={[baseStyle, { flex: 1, textAlign: alignment }]}>
-                {renderInlineFormattedText(numberMatch[2], baseStyle, boldStyle, codeStyle)}
+                {renderInlineFormattedText(numberMatch[2], baseStyle, boldStyle, italicStyle, boldItalicStyle, codeStyle)}
               </RNText>
             </View>
           );
@@ -316,7 +321,7 @@ function renderTableCellContent(
               { textAlign: alignment },
             ]}
           >
-            {renderInlineFormattedText(line, baseStyle, boldStyle, codeStyle)}
+            {renderInlineFormattedText(line, baseStyle, boldStyle, italicStyle, boldItalicStyle, codeStyle)}
           </RNText>
         );
       })}
@@ -336,28 +341,33 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
     : theme.colors.chatBubbleAIText;
 
   const baseTextStyle = {
+    ...TYPE_SCALE.bodyCompact,
     color: textColor,
-    fontSize: 15,
-    lineHeight: 22,
-    fontFamily: 'Inter_400Regular',
   };
 
   const cellTextStyle = {
+    ...TYPE_SCALE.caption,
+    fontFamily: FONT_FAMILIES.regular,
     color: textColor,
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: 'Inter_400Regular',
   };
 
   const boldTextStyle = {
-    fontFamily: 'Inter_600SemiBold',
-    fontWeight: '700' as const,
+    fontFamily: FONT_FAMILIES.semibold,
+  };
+
+  const italicTextStyle = {
+    fontFamily: ITALIC_FONT_FAMILIES.regular,
+  };
+
+  const boldItalicTextStyle = {
+    fontFamily: ITALIC_FONT_FAMILIES.bold,
   };
 
   const codeTextStyle = {
     backgroundColor: isUser ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.06)',
-    fontFamily: 'Platform',
-    fontSize: 13,
+    fontFamily: FONT_FAMILIES.regular,
+    fontSize: TYPE_SCALE.caption.fontSize,
+    lineHeight: TYPE_SCALE.caption.lineHeight,
     paddingHorizontal: 4,
     borderRadius: 4,
   };
@@ -372,17 +382,30 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
             return <View key={bIdx} style={{ height: 6 }} />;
 
           case 'heading': {
-            const fontSize = block.level === 1 ? 19 : block.level === 2 ? 17 : 16;
+            const headingStyle =
+              block.level === 1
+                ? TYPE_SCALE.h3
+                : block.level === 2
+                  ? TYPE_SCALE.body
+                  : TYPE_SCALE.bodyCompact;
             return (
               <RNText
                 key={bIdx}
                 style={[
                   baseTextStyle,
+                  headingStyle,
                   boldTextStyle,
-                  { fontSize, lineHeight: fontSize * 1.35, marginTop: bIdx === 0 ? 0 : 8, marginBottom: 4 },
+                  { marginTop: bIdx === 0 ? 0 : 8, marginBottom: 4 },
                 ]}
               >
-                {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, codeTextStyle)}
+                {renderInlineFormattedText(
+                  block.text,
+                  baseTextStyle,
+                  boldTextStyle,
+                  italicTextStyle,
+                  boldItalicTextStyle,
+                  codeTextStyle
+                )}
               </RNText>
             );
           }
@@ -428,7 +451,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                             { textAlign: block.alignments[colIdx] || 'left' },
                           ]}
                         >
-                          {renderInlineFormattedText(h, baseTextStyle, boldTextStyle, codeTextStyle)}
+                          {renderInlineFormattedText(h, baseTextStyle, boldTextStyle, italicTextStyle, boldItalicTextStyle, codeTextStyle)}
                         </RNText>
                       </View>
                     ))}
@@ -468,6 +491,8 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                               cellText,
                               cellTextStyle,
                               boldTextStyle,
+                              italicTextStyle,
+                              boldItalicTextStyle,
                               codeTextStyle,
                               block.alignments[colIdx] || 'left',
                               colIdx === 0
@@ -488,7 +513,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                 <View key={bIdx} style={styles.listRow}>
                   <RNText style={[baseTextStyle, styles.numberSymbol]}>{block.marker}.</RNText>
                   <RNText style={[baseTextStyle, styles.listText]}>
-                    {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, codeTextStyle)}
+                    {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, italicTextStyle, boldItalicTextStyle, codeTextStyle)}
                   </RNText>
                 </View>
               );
@@ -498,7 +523,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
               <View key={bIdx} style={styles.listRow}>
                 <RNText style={[baseTextStyle, styles.bulletSymbol, { color: '#D53F8C' }]}>•</RNText>
                 <RNText style={[baseTextStyle, styles.listText]}>
-                  {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, codeTextStyle)}
+                  {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, italicTextStyle, boldItalicTextStyle, codeTextStyle)}
                 </RNText>
               </View>
             );
@@ -516,8 +541,15 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                   },
                 ]}
               >
-                <RNText style={[baseTextStyle, { fontStyle: 'italic' }]}>
-                  {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, codeTextStyle)}
+                <RNText style={[baseTextStyle, italicTextStyle]}>
+                  {renderInlineFormattedText(
+                    block.text,
+                    baseTextStyle,
+                    boldTextStyle,
+                    italicTextStyle,
+                    boldItalicTextStyle,
+                    codeTextStyle
+                  )}
                 </RNText>
               </View>
             );
@@ -556,7 +588,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
               <View key={bIdx} style={{ marginBottom: bIdx === blocks.length - 1 ? 0 : 2 }}>
                 {paragraphLines.map((pLine, pIdx) => (
                   <RNText key={pIdx} style={baseTextStyle}>
-                    {renderInlineFormattedText(pLine, baseTextStyle, boldTextStyle, codeTextStyle)}
+                    {renderInlineFormattedText(pLine, baseTextStyle, boldTextStyle, italicTextStyle, boldItalicTextStyle, codeTextStyle)}
                   </RNText>
                 ))}
               </View>
@@ -583,15 +615,14 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   bulletSymbol: {
+    ...TYPE_SCALE.bodyCompact,
     marginRight: 6,
-    fontSize: 16,
-    lineHeight: 22,
   },
   numberSymbol: {
+    ...TYPE_SCALE.bodySmall,
+    fontFamily: FONT_FAMILIES.semibold,
+    lineHeight: TYPE_SCALE.bodyCompact.lineHeight,
     marginRight: 6,
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 22,
   },
   listText: {
     flex: 1,
@@ -621,8 +652,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   tableHeaderText: {
-    fontSize: 13,
-    lineHeight: 18,
+    ...TYPE_SCALE.caption,
+    fontFamily: FONT_FAMILIES.semibold,
   },
   tableRow: {
     flexDirection: 'row',
@@ -640,9 +671,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   scrollHintText: {
-    fontSize: 11,
-    fontFamily: 'Inter_600SemiBold',
-    fontWeight: '600',
+    ...TYPE_SCALE.micro,
+    fontFamily: FONT_FAMILIES.semibold,
   },
   codeBlockContainer: {
     padding: 10,
@@ -651,15 +681,13 @@ const styles = StyleSheet.create({
     marginVertical: 6,
   },
   codeBlockLang: {
-    fontSize: 10,
-    fontWeight: '600',
+    ...TYPE_SCALE.overline,
     marginBottom: 4,
     textTransform: 'uppercase',
   },
   codeBlockText: {
-    fontFamily: 'Platform',
-    fontSize: 13,
-    lineHeight: 18,
+    ...TYPE_SCALE.caption,
+    fontFamily: FONT_FAMILIES.regular,
   },
   blockquoteContainer: {
     borderLeftWidth: 3,

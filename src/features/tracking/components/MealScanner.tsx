@@ -1,20 +1,24 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Modal, StyleSheet, Alert, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BowlFoodIcon, CameraIcon, FlagIcon, ForkKnifeIcon, ImagesIcon, WarningCircleIcon, XIcon } from 'phosphor-react-native';
+import { BowlFoodIcon, CameraIcon, FlagIcon, ForkKnifeIcon, ImagesIcon, TrashIcon, WarningCircleIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
+import { ModalHeader } from '@/components/layout/ModalHeader';
+import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { GradientButton } from '@/components/ui/GradientComponents';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import { useSubscriptionStore } from '@/stores/subscriptionStore';
+import { type Theme } from '@/theme/theme';
 import { formatLogTimestamp } from '@/utils/date';
 import { FREE_PHOTO_LIMIT } from '@/core/constants';
+import { type MealLog } from '@/types/database';
 
 function showScanError(err: any) {
   if (err?.message === 'free_limit_reached') {
@@ -30,13 +34,29 @@ function showScanError(err: any) {
 export function MealScanner() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
-  const { todayCalories, mealLogs, addMealLog } = useTrackingStore();
+  const isPremium = useSubscriptionStore((s) => s.isPremium);
+  const { todayCalories, mealLogs, addMealLog, removeMealLog } = useTrackingStore();
   
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [scansUsed, setScansUsed] = useState<number | null>(null);
   const cameraRef = useRef<CameraView>(null);
+
+  useEffect(() => {
+    if (isPremium || !user?.id) return;
+    let active = true;
+    trackingService
+      .getWeeklyScans()
+      .then((count) => {
+        if (active) setScansUsed(count);
+      })
+      .catch((err) => console.warn('Failed to load weekly scan usage:', err));
+    return () => {
+      active = false;
+    };
+  }, [isPremium, user?.id]);
 
   const openCamera = async () => {
     if (!permission?.granted) {
@@ -53,7 +73,14 @@ export function MealScanner() {
 
   const analyzeAndLog = async (base64: string) => {
     if (!user?.id) return;
-    const meal = await trackingService.extractMealNutrition(base64);
+    let meal;
+    try {
+      meal = await trackingService.extractMealNutrition(base64);
+    } catch (err: any) {
+      if (err?.message === 'free_limit_reached') setScansUsed(FREE_PHOTO_LIMIT);
+      throw err;
+    }
+    if (!isPremium) setScansUsed((prev) => Math.min(FREE_PHOTO_LIMIT, (prev ?? 0) + 1));
     const log = await trackingService.logMeal(
       user.id,
       meal.meal_name,
@@ -88,6 +115,24 @@ export function MealScanner() {
       showScanError(err);
       setIsAnalyzing(false);
     }
+  };
+
+  const deleteMeal = async (meal: MealLog) => {
+    if (!user?.id) return;
+    try {
+      await trackingService.deleteMeal(user.id, meal.id);
+      removeMealLog(meal.id);
+    } catch (err) {
+      console.warn('Failed to delete meal log:', err);
+      Alert.alert('Not deleted', 'Could not delete this meal. Check your connection and try again.');
+    }
+  };
+
+  const confirmDeleteMeal = (meal: MealLog) => {
+    Alert.alert('Delete Meal', `Remove "${meal.meal_name}" from your meal log?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void deleteMeal(meal) },
+    ]);
   };
 
   const pickImage = async () => {
@@ -150,30 +195,43 @@ export function MealScanner() {
         </Box>
         <Text variant="h3" marginLeft="s">Meal Scanner</Text>
       </Box>
-      <Text variant="bodySmall" color="textSecondary" marginBottom="m">
+      <Text variant="bodySmall" color="textSecondary" marginBottom={isPremium ? 'm' : 'xs'}>
         Take a photo to analyze calories, macros, and pregnancy safety.
       </Text>
+      {!isPremium && (
+        <Text
+          variant="caption"
+          color={scansUsed !== null && scansUsed >= FREE_PHOTO_LIMIT ? 'error' : 'textMuted'}
+          marginBottom="m"
+        >
+          {Math.max(0, FREE_PHOTO_LIMIT - (scansUsed ?? 0))}/{FREE_PHOTO_LIMIT} free scans left this week
+        </Text>
+      )}
 
-      <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
-        <Box>
-          <Text variant="statValue" color="accent">
-            {todayCalories}
-          </Text>
-          <Text variant="statLabel">
-            KCAL LOGGED TODAY
-          </Text>
-        </Box>
-        <Box flexDirection="row" gap="s">
+      <Box marginBottom="m">
+        <Text variant="statValue" color="accent">
+          {todayCalories}
+        </Text>
+        <Text variant="overline">
+          KCAL LOGGED TODAY
+        </Text>
+        <Box flexDirection="row" gap="s" marginTop="m">
           <Touchable
             onPress={pickImage}
             activeScale={0.95}
             disabled={isAnalyzing}
             accessibilityRole="button"
             accessibilityLabel="Choose meal photo"
+            style={{ flex: 1 }}
           >
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
-              <GradientButton preset="coral" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
-                <ImagesIcon size={20} color="#FFFFFF" weight="fill" />
+              <GradientButton preset="coral" height={48} borderRadius={16}>
+                <Box flexDirection="row" alignItems="center">
+                  <ImagesIcon size={20} color="#FFFFFF" weight="fill" />
+                  <Text variant="buttonSmall" color="textInverse" marginLeft="s">
+                    Gallery
+                  </Text>
+                </Box>
               </GradientButton>
             </Box>
           </Touchable>
@@ -183,9 +241,10 @@ export function MealScanner() {
             disabled={isAnalyzing}
             accessibilityRole="button"
             accessibilityLabel="Open meal camera"
+            style={{ flex: 1 }}
           >
             <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
-              <GradientButton preset="lavender" height={48} borderRadius={16} style={{ paddingHorizontal: 16 }}>
+              <GradientButton preset="lavender" height={48} borderRadius={16}>
                 <Box flexDirection="row" alignItems="center">
                   <CameraIcon size={20} color="#FFFFFF" weight="fill" />
                   <Text variant="buttonSmall" color="textInverse" marginLeft="s">
@@ -206,7 +265,7 @@ export function MealScanner() {
               Recent Logged Meals
             </Text>
             <Touchable onPress={() => setIsHistoryModalOpen(true)}>
-              <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="primary" weight="semibold">
                 See All
               </Text>
             </Touchable>
@@ -223,7 +282,7 @@ export function MealScanner() {
                 <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start" marginBottom="xs">
                   <Box flexDirection="row" alignItems="center" flex={1} marginRight="s">
                     <Box flexShrink={1}>
-                      <Text variant="bodySmall" fontFamily="Inter_700Bold" numberOfLines={1}>
+                      <Text variant="bodySmall" weight="bold" numberOfLines={1}>
                         {meal.meal_name}
                       </Text>
                     </Box>
@@ -234,14 +293,24 @@ export function MealScanner() {
                       paddingVertical="xs"
                       marginLeft="s"
                     >
-                      <Text variant="caption" color="secondary" fontFamily="Inter_600SemiBold">
+                      <Text variant="caption" color="secondary" weight="semibold">
                         {meal.calories} kcal
                       </Text>
                     </Box>
                   </Box>
-                  <Text variant="caption" color="textMuted">
-                    {formatLogTimestamp(meal.logged_at)}
-                  </Text>
+                  <Box flexDirection="row" alignItems="center" gap="s">
+                    <Text variant="caption" color="textMuted">
+                      {formatLogTimestamp(meal.logged_at)}
+                    </Text>
+                    <Touchable
+                      onPress={() => confirmDeleteMeal(meal)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${meal.meal_name}`}
+                    >
+                      <TrashIcon size={15} color={theme.colors.textMuted} />
+                    </Touchable>
+                  </Box>
                 </Box>
                 {meal.description && (
                   <Text variant="caption" color="textSecondary" numberOfLines={2}>
@@ -251,13 +320,13 @@ export function MealScanner() {
                 {meal.is_pregnancy_safe === false && (
                   <Box flexDirection="row" alignItems="flex-start" gap="xs" marginTop="xs">
                     <WarningCircleIcon size={16} color={theme.colors.error} weight="fill" />
-                    <Text variant="caption" color="error" fontFamily="Inter_600SemiBold" numberOfLines={2}>
+                    <Text variant="caption" color="error" weight="semibold" numberOfLines={2}>
                       {meal.safety_analysis}
                     </Text>
                   </Box>
                 )}
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginTop="xs">
-                  <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                  <Text variant="micro" weight="regular" color="textMuted">
                     AI estimate • Verify ingredients directly
                   </Text>
                   <Touchable
@@ -271,7 +340,7 @@ export function MealScanner() {
                   >
                     <Box flexDirection="row" alignItems="center" gap="xs">
                       <FlagIcon size={11} color={theme.colors.textMuted} />
-                      <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
+                      <Text variant="micro" weight="regular" color="textMuted">
                         Report
                       </Text>
                     </Box>
@@ -284,55 +353,20 @@ export function MealScanner() {
       )}
 
       {/* AI Meal Scanner Disclaimer */}
-      <Text variant="caption" color="textMuted" marginTop="s" style={{ fontSize: 10.5, lineHeight: 14 }}>
+      <Text variant="micro" weight="regular" color="textMuted" marginTop="s">
         AI photo estimates are informational only and cannot detect hidden ingredients, cross-contamination, pasteurization, pathogens, or allergies.
       </Text>
 
       {/* Full History Modal */}
       <Modal visible={isHistoryModalOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsHistoryModalOpen(false)}>
         <Box flex={1} backgroundColor="mainBackground">
-          {/* Modal Header */}
-          <Box
-            paddingHorizontal="m"
-            paddingVertical="m"
-            borderBottomWidth={1}
-            borderColor="border"
-            flexDirection="row"
-            justifyContent="space-between"
-            alignItems="center"
-            backgroundColor="surfaceElevated"
-          >
-            <Box flexDirection="row" alignItems="center">
-              <Box
-                width={36}
-                height={36}
-                borderRadius="full"
-                backgroundColor="warmSurfaceSoft"
-                alignItems="center"
-                justifyContent="center"
-                marginRight="s"
-              >
-                <ForkKnifeIcon size={18} color={theme.colors.primary} weight="fill" />
-              </Box>
-              <Box>
-                <Text variant="h3" color="textPrimary">Meal History</Text>
-                <Text variant="caption" color="textMuted">Logged meals & nutrition scans</Text>
-              </Box>
-            </Box>
-
-            <Touchable onPress={() => setIsHistoryModalOpen(false)} hitSlop={10} accessibilityLabel="Close meal history">
-              <Box
-                width={32}
-                height={32}
-                borderRadius="full"
-                backgroundColor="warmSurfaceSoft"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <XIcon size={18} color={theme.colors.textPrimary} weight="bold" />
-              </Box>
-            </Touchable>
-          </Box>
+          <ModalHeader
+            title="Meal History"
+            subtitle="Logged meals & nutrition scans"
+            icon={ForkKnifeIcon}
+            onClose={() => setIsHistoryModalOpen(false)}
+            closeLabel="Close meal history"
+          />
 
           <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
             {mealLogs.length === 0 ? (
@@ -348,7 +382,7 @@ export function MealScanner() {
                 >
                   <BowlFoodIcon size={28} color={theme.colors.textMuted} />
                 </Box>
-                <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
+                <Text variant="body" weight="semibold" color="textPrimary">
                   No Meals Logged Yet
                 </Text>
                 <Text variant="caption" color="textMuted" textAlign="center" marginTop="xs" style={{ maxWidth: 240 }}>
@@ -374,13 +408,23 @@ export function MealScanner() {
                 >
                   <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start" marginBottom="xs">
                     <Box flex={1} marginRight="s">
-                      <Text variant="body" fontFamily="Inter_700Bold" color="textPrimary">
+                      <Text variant="body" weight="bold" color="textPrimary">
                         {meal.meal_name}
                       </Text>
                     </Box>
-                    <Text variant="caption" color="textMuted">
-                      {formatLogTimestamp(meal.logged_at)}
-                    </Text>
+                    <Box flexDirection="row" alignItems="center" gap="s">
+                      <Text variant="caption" color="textMuted">
+                        {formatLogTimestamp(meal.logged_at)}
+                      </Text>
+                      <Touchable
+                        onPress={() => confirmDeleteMeal(meal)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${meal.meal_name} from meal history`}
+                      >
+                        <TrashIcon size={16} color={theme.colors.textMuted} />
+                      </Touchable>
+                    </Box>
                   </Box>
 
                   <Box
@@ -391,7 +435,7 @@ export function MealScanner() {
                     paddingVertical="xs"
                     marginBottom="s"
                   >
-                    <Text variant="caption" color="secondary" fontFamily="Inter_700Bold">
+                    <Text variant="caption" color="secondary" weight="bold">
                       {meal.calories} kcal
                     </Text>
                   </Box>
@@ -405,7 +449,7 @@ export function MealScanner() {
                   {meal.is_pregnancy_safe === false && (
                     <Box flexDirection="row" alignItems="flex-start" gap="xs" marginBottom="s">
                       <WarningCircleIcon size={18} color={theme.colors.error} weight="fill" />
-                      <Text variant="bodySmall" color="error" fontFamily="Inter_600SemiBold">
+                      <Text variant="bodySmall" color="error" weight="semibold">
                         {meal.safety_analysis}
                       </Text>
                     </Box>
@@ -413,9 +457,9 @@ export function MealScanner() {
 
                   {(meal.protein_g !== undefined && meal.protein_g !== null) && (
                     <Box flexDirection="row" gap="m" borderTopWidth={1} borderColor="border" paddingTop="s">
-                      <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">Protein: {meal.protein_g}g</Text>
-                      <Text variant="caption" color="accent" fontFamily="Inter_600SemiBold">Carbs: {meal.carbs_g}g</Text>
-                      <Text variant="caption" color="gold" fontFamily="Inter_600SemiBold">Fat: {meal.fat_g}g</Text>
+                      <Text variant="caption" color="primary" weight="semibold">Protein: {meal.protein_g}g</Text>
+                      <Text variant="caption" color="accent" weight="semibold">Carbs: {meal.carbs_g}g</Text>
+                      <Text variant="caption" color="gold" weight="semibold">Fat: {meal.fat_g}g</Text>
                     </Box>
                   )}
                 </Box>
@@ -437,15 +481,7 @@ export function MealScanner() {
               <Box flex={1} justifyContent="space-between" padding="l" paddingVertical="2xl">
                 {/* Header Actions */}
                 <Box flexDirection="row" justifyContent="flex-end">
-                  <Touchable onPress={closeCamera}>
-                    <Box
-                      backgroundColor="surfaceFrosted"
-                      padding="s"
-                      borderRadius="full"
-                    >
-                      <XIcon size={32} color={theme.colors.textPrimary} weight="bold" />
-                    </Box>
-                  </Touchable>
+                  <CloseButton onPress={closeCamera} accessibilityLabel="Close camera" />
                 </Box>
 
                 {/* Shutter / Analyzing */}

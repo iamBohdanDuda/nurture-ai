@@ -4,11 +4,12 @@ import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 
 jest.mock('@/config/supabase', () => ({
-  supabase: { from: jest.fn() },
+  supabase: { from: jest.fn(), rpc: jest.fn() },
   invokeFunction: jest.fn(),
 }));
 
 const from = supabase.from as jest.Mock;
+const rpc = supabase.rpc as jest.Mock;
 const invoke = invokeFunction as jest.Mock;
 
 /** A thenable query chain so every builder call can be awaited like the real client. */
@@ -16,7 +17,7 @@ function table(result: { data?: unknown; error?: unknown }) {
   const chain: Record<string, unknown> = {};
   chain.then = (onFulfilled: unknown, onRejected: unknown) =>
     Promise.resolve(result).then(onFulfilled as never, onRejected as never);
-  for (const method of ['select', 'eq', 'gte', 'order', 'limit', 'insert', 'single']) {
+  for (const method of ['select', 'eq', 'gte', 'order', 'limit', 'insert', 'delete', 'single']) {
     chain[method] = jest.fn(() => chain);
   }
   return chain;
@@ -98,6 +99,18 @@ describe('trackingService', () => {
       duration_seconds: 600,
       pregnancy_week: 21,
     }));
+  });
+
+  it('deletes a meal log scoped to its owner', async () => {
+    const query = table({ data: null, error: null });
+    from.mockImplementation(() => query);
+
+    await trackingService.deleteMeal('user-1', 'meal-1');
+
+    expect(from).toHaveBeenCalledWith('meal_logs');
+    expect(query.delete).toHaveBeenCalled();
+    expect(query.eq).toHaveBeenCalledWith('id', 'meal-1');
+    expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
   });
 
   it('throws instead of returning a fake row when the insert fails', async () => {
@@ -203,6 +216,27 @@ describe('trackingService', () => {
       invoke.mockResolvedValue({ meal_name: 'Salad' });
 
       await expect(trackingService.extractMealNutrition('base64-image')).rejects.toThrow();
+    });
+  });
+
+  describe('getWeeklyScans', () => {
+    it('reads the server-side scan counter for this week', async () => {
+      rpc.mockReturnValue({ maybeSingle: jest.fn(async () => ({ data: { messages: 2, scans: 3 }, error: null })) });
+
+      await expect(trackingService.getWeeklyScans()).resolves.toBe(3);
+      expect(rpc).toHaveBeenCalledWith('get_ai_usage');
+    });
+
+    it('returns zero before the first scan of the week', async () => {
+      rpc.mockReturnValue({ maybeSingle: jest.fn(async () => ({ data: null, error: null })) });
+
+      await expect(trackingService.getWeeklyScans()).resolves.toBe(0);
+    });
+
+    it('throws when the counter cannot be read', async () => {
+      rpc.mockReturnValue({ maybeSingle: jest.fn(async () => ({ data: null, error: new Error('offline') })) });
+
+      await expect(trackingService.getWeeklyScans()).rejects.toThrow('offline');
     });
   });
 });

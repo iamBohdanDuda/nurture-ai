@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
-import { addFact, dedupeFacts, fenceData, isUrgent, parseReply, pickModel } from './helpers.ts';
+import { DEFAULT_GROQ_MODEL, addFact, buildProviderPlan, dedupeFacts, fenceData, isUrgent, parseReply } from './helpers.ts';
 
-Deno.test('pickModel only accepts configured providers and allow-listed models', () => {
-  const configured = { groq: true, openai: false };
-  assert.deepEqual(pickModel('gemini', 'gemini-2.5-pro', 'flash', configured), { provider: 'gemini', model: 'flash' });
-  assert.deepEqual(pickModel('groq', 'llama-405b', 'flash', configured), { provider: 'groq', model: 'openai/gpt-oss-120b' });
-  assert.deepEqual(pickModel('groq', 'openai/gpt-oss-120b', 'flash', configured), { provider: 'groq', model: 'openai/gpt-oss-120b' });
-  assert.deepEqual(pickModel('openai', 'gpt-4o', 'flash', configured), { provider: 'gemini', model: 'flash' });
-  assert.deepEqual(pickModel('evil', 'x', 'flash', configured), { provider: 'gemini', model: 'flash' });
+Deno.test('buildProviderPlan prefers Gemini and falls back to Groq', () => {
+  assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: true, groq: true }), [
+    { provider: 'gemini', model: 'gemini-3.1-flash-lite' },
+    { provider: 'groq', model: DEFAULT_GROQ_MODEL },
+  ]);
+  assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: true, groq: false }), [
+    { provider: 'gemini', model: 'gemini-3.1-flash-lite' },
+  ]);
+  assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: false, groq: true }), [
+    { provider: 'groq', model: DEFAULT_GROQ_MODEL },
+  ]);
+  assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: false, groq: false }), []);
 });
 
 Deno.test('addFact appends facts under their section', () => {

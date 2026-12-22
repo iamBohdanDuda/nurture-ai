@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CalendarIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleIcon, ClockIcon, FlagIcon, PlantIcon, SparkleIcon, StarIcon, XIcon } from 'phosphor-react-native';
+import { CalendarIcon, CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleIcon, ClockIcon, FlagIcon, PlantIcon, SparkleIcon, StarIcon } from 'phosphor-react-native';
 import { router } from 'expo-router';
 import {
   format,
@@ -29,7 +29,9 @@ import {
 } from 'date-fns';
 
 import { Box, Text } from '@/theme/restyleComponents';
+import { ModalHeader } from '@/components/layout/ModalHeader';
 import { type Theme, GRADIENTS } from '@/theme/theme';
+import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -274,47 +276,15 @@ export function PregnancyCalendarScreen() {
 
   return (
     <Box flex={1} backgroundColor="mainBackground">
-      {/* Top Header */}
-      <Box
-        paddingTop="l"
-        paddingHorizontal="m"
-        paddingBottom="m"
-        backgroundColor="surfaceElevated"
-        borderBottomWidth={1}
-        borderColor="border"
-        style={{ paddingTop: Math.max(insets.top, 16) }}
-      >
-        <Box flexDirection="row" alignItems="center">
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={[styles.closeButton, { marginRight: 12 }]}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Close calendar"
-          >
-            <XIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-          </TouchableOpacity>
-
-          <Box
-            width={38}
-            height={38}
-            borderRadius="full"
-            backgroundColor="accentLight"
-            alignItems="center"
-            justifyContent="center"
-            marginRight="s"
-          >
-            <CalendarIcon size={18} color={theme.colors.accent} weight="fill" />
-          </Box>
-          <Box flex={1}>
-            <Text variant="h2" color="textPrimary">
-              Pregnancy Calendar
-            </Text>
-            <Text variant="caption" color="textMuted">
-              Your 40-Week Journey & Milestones
-            </Text>
-          </Box>
-        </Box>
-      </Box>
+      <ModalHeader
+        title="Pregnancy Calendar"
+        subtitle="Your 40-Week Journey & Milestones"
+        icon={CalendarIcon}
+        iconColor={theme.colors.accent}
+        iconBackgroundColor="accentLight"
+        onClose={() => router.back()}
+        closeLabel="Close calendar"
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -339,7 +309,7 @@ export function PregnancyCalendarScreen() {
                 borderRadius="full"
               >
                 <FlagIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
-                <Text variant="caption" fontFamily="Inter_700Bold" color="primaryDark" style={{ letterSpacing: 0.5 }}>
+                <Text variant="overline" weight="bold" color="primaryDark">
                   GOAL: BABY ARRIVAL
                 </Text>
               </Box>
@@ -350,7 +320,7 @@ export function PregnancyCalendarScreen() {
                 paddingVertical="xs"
                 borderRadius="full"
               >
-                <Text variant="caption" fontFamily="Inter_600SemiBold" color="textInverse">
+                <Text variant="caption" weight="semibold" color="textInverse">
                   {daysRemaining > 0 ? `${daysRemaining} days remaining` : 'Due date reached!'}
                 </Text>
               </Box>
@@ -359,7 +329,7 @@ export function PregnancyCalendarScreen() {
             {/* Current Stage */}
             <Box flexDirection="row" alignItems="center" gap="xs">
               <PlantIcon size={22} color="#FFFFFF" weight="fill" />
-              <Text variant="h1" color="textInverse" style={{ fontSize: 26, lineHeight: 32 }}>
+              <Text variant="statValue" color="textInverse">
                 Week {currentWeek} · {currentWeekInfo.fruitName}
               </Text>
             </Box>
@@ -374,7 +344,7 @@ export function PregnancyCalendarScreen() {
                 <Text variant="caption" color="textInverse" style={{ opacity: 0.85 }}>
                   Journey Progress to Goal
                 </Text>
-                <Text variant="caption" fontFamily="Inter_700Bold" color="textInverse">
+                <Text variant="caption" weight="bold" color="textInverse">
                   {Math.round(progress)}%
                 </Text>
               </Box>
@@ -392,7 +362,7 @@ export function PregnancyCalendarScreen() {
 
         {/* Trimester Period Legend */}
         <Box paddingHorizontal="m" marginTop="m">
-          <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="textSecondary" marginBottom="s">
+          <Text variant="bodySmall" weight="semibold" color="textSecondary" marginBottom="s">
             Pregnancy Periods & Color Guide
           </Text>
           <Box flexDirection="row" flexWrap="wrap" gap="xs">
@@ -407,7 +377,7 @@ export function PregnancyCalendarScreen() {
               borderColor="border"
             >
               <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[1].dot }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="textPrimary" weight="semibold">
                 1st Trim (W1–12)
               </Text>
             </Box>
@@ -423,7 +393,7 @@ export function PregnancyCalendarScreen() {
               borderColor="border"
             >
               <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[2].dot }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="textPrimary" weight="semibold">
                 2nd Trim (W13–27)
               </Text>
             </Box>
@@ -439,7 +409,7 @@ export function PregnancyCalendarScreen() {
               borderColor="border"
             >
               <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[3].dot }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="textPrimary" weight="semibold">
                 3rd Trim (W28–40)
               </Text>
             </Box>
@@ -455,7 +425,7 @@ export function PregnancyCalendarScreen() {
               borderColor="border"
             >
               <StarIcon size={12} color="#CA8A04" weight="fill" style={{ marginRight: 4 }} />
-              <Text variant="caption" color="textPrimary" fontFamily="Inter_600SemiBold">
+              <Text variant="caption" color="textPrimary" weight="semibold">
                 Due Date
               </Text>
             </Box>
@@ -484,47 +454,31 @@ export function PregnancyCalendarScreen() {
               </TouchableOpacity>
 
               <Box alignItems="center">
-                <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
+                <Text variant="h3" color="textPrimary" weight="bold">
                   {format(currentMonth, 'MMMM yyyy')}
                 </Text>
                 {isSameMonth(currentMonth, new Date()) && (
-                  <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
+                  <Text variant="caption" color="primary" weight="semibold">
                     Current Month
                   </Text>
                 )}
               </Box>
 
-              <Box flexDirection="row" alignItems="center">
-                <TouchableOpacity
-                  onPress={() => {
-                    const today = new Date();
-                    setCurrentMonth(today);
-                    setSelectedDate(today);
-                  }}
-                  style={styles.todayButton}
-                  accessibilityLabel="Jump to today"
-                >
-                  <Text variant="caption" color="primary" fontFamily="Inter_600SemiBold">
-                    Today
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setCurrentMonth(addMonths(currentMonth, 1))}
-                  style={styles.navButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityLabel="Next month"
-                >
-                  <CaretRightIcon size={20} color={theme.colors.textPrimary} weight="bold" />
-                </TouchableOpacity>
-              </Box>
+              <TouchableOpacity
+                onPress={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                style={styles.navButton}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityLabel="Next month"
+              >
+                <CaretRightIcon size={20} color={theme.colors.textPrimary} weight="bold" />
+              </TouchableOpacity>
             </Box>
 
             {/* Days of Week Header */}
             <View style={styles.weekHeaderRow}>
               {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, idx) => (
                 <View key={`dow-${idx}`} style={styles.weekHeaderCell}>
-                  <Text variant="caption" color="textMuted" fontFamily="Inter_600SemiBold">
+                  <Text variant="caption" color="textMuted" weight="semibold">
                     {day}
                   </Text>
                 </View>
@@ -599,7 +553,7 @@ export function PregnancyCalendarScreen() {
                             styles.dayNumber,
                             {
                               color: isToday ? theme.colors.primaryDark : cellTextColor,
-                              fontWeight: isToday || isSelected ? '700' : '600',
+                              fontFamily: isToday || isSelected ? FONT_FAMILIES.bold : FONT_FAMILIES.semibold,
                             },
                           ]}
                         >
@@ -647,7 +601,7 @@ export function PregnancyCalendarScreen() {
                 <Text variant="caption" color="textMuted">
                   {isSameDay(selectedDate, new Date()) ? 'TODAY' : 'SELECTED DATE'}
                 </Text>
-                <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
+                <Text variant="h3" color="textPrimary" weight="bold">
                   {format(selectedDate, 'EEEE, MMMM d, yyyy')}
                 </Text>
               </Box>
@@ -667,7 +621,7 @@ export function PregnancyCalendarScreen() {
                 >
                   <Text
                     variant="caption"
-                    fontFamily="Inter_700Bold"
+                    weight="bold"
                     color={
                       selectedInfo.trimester === 1
                         ? 'accent'
@@ -694,7 +648,7 @@ export function PregnancyCalendarScreen() {
                 <Box flexDirection="row" alignItems="center" marginBottom="xs">
                   <PlantIcon size={22} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
                   <Box flex={1}>
-                    <Text variant="body" fontFamily="Inter_600SemiBold" color="textPrimary">
+                    <Text variant="body" weight="semibold" color="textPrimary">
                       Baby is a {selectedWeekInfo.fruitName} ({selectedWeekInfo.babyLength}, {selectedWeekInfo.babyWeight})
                     </Text>
                     <Text variant="caption" color="textSecondary">
@@ -737,7 +691,7 @@ export function PregnancyCalendarScreen() {
                 borderRadius="m"
               >
                 <SparkleIcon size={16} color={theme.colors.accent} weight="fill" style={{ marginRight: 6 }} />
-                <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="accent">
+                <Text variant="bodySmall" weight="semibold" color="accent">
                   Ask NurtureAI about Week {selectedInfo.week || currentWeek}
                 </Text>
               </Box>
@@ -749,7 +703,7 @@ export function PregnancyCalendarScreen() {
         <Box paddingHorizontal="m" marginTop="l">
           <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
             <Box>
-              <Text variant="h3" color="textPrimary" fontFamily="Inter_700Bold">
+              <Text variant="h3" color="textPrimary" weight="bold">
                 Prenatal Milestones & Checkups
               </Text>
               <Text variant="caption" color="textMuted">
@@ -791,7 +745,7 @@ export function PregnancyCalendarScreen() {
                     )}
                     <Text
                       variant="body"
-                      fontFamily="Inter_600SemiBold"
+                      weight="semibold"
                       color={isCompleted ? 'textSecondary' : 'textPrimary'}
                       style={{ flexShrink: 1 }}
                     >
@@ -812,9 +766,9 @@ export function PregnancyCalendarScreen() {
                     borderRadius="s"
                   >
                     <Text
+                      variant="micro"
+                      weight="bold"
                       style={{
-                        fontSize: 10,
-                        fontWeight: '700',
                         color: isCompleted
                           ? theme.colors.success
                           : isCurrent
@@ -840,14 +794,6 @@ export function PregnancyCalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F5F5F5',
-  },
   heroCard: {
     borderRadius: 20,
     padding: 20,
@@ -871,13 +817,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  todayButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    backgroundColor: '#FFF5F7',
-    marginRight: 6,
   },
   weekHeaderRow: {
     flexDirection: 'row',
@@ -910,11 +849,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
   dayNumber: {
-    fontSize: 13,
+    ...TYPE_SCALE.caption,
   },
   weekLabel: {
-    fontSize: 8,
-    fontWeight: '700',
+    ...TYPE_SCALE.micro,
+    fontFamily: FONT_FAMILIES.bold,
     opacity: 0.75,
   },
   todayIndicator: {

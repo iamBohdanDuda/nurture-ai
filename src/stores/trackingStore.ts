@@ -2,16 +2,25 @@ import { create } from 'zustand';
 import { format } from 'date-fns';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { asyncStorage } from './middleware/asyncStorage';
-import { STORAGE_KEYS } from '@/core/constants';
+import { STORAGE_KEYS, DEFAULT_VITAMINS } from '@/core/constants';
 import { type SymptomLog, type MealLog, type KickLog, type HydrationLog } from '@/types/database';
+import { type WeightUnit } from '@/utils/weight';
+
+export interface VitaminItem {
+  id: string;
+  name: string;
+}
 
 interface TrackingState {
   todayCalories: number;
   todayWater: number;
   todayWeight: number | null;
+  weightUnit: WeightUnit;
   todaySymptoms: string[];
   vitaminsTaken: string[];
-  customVitamins: Array<{ id: string; name: string }>;
+  customVitamins: VitaminItem[];
+  hiddenDefaultVitamins: string[];
+  renamedDefaultVitamins: Record<string, string>;
   lastResetDate: string;
 
   // Rich log history
@@ -24,15 +33,30 @@ interface TrackingState {
   logCalories: (amount: number) => void;
   logWater: (ml: number, timestampIso?: string, dailyTargetMl?: number) => void;
   logWeight: (kg: number) => void;
+  setWeightUnit: (unit: WeightUnit) => void;
   toggleSymptom: (symptom: string) => void;
   toggleVitamin: (vitamin: string) => void;
   addCustomVitamin: (name: string) => boolean;
+  updateVitamin: (id: string, name: string) => boolean;
+  removeVitamin: (id: string) => void;
   removeCustomVitamin: (id: string) => void;
   addSymptomLog: (log: SymptomLog) => void;
   addMealLog: (log: MealLog) => void;
+  removeMealLog: (id: string) => void;
   addKickLog: (log: KickLog) => void;
   resetDaily: () => void;
   checkAndResetIfNewDay: () => void;
+}
+
+export function getAllVitamins(
+  state: Pick<TrackingState, 'customVitamins' | 'hiddenDefaultVitamins' | 'renamedDefaultVitamins'>
+): VitaminItem[] {
+  const hidden = new Set(state.hiddenDefaultVitamins);
+  const defaults = DEFAULT_VITAMINS.filter((vit) => !hidden.has(vit.id)).map((vit) => ({
+    id: vit.id,
+    name: state.renamedDefaultVitamins[vit.id] ?? vit.name,
+  }));
+  return [...defaults, ...state.customVitamins];
 }
 
 // Local calendar day, so daily totals reset at the user's midnight rather than UTC's
@@ -49,9 +73,12 @@ export const useTrackingStore = create<TrackingState>()(
       todayCalories: 0,
       todayWater: 0,
       todayWeight: null,
+      weightUnit: 'kg',
       todaySymptoms: [],
       vitaminsTaken: [],
       customVitamins: [],
+      hiddenDefaultVitamins: [],
+      renamedDefaultVitamins: {},
       lastResetDate: getToday(),
 
       symptomLogs: [],
@@ -79,6 +106,8 @@ export const useTrackingStore = create<TrackingState>()(
 
       logWeight: (kg) => set({ todayWeight: kg }),
 
+      setWeightUnit: (weightUnit) => set({ weightUnit }),
+
       toggleSymptom: (symptom) =>
         set((state) => ({
           todaySymptoms: state.todaySymptoms.includes(symptom)
@@ -103,6 +132,49 @@ export const useTrackingStore = create<TrackingState>()(
         return true;
       },
 
+      updateVitamin: (id, name) => {
+        const trimmed = name.trim();
+        if (!trimmed) return false;
+        const state = get();
+        if (state.customVitamins.some((v) => v.id === id)) {
+          set({
+            customVitamins: state.customVitamins.map((v) =>
+              v.id === id ? { ...v, name: trimmed } : v
+            ),
+          });
+          return true;
+        }
+        if (DEFAULT_VITAMINS.some((v) => v.id === id)) {
+          set({
+            renamedDefaultVitamins: {
+              ...state.renamedDefaultVitamins,
+              [id]: trimmed,
+            },
+          });
+          return true;
+        }
+        return false;
+      },
+
+      removeVitamin: (id) =>
+        set((state) => {
+          if (state.customVitamins.some((v) => v.id === id)) {
+            return {
+              customVitamins: state.customVitamins.filter((v) => v.id !== id),
+              vitaminsTaken: state.vitaminsTaken.filter((v) => v !== id),
+            };
+          }
+          if (DEFAULT_VITAMINS.some((v) => v.id === id)) {
+            return {
+              hiddenDefaultVitamins: state.hiddenDefaultVitamins.includes(id)
+                ? state.hiddenDefaultVitamins
+                : [...state.hiddenDefaultVitamins, id],
+              vitaminsTaken: state.vitaminsTaken.filter((v) => v !== id),
+            };
+          }
+          return state;
+        }),
+
       removeCustomVitamin: (id) =>
         set((state) => ({
           customVitamins: state.customVitamins.filter((v) => v.id !== id),
@@ -120,6 +192,17 @@ export const useTrackingStore = create<TrackingState>()(
           mealLogs: prepend(log, state.mealLogs),
           todayCalories: state.todayCalories + log.calories,
         })),
+
+      removeMealLog: (id) =>
+        set((state) => {
+          const meal = state.mealLogs.find((log) => log.id === id);
+          if (!meal) return state;
+          const loggedToday = Boolean(meal.logged_at) && format(new Date(meal.logged_at), 'yyyy-MM-dd') === getToday();
+          return {
+            mealLogs: state.mealLogs.filter((log) => log.id !== id),
+            todayCalories: loggedToday ? Math.max(0, state.todayCalories - meal.calories) : state.todayCalories,
+          };
+        }),
 
       addKickLog: (log) =>
         set((state) => ({

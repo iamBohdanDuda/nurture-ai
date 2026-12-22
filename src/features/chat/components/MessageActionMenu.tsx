@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { useTheme } from '@shopify/restyle';
 import { type Icon } from 'phosphor-react-native';
 import { type IMessage } from 'react-native-gifted-chat';
 import { type Theme } from '@/theme/theme';
+import { Text } from '@/theme/restyleComponents';
 import { MarkdownMessage } from './MarkdownMessage';
 
 /** Bubble bounds in window coordinates. */
@@ -111,7 +112,7 @@ export function MessageActionMenu({ target, actions, onClose }: MessageActionMen
                     pressed && { backgroundColor: theme.colors.warmSurfaceSoft },
                   ]}
                 >
-                  <Text style={[styles.label, { color: theme.colors.textPrimary }]}>{label}</Text>
+                  <Text variant="bodyCompact" weight="medium" color="textPrimary">{label}</Text>
                   <ActionIcon size={19} color={theme.colors.textSecondary} />
                 </Pressable>
               ))}
@@ -164,9 +165,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-  },
-  label: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
   },
 });

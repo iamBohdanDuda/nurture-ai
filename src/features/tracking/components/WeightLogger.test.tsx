@@ -37,6 +37,18 @@ describe('WeightLogger', () => {
     expect(await screen.findByText('Logged today: 68.5 kg')).toBeTruthy();
   });
 
+  it('converts pounds to kilograms and displays the chosen unit', async () => {
+    useTrackingStore.setState({ weightUnit: 'lbs' });
+    const screen = await renderWithProviders(<WeightLogger />);
+    await fireEvent.changeText(screen.getByPlaceholderText('e.g. 150'), '150');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(logWeight).toHaveBeenCalledWith('user-1', 68.04, 21));
+    expect(useTrackingStore.getState().todayWeight).toBe(68.04);
+    expect(await screen.findByText('Logged today: 150 lbs')).toBeTruthy();
+  });
+
   it('keeps the local weight unchanged when the server save fails', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
     logWeight.mockRejectedValue(new Error('offline'));

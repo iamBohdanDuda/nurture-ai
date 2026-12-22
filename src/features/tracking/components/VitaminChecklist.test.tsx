@@ -15,6 +15,37 @@ jest.mock('../services/trackingService', () => ({
   trackingService: { logVitamin: jest.fn() },
 }));
 
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const ReactLib = require('react');
+  const { View: RNView } = require('react-native');
+  const MockSwipeable = ReactLib.forwardRef(function MockSwipeable(
+    props: {
+      children: React.ReactNode;
+      renderRightActions?: (
+        progress: unknown,
+        translation: unknown,
+        methods: { close: jest.Mock; openLeft: jest.Mock; openRight: jest.Mock; reset: jest.Mock }
+      ) => React.ReactNode;
+    },
+    ref: React.Ref<unknown>
+  ) {
+    const methods = {
+      close: jest.fn(),
+      openLeft: jest.fn(),
+      openRight: jest.fn(),
+      reset: jest.fn(),
+    };
+    ReactLib.useImperativeHandle(ref, () => methods);
+    return ReactLib.createElement(
+      RNView,
+      null,
+      props.children,
+      props.renderRightActions?.({}, {}, methods)
+    );
+  });
+  return { __esModule: true, default: MockSwipeable };
+});
+
 const logVitamin = trackingService.logVitamin as jest.Mock;
 
 describe('VitaminChecklist', () => {
@@ -58,7 +89,7 @@ describe('VitaminChecklist', () => {
     expect(useTrackingStore.getState().vitaminsTaken).not.toContain('prenatal');
   });
 
-  it('adds and removes a custom vitamin', async () => {
+  it('adds, edits, and removes a custom vitamin via swipe actions', async () => {
     const screen = await renderWithProviders(<VitaminChecklist />);
     await fireEvent.changeText(screen.getByPlaceholderText('Add custom vitamin (e.g. B12)'), 'Vitamin D');
     await fireEvent.press(screen.getByRole('button', { name: '+ Add' }));
@@ -67,9 +98,32 @@ describe('VitaminChecklist', () => {
     expect(screen.getByText('Vitamin D')).toBeTruthy();
     expect(screen.getByText('Custom: 1/15')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Remove Vitamin D' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Vitamin D' }));
+    await fireEvent.changeText(screen.getByPlaceholderText('Vitamin name'), 'Vitamin D3');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Vitamin D3')).toBeTruthy();
+    expect(useTrackingStore.getState().customVitamins[0].name).toBe('Vitamin D3');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Vitamin D3' }));
 
     expect(useTrackingStore.getState().customVitamins).toHaveLength(0);
+  });
+
+  it('edits and removes a default vitamin via swipe actions', async () => {
+    const screen = await renderWithProviders(<VitaminChecklist />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit Folic Acid' }));
+    await fireEvent.changeText(screen.getByPlaceholderText('Vitamin name'), 'Methylfolate');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByText('Methylfolate')).toBeTruthy();
+    expect(useTrackingStore.getState().renamedDefaultVitamins.folic_acid).toBe('Methylfolate');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove Methylfolate' }));
+
+    expect(screen.queryByText('Methylfolate')).toBeNull();
+    expect(useTrackingStore.getState().hiddenDefaultVitamins).toContain('folic_acid');
   });
 
   it('ignores a blank custom vitamin name', async () => {
