@@ -18,7 +18,12 @@ import { useChat } from '../hooks/useChat';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import { type ChatMessageUI } from '@/types/common';
 import { ArrowsClockwiseIcon, ChatCircleDotsIcon, ChatsCircleIcon, ClockIcon, CopyIcon, HeartIcon, PencilSimpleIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from 'phosphor-react-native';
-import { type AnimatedList } from 'react-native-gifted-chat/src/MessagesContainer/types';
+
+type AnimatedListRef = NonNullable<
+  React.ComponentProps<typeof GiftedChat>['messagesContainerRef']
+> extends React.RefObject<infer T>
+  ? T
+  : never;
 
 const CURRENT_USER_ID = 'current-user';
 
@@ -75,8 +80,8 @@ export function ChatScreen() {
   const [isMemoryModalVisible, setMemoryModalVisible] = useState(false);
   const [messageAction, setMessageAction] = useState<MessageMenuTarget | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const inputRef = useRef<TextInput>(null);
-  const messagesListRef = useRef<AnimatedList<IMessage>>(null!);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const messagesListRef = useRef<AnimatedListRef>(null!);
   // Set on send; once the reply lands, the user's message is scrolled to the top of the screen.
   const scrollToReplyRef = useRef(false);
 

@@ -431,7 +431,7 @@ export function MealScanner() {
           {isCameraActive && (
             <CameraView
               ref={cameraRef}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               facing="back"
             >
               <Box flex={1} justifyContent="space-between" padding="l" paddingVertical="2xl">

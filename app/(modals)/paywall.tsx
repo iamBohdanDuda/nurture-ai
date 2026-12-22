@@ -118,7 +118,7 @@ export default function PaywallScreen() {
       {/* Background Gradient */}
       <LinearGradient
         colors={['#FFF5F7', '#FFFDF9', '#FFFFFF']}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
 
       {/* Floating Top Dismiss Button */}

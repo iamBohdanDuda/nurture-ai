@@ -7,6 +7,7 @@ import { theme } from '@/theme';
 import { queryClient } from '@/services/api';
 import { useRevenueCat } from '@/hooks/useRevenueCat';
 import { usePasswordRecovery } from '@/features/auth/hooks/usePasswordRecovery';
+import { useNotificationBootstrap } from '@/features/notifications/hooks/useNotificationBootstrap';
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -15,6 +16,7 @@ interface ProvidersProps {
 export function Providers({ children }: ProvidersProps) {
   useRevenueCat();
   usePasswordRecovery();
+  useNotificationBootstrap();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

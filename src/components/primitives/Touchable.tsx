@@ -11,13 +11,13 @@ import { Box, type BoxProps } from '@/theme/restyleComponents';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-interface TouchableProps extends BoxProps {
+interface TouchableProps extends Omit<BoxProps, 'hitSlop'> {
   onPress?: () => void;
   disabled?: boolean;
   activeScale?: number;
   children?: React.ReactNode;
   style?: ViewStyle;
-  hitSlop?: null | Insets | number;
+  hitSlop?: Insets | number;
 }
 
 export function Touchable({

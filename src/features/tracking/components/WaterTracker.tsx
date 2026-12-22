@@ -9,24 +9,29 @@ import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
+import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
+import { reminderService } from '@/features/notifications/services/reminderService';
 import { type Theme } from '@/theme/theme';
 
-const DAILY_WATER_GOAL = 2000; // ml
 const WATER_GLASS_SIZE = 250; // ml
 
 export function WaterTracker() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { todayWater, logWater } = useTrackingStore();
+  const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
 
-  const progress = Math.min((todayWater / DAILY_WATER_GOAL) * 100, 100);
+  const progress = Math.min((todayWater / waterGoal) * 100, 100);
   const glasses = Math.floor(todayWater / WATER_GLASS_SIZE);
 
   const handleAddWater = async () => {
     if (!user?.id) return;
     try {
-      await trackingService.logWater(user.id, WATER_GLASS_SIZE);
-      logWater(WATER_GLASS_SIZE);
+      await trackingService.logWater(user.id, WATER_GLASS_SIZE, waterGoal);
+      logWater(WATER_GLASS_SIZE, undefined, waterGoal);
+      reminderService
+        .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
+        .catch((error) => console.warn('Failed to update hydration nudges', error));
     } catch (err) {
       console.warn('Failed to save water log', err);
       Alert.alert('Not saved', 'Could not save this glass of water. Check your connection and try again.');
@@ -56,7 +61,7 @@ export function WaterTracker() {
             <Text variant="h3" marginLeft="s">Daily Hydration</Text>
           </Box>
           <Text variant="bodySmall" color="textSecondary">
-            {todayWater} / {DAILY_WATER_GOAL} ml · {glasses} glasses
+            {todayWater} / {waterGoal} ml · {glasses} glasses
           </Text>
         </Box>
 

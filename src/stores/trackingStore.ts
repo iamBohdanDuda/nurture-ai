@@ -22,7 +22,7 @@ interface TrackingState {
 
   // Actions
   logCalories: (amount: number) => void;
-  logWater: (ml: number, timestampIso?: string) => void;
+  logWater: (ml: number, timestampIso?: string, dailyTargetMl?: number) => void;
   logWeight: (kg: number) => void;
   toggleSymptom: (symptom: string) => void;
   toggleVitamin: (vitamin: string) => void;
@@ -62,13 +62,13 @@ export const useTrackingStore = create<TrackingState>()(
       logCalories: (amount) =>
         set((state) => ({ todayCalories: state.todayCalories + amount })),
 
-      logWater: (ml, timestampIso) => {
+      logWater: (ml, timestampIso, dailyTargetMl = 2000) => {
         const loggedAt = timestampIso || new Date().toISOString();
         const newLog: HydrationLog = {
           id: `hyd-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           user_id: 'current-user',
           amount_ml: ml,
-          daily_target_ml: 2300,
+          daily_target_ml: dailyTargetMl,
           logged_at: loggedAt,
         };
         set((state) => ({

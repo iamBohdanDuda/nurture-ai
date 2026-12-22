@@ -64,4 +64,17 @@ describe('RegisterScreen', () => {
     });
     expect(await screen.findByText(/check your email to confirm/)).toBeTruthy();
   });
+
+  it('toggles password visibility independently for password and confirm password', async () => {
+    const screen = await renderWithProviders(<RegisterScreen />);
+    expect(screen.getByPlaceholderText('Min. 6 characters').props.secureTextEntry).toBe(true);
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByPlaceholderText('Min. 6 characters').props.secureTextEntry).toBe(false);
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show confirm password' }));
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(false);
+  });
 });

@@ -34,7 +34,7 @@ describe('WaterTracker', () => {
     await pressed;
 
     await waitFor(() => expect(screen.getByText('250 / 2000 ml · 1 glasses')).toBeTruthy());
-    expect(logWater).toHaveBeenCalledWith('user-1', 250);
+    expect(logWater).toHaveBeenCalledWith('user-1', 250, 2000);
     expect(useTrackingStore.getState().hydrationLogs).toHaveLength(1);
   });
 

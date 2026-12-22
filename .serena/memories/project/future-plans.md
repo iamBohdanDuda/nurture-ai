@@ -24,3 +24,20 @@ Decision: **do NOT build MCP-first.** The in-app `chat-orchestrator` tool layer 
 - Deploy a second edge function implementing MCP over Streamable HTTP whose tools forward to the same read logic and the same token auth (token-authenticated MCP servers are a normal consumer pattern).
 - Full OAuth 2.1 (consent screen, PKCE, dynamic client registration) only when an MCP marketplace or named partner client requires it — that is a product decision, not plumbing.
 - Do not skip: agents must never get anything stronger than a scoped token; nothing with write or delete.
+
+---
+
+## Hybrid Remote Push Notifications & Diet Reminders (decided 2026-12-01)
+
+Deferred from Notifications V1 (which ships local-only notifications for pills/vitamins and water, with weekly Pro-only AI habit proposals):
+
+### 1. Hybrid Remote Push (Expo Push + Supabase `pg_cron`)
+- Store device Expo push tokens in `notification_preferences.expo_push_token` (or a multi-device `push_tokens` table with `ON DELETE CASCADE`, `platform`, `updated_at`) via `Notifications.getExpoPushTokenAsync({ projectId })` and disclose push-token processing in `src/content/legalDocuments.ts` + `handleExportData` + `delete-account`.
+- Add a scheduled Supabase Edge Function (`send-scheduled-nudges` / `weekly-ai-digest`) triggered by `pg_cron` + `pg_net` using Expo's Push API (`https://exp.host/--/api/v2/push/send`) to deliver:
+  - Weekly Pro AI habit-trend digest pushes even when the user has not opened the app.
+  - Gentle re-engagement / missed-streak nudges respecting server-stored `quiet_hours_start`, `quiet_hours_end`, and `timezone`.
+- Handle Expo Push receipts (`DeviceNotRegistered`) to prune stale tokens automatically.
+
+### 2. Diet / Meal Reminders & Quick Manual Meal Logging
+- Expand `reminders.reminder_type` to include `'diet'` for scheduled meal/snack check-in windows (breakfast, lunch, afternoon protein/iron snack, dinner) with same-day suppression when a meal is logged in that window.
+- Add a lightweight manual/quick meal logger alongside `MealScanner` (name, meal window, optional calories/protein) so free-tier users (`FREE_PHOTO_LIMIT = 5` scans/week) can track daily diet habits without exhausting photo scan quota.

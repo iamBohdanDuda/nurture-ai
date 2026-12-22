@@ -1,10 +1,15 @@
 import React from 'react';
 import { Alert } from 'react-native';
+import { router } from 'expo-router';
 import { VitaminChecklist } from './VitaminChecklist';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+}));
 
 jest.mock('../services/trackingService', () => ({
   trackingService: { logVitamin: jest.fn() },
@@ -75,5 +80,13 @@ describe('VitaminChecklist', () => {
     await fireEvent.press(add);
 
     expect(useTrackingStore.getState().customVitamins).toHaveLength(0);
+  });
+
+  it('opens notification settings from the vitamin shortcut', async () => {
+    const screen = await renderWithProviders(<VitaminChecklist />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Open vitamin notification settings' }));
+
+    expect(router.push).toHaveBeenCalledWith('/(modals)/reminders');
   });
 });

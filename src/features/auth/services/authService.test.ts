@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { supabase, invokeFunction } from '@/config/supabase';
 import { authService } from './authService';
+import { biometricAuthService } from './biometricAuthService';
 import { useChatStore } from '@/stores/chatStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -13,6 +15,7 @@ jest.mock('@/config/supabase', () => ({
       verifyOtp: jest.fn(),
       setSession: jest.fn(),
       signOut: jest.fn(),
+      updateUser: jest.fn(),
     },
     from: jest.fn(),
   },
@@ -87,6 +90,7 @@ describe('authService', () => {
 
     await authService.clearLocalData();
 
+    expect(Notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
     expect(await AsyncStorage.getItem('nurtureai-cache')).toBeNull();
     expect(useChatStore.getState().messages).toEqual([]);
     expect(useTrackingStore.getState().hydrationLogs).toEqual([]);
@@ -124,10 +128,24 @@ describe('authService', () => {
     await expect(authService.getUserProfile('user-1')).rejects.toEqual({ code: '42501' });
   });
 
-  it('deletes the account through the edge function before signing out locally', async () => {
+  it('deletes the account through the edge function before signing out locally and clearing biometrics', async () => {
+    const clearSpy = jest.spyOn(biometricAuthService, 'clearCredentials').mockResolvedValue(undefined);
     invoke.mockResolvedValue({ ok: true });
     await authService.deleteAccount();
     expect(invoke).toHaveBeenCalledWith('delete-account', {});
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(clearSpy).toHaveBeenCalled();
+  });
+
+  it('clears saved biometric credentials when the password is updated, while preserving them on sign-out', async () => {
+    const clearSpy = jest.spyOn(biometricAuthService, 'clearCredentials').mockResolvedValue(undefined);
+    auth.signOut.mockResolvedValue({ error: null } as never);
+    await authService.signOut();
+    expect(clearSpy).not.toHaveBeenCalled();
+
+    auth.updateUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null } as never);
+    await authService.updatePassword('new-secret12');
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'new-secret12' });
+    expect(clearSpy).toHaveBeenCalledTimes(1);
   });
 });

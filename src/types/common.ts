@@ -1,7 +1,14 @@
 import { type Session } from '@supabase/supabase-js';
 
 // Re-export database types
-export type { User, ChatMessage, Reminder } from './database';
+export type {
+  User,
+  ChatMessage,
+  Reminder,
+  ReminderScheduleKind,
+  NotificationPreferences,
+  HabitProposal,
+} from './database';
 
 // Navigation
 export type RootStackParamList = {
@@ -15,6 +22,7 @@ export type RootStackParamList = {
   '(modals)/paywall': undefined;
   '(modals)/pregnancy-card': undefined;
   '(modals)/settings': undefined;
+  '(modals)/reminders': undefined;
 };
 
 // Auth

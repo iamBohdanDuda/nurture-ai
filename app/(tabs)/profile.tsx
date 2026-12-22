@@ -13,7 +13,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { formatDate } from '@/utils/date';
-import { CameraIcon, CaretRightIcon, DiamondIcon, GearIcon, IdentificationCardIcon, LeafIcon, SparkleIcon } from 'phosphor-react-native';
+import { BellIcon, CameraIcon, CaretRightIcon, DiamondIcon, GearIcon, IdentificationCardIcon, LeafIcon, SparkleIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 
@@ -61,6 +61,7 @@ export default function ProfileScreen() {
 
   const menuItems = [
     { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
+    { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders', color: theme.colors.info, bg: theme.colors.mintLight },
     { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
   ];
 

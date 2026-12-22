@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { ChartLineUpIcon, ChatCircleDotsIcon, HouseIcon, UserIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { Platform, View, StyleSheet } from 'react-native';
@@ -87,7 +87,7 @@ export default function TabLayout() {
         options={{
           title: TAB_LABELS.home,
           tabBarIcon: ({ color, focused }) => (
-            <HouseIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
+            <HouseIcon size={24} color={typeof color === 'string' ? color : undefined} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -96,7 +96,7 @@ export default function TabLayout() {
         options={{
           title: TAB_LABELS.chat,
           tabBarIcon: ({ color, focused }) => (
-            <ChatCircleDotsIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
+            <ChatCircleDotsIcon size={24} color={typeof color === 'string' ? color : undefined} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -105,7 +105,7 @@ export default function TabLayout() {
         options={{
           title: TAB_LABELS.track,
           tabBarIcon: ({ color, focused }) => (
-            <ChartLineUpIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
+            <ChartLineUpIcon size={24} color={typeof color === 'string' ? color : undefined} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />
@@ -114,7 +114,7 @@ export default function TabLayout() {
         options={{
           title: TAB_LABELS.profile,
           tabBarIcon: ({ color, focused }) => (
-            <UserIcon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
+            <UserIcon size={24} color={typeof color === 'string' ? color : undefined} weight={focused ? 'fill' : 'regular'} />
           ),
         }}
       />

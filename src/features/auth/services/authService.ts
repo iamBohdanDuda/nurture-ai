@@ -1,11 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import { supabase, invokeFunction } from '@/config/supabase';
+import { cancelAllScheduledNotifications } from '@/config/notifications';
 import { type User } from '@/types/database';
 import { useChatStore } from '@/stores/chatStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
+import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
+import { biometricAuthService } from './biometricAuthService';
 
 export const authService = {
   async signInWithEmail(email: string, password: string) {
@@ -48,6 +51,7 @@ export const authService = {
   async updatePassword(newPassword: string) {
     const { data, error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
+    await biometricAuthService.clearCredentials().catch(() => {});
     return data;
   },
 
@@ -111,10 +115,14 @@ export const authService = {
   /** Wipes this device's cached chats, memory and health data so the next account can't see them. */
   async clearLocalData() {
     await AsyncStorage.multiRemove(await AsyncStorage.getAllKeys());
+    await cancelAllScheduledNotifications().catch((error) =>
+      console.warn('Could not cancel scheduled notifications', error)
+    );
     useChatStore.setState(useChatStore.getInitialState(), true);
     useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useSubscriptionStore.setState(useSubscriptionStore.getInitialState(), true);
     useOnboardingStore.setState(useOnboardingStore.getInitialState(), true);
+    useNotificationPreferencesStore.setState(useNotificationPreferencesStore.getInitialState(), true);
   },
 
   async getSession() {
@@ -200,5 +208,6 @@ export const authService = {
     await invokeFunction('delete-account', {});
     await supabase.auth.signOut({ scope: 'local' });
     await this.clearLocalData();
+    await biometricAuthService.clearCredentials().catch(() => {});
   },
 };

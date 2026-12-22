@@ -4,7 +4,15 @@ import * as Linking from 'expo-linking';
 import { authService } from '../services/authService';
 
 export function useAuth() {
-  const { user, isAuthenticated, setUser, setSession, setLoading, signOut: clearStore } = useAuthStore();
+  const {
+    user,
+    isAuthenticated,
+    setUser,
+    setSession,
+    setOnboardingComplete,
+    setLoading,
+    signOut: clearStore,
+  } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLocalLoading] = useState(false);
 
@@ -18,6 +26,9 @@ export function useAuth() {
         const profile = await authService.getUserProfile(data.session.user.id);
         if (profile) {
           setUser(profile);
+          setOnboardingComplete(true);
+        } else {
+          setOnboardingComplete(false);
         }
       }
     } catch (err: any) {
@@ -26,7 +37,7 @@ export function useAuth() {
     } finally {
       setLocalLoading(false);
     }
-  }, [setSession, setUser]);
+  }, [setOnboardingComplete, setSession, setUser]);
 
   const signUp = useCallback(async (
     email: string,
@@ -45,6 +56,7 @@ export function useAuth() {
       const data = await authService.signUpWithEmail(email, password, consentMetadata);
       if (data.session) {
         setSession(data.session);
+        setOnboardingComplete(false);
       }
       return data;
     } catch (err: any) {
@@ -59,7 +71,7 @@ export function useAuth() {
     } finally {
       setLocalLoading(false);
     }
-  }, [setSession]);
+  }, [setOnboardingComplete, setSession]);
 
   const requestPasswordReset = useCallback(async (email: string) => {
     try {

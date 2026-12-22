@@ -129,4 +129,20 @@ describe('ResetPasswordScreen', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(auth)/login'));
     expect(useAuthStore.getState().isPasswordRecovery).toBe(false);
   });
+
+  it('toggles password visibility independently for new and confirm password fields', async () => {
+    useAuthStore.setState({ isPasswordRecovery: true, isPasswordRecoveryReady: true });
+    const screen = await renderWithProviders(<ResetPasswordScreen />);
+    await screen.findByRole('button', { name: 'Update Password' });
+
+    expect(screen.getByPlaceholderText('Min. 6 characters').props.secureTextEntry).toBe(true);
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show new password' }));
+    expect(screen.getByPlaceholderText('Min. 6 characters').props.secureTextEntry).toBe(false);
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show confirm password' }));
+    expect(screen.getByPlaceholderText('Re-enter password').props.secureTextEntry).toBe(false);
+  });
 });

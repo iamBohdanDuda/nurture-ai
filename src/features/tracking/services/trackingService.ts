@@ -95,7 +95,7 @@ export const trackingService = {
   async logWater(
     userId: string,
     amountMl: number,
-    dailyTargetMl: number = 2300
+    dailyTargetMl: number = 2000
   ): Promise<HydrationLog> {
     console.log(`[DB: trackingService] INSERT into hydration_logs (user: ${userId}, ml: ${amountMl})`);
     const { data, error } = await supabase

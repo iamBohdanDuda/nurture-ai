@@ -22,7 +22,7 @@ type ChatBubbleProps = BubbleProps<IMessage> & {
  */
 export function ChatBubble({ isLatest, onQuestionPress, onLongPressAt, ...props }: ChatBubbleProps) {
   const theme = useTheme<Theme>();
-  const bubbleRef = useRef<View>(null);
+  const bubbleRef = useRef<React.ComponentRef<typeof View>>(null);
   if (props.currentMessage?.pending) {
     return <TypingIndicator isVisible />;
   }

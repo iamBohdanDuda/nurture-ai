@@ -1,10 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { Alert, Modal, Platform, ScrollView, Share, StyleSheet, TouchableOpacity } from 'react-native';
+import { Alert, Modal, Platform, ScrollView, Share, StyleSheet, Switch, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
-import { CalendarIcon, ExportIcon, GearIcon, ScalesIcon, SparkleIcon, UserIcon, XIcon } from 'phosphor-react-native';
+import {
+  BellIcon,
+  CalendarIcon,
+  ExportIcon,
+  FingerprintIcon,
+  GearIcon,
+  LockIcon,
+  ScalesIcon,
+  ScanSmileyIcon,
+  SparkleIcon,
+  UserIcon,
+  XIcon,
+} from 'phosphor-react-native';
 import { supabase } from '@/config/supabase';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
@@ -17,6 +29,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/authService';
+import { biometricAuthService, type BiometricStatus } from '@/features/auth/services/biometricAuthService';
 import { formatDate } from '@/utils/date';
 import { type Theme } from '@/theme/theme';
 
@@ -40,6 +53,93 @@ export default function SettingsScreen() {
   const [isSavingDate, setIsSavingDate] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
+  // Biometric sign-in state
+  const [biometricStatus, setBiometricStatus] = useState<BiometricStatus | null>(null);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [showBiometricPasswordForm, setShowBiometricPasswordForm] = useState(false);
+  const [biometricPassword, setBiometricPassword] = useState('');
+  const [biometricPasswordError, setBiometricPasswordError] = useState<string | null>(null);
+  const [isEnablingBiometrics, setIsEnablingBiometrics] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      biometricAuthService.getBiometricStatus(),
+      biometricAuthService.hasStoredCredentials(user?.email),
+    ])
+      .then(([status, hasCredentials]) => {
+        if (!active) return;
+        setBiometricStatus(status);
+        setBiometricEnabled(Boolean(status.available && hasCredentials));
+      })
+      .catch(() => {
+        if (active) setBiometricEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.email]);
+
+  const handleToggleBiometrics = async (nextValue: boolean) => {
+    if (!nextValue) {
+      await biometricAuthService.clearCredentials();
+      setBiometricEnabled(false);
+      setShowBiometricPasswordForm(false);
+      setBiometricPassword('');
+      setBiometricPasswordError(null);
+      return;
+    }
+
+    if (!biometricStatus?.available) {
+      Alert.alert(
+        'Biometrics Unavailable',
+        'Please set up Face ID or Touch ID in your device settings to enable biometric sign-in.'
+      );
+      return;
+    }
+
+    if (!user?.email) return;
+    const hasCredentials = await biometricAuthService.hasStoredCredentials(user.email);
+    if (hasCredentials) {
+      setBiometricEnabled(true);
+      return;
+    }
+
+    setBiometricPassword('');
+    setBiometricPasswordError(null);
+    setShowBiometricPasswordForm(true);
+  };
+
+  const handleConfirmBiometricPassword = async () => {
+    if (!user?.email || !user?.id) return;
+    if (!biometricPassword) {
+      setBiometricPasswordError('Please enter your password to enable biometric sign-in.');
+      return;
+    }
+
+    try {
+      setIsEnablingBiometrics(true);
+      setBiometricPasswordError(null);
+      await authService.signInWithEmail(user.email, biometricPassword);
+      const result = await biometricAuthService.enableBiometrics(
+        user.email,
+        biometricPassword,
+        user.id
+      );
+      if (result.status === 'enabled') {
+        setBiometricEnabled(true);
+        setShowBiometricPasswordForm(false);
+        setBiometricPassword('');
+      } else if (result.status === 'failed') {
+        setBiometricPasswordError(result.message);
+      }
+    } catch (err: any) {
+      setBiometricPasswordError(err?.message ?? 'Incorrect password. Please try again.');
+    } finally {
+      setIsEnablingBiometrics(false);
+    }
+  };
+
   const handleExportData = async () => {
     if (!user?.id) return;
     try {
@@ -56,6 +156,9 @@ export default function SettingsScreen() {
         vitaminsRes,
         weightRes,
         kicksRes,
+        remindersRes,
+        notificationPreferencesRes,
+        habitProposalsRes,
       ] = await Promise.all([
         supabase.from('users').select('*').eq('id', userId).maybeSingle(),
         supabase.from('user_memory').select('*').eq('user_id', userId).maybeSingle(),
@@ -67,6 +170,9 @@ export default function SettingsScreen() {
         supabase.from('vitamin_logs').select('*').eq('user_id', userId),
         supabase.from('weight_logs').select('*').eq('user_id', userId),
         supabase.from('kick_logs').select('*').eq('user_id', userId),
+        supabase.from('reminders').select('*').eq('user_id', userId),
+        supabase.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
+        supabase.from('habit_proposals').select('*').eq('user_id', userId),
       ]);
 
       const exportPayload = {
@@ -83,6 +189,9 @@ export default function SettingsScreen() {
           weight: weightRes.data ?? [],
           kicks: kicksRes.data ?? [],
         },
+        reminders: remindersRes.data ?? [],
+        notification_preferences: notificationPreferencesRes.data ?? null,
+        habit_proposals: habitProposalsRes.data ?? [],
       };
 
       await Share.share({
@@ -215,6 +324,7 @@ export default function SettingsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 16,
           gap: 16,
@@ -393,6 +503,110 @@ export default function SettingsScreen() {
           </Box>
         </Card>
 
+        {/* Security & Sign-In Card */}
+        <Card variant="elevated" style={styles.card}>
+          <Box flexDirection="row" alignItems="center" marginBottom="m">
+            <Box
+              width={34}
+              height={34}
+              borderRadius="full"
+              backgroundColor="warmSurfaceSoft"
+              alignItems="center"
+              justifyContent="center"
+              marginRight="s"
+            >
+              {biometricStatus?.kind === 'face' ? (
+                <ScanSmileyIcon size={18} color={theme.colors.primary} weight="fill" />
+              ) : (
+                <FingerprintIcon size={18} color={theme.colors.primary} weight="fill" />
+              )}
+            </Box>
+            <Box flex={1}>
+              <Text variant="h3" color="textPrimary">
+                Security & Sign-In
+              </Text>
+              <Text variant="caption" color="textMuted">
+                Quick sign-in with {biometricStatus?.available ? biometricStatus.label : 'Face ID or Touch ID'}
+              </Text>
+            </Box>
+          </Box>
+
+          <Box
+            backgroundColor="mainBackground"
+            borderRadius="l"
+            padding="m"
+            borderWidth={1}
+            borderColor="border"
+            flexDirection="row"
+            justifyContent="space-between"
+            alignItems="center"
+          >
+            <Box flex={1} marginRight="m">
+              <Text variant="bodySmall" fontFamily="Inter_600SemiBold" color="textPrimary">
+                {biometricStatus?.available
+                  ? `Sign in with ${biometricStatus.label}`
+                  : 'Biometric Sign-In'}
+              </Text>
+              <Text variant="caption" color="textMuted" marginTop="xs">
+                {!biometricStatus?.available
+                  ? 'Set up Face ID or Touch ID in your device settings to use biometric sign-in.'
+                  : biometricEnabled
+                    ? `Use ${biometricStatus.label} to sign back in after signing out.`
+                    : `Enable ${biometricStatus.label} for faster sign-in on this device.`}
+              </Text>
+            </Box>
+            <Switch
+              value={biometricEnabled}
+              onValueChange={handleToggleBiometrics}
+              disabled={!biometricStatus?.available || isEnablingBiometrics}
+              trackColor={{ true: '#E06D8C', false: '#EAE2D5' }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel={`Sign in with ${biometricStatus?.available ? biometricStatus.label : 'Biometrics'}`}
+            />
+          </Box>
+
+          {showBiometricPasswordForm && (
+            <Box marginTop="m">
+              <Input
+                label="Confirm Password"
+                placeholder="Enter your password"
+                value={biometricPassword}
+                onChangeText={setBiometricPassword}
+                error={biometricPasswordError ?? undefined}
+                secureTextEntry
+                textContentType="password"
+                autoComplete="password"
+                editable={!isEnablingBiometrics}
+                leftIcon={<LockIcon size={20} color={theme.colors.textMuted} />}
+              />
+              <Box flexDirection="row" gap="s">
+                <Box flex={1}>
+                  <Button
+                    title="Cancel"
+                    onPress={() => {
+                      setShowBiometricPasswordForm(false);
+                      setBiometricPassword('');
+                      setBiometricPasswordError(null);
+                    }}
+                    variant="ghost"
+                    size="sm"
+                    disabled={isEnablingBiometrics}
+                  />
+                </Box>
+                <Box flex={1}>
+                  <Button
+                    title="Verify & Enable"
+                    onPress={handleConfirmBiometricPassword}
+                    loading={isEnablingBiometrics}
+                    variant="primary"
+                    size="sm"
+                  />
+                </Box>
+              </Box>
+            </Box>
+          )}
+        </Card>
+
         {/* Subscription Card */}
         <Card variant="elevated" style={styles.card}>
           <Box flexDirection="row" alignItems="center" marginBottom="m">
@@ -485,6 +699,12 @@ export default function SettingsScreen() {
 
           <Box gap="s" marginBottom="m">
             <Button
+              title="Reminders & Insights"
+              onPress={() => router.push('/(modals)/reminders')}
+              variant="outline"
+              size="sm"
+            />
+            <Button
               title="Export My Data (JSON)"
               onPress={handleExportData}
               loading={isExporting}
@@ -552,7 +772,7 @@ export default function SettingsScreen() {
       >
         <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
           <TouchableOpacity
-            style={StyleSheet.absoluteFillObject}
+            style={StyleSheet.absoluteFill}
             activeOpacity={1}
             onPress={() => setShowDatePicker(false)}
           />

@@ -1,6 +1,6 @@
 export type LegalDocumentKey = 'terms' | 'privacy' | 'disclaimer' | 'licenses';
 
-export const LEGAL_POLICY_VERSION = '2026-11-29';
+export const LEGAL_POLICY_VERSION = '2026-12-04.1';
 
 export interface LegalSection {
   heading: string;
@@ -52,38 +52,38 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
   privacy: {
     key: 'privacy',
     title: 'Privacy Policy',
-    lastUpdated: 'November 27, 2026',
+    lastUpdated: 'December 4, 2026',
     summary:
       'How NurtureAI collects, processes, protects, and lets you export or delete your personal and pregnancy wellness data.',
     sections: [
       {
         heading: '1. Data We Collect',
-        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated gestational week/due date, blood type, and emergency contact (if provided).\n• Daily Tracking Logs: Hydration, meals and calories, symptoms and severity, vitamins, weight, and fetal kick-count sessions.\n• AI Interactions: Chat messages, persistent AI memory notes, and meal photos submitted for nutritional analysis (photos are processed transiently and not stored as persistent image blobs).',
+        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated gestational week/due date, blood type, and emergency contact (if provided).\n• Daily Tracking Logs: Hydration, meals and calories, symptoms and severity, vitamins, weight, and fetal kick-count sessions.\n• Reminders & Preferences: Reminder titles, times, days, hydration and calorie goals, quiet hours, and notification toggles you configure.\n• AI Interactions: Chat messages, persistent AI memory notes, meal photos submitted for nutritional analysis (photos are processed transiently and not stored as persistent image blobs), and habit suggestions generated for you.',
       },
       {
         heading: '2. How We Use Your Data',
-        body: 'We process your sensitive health and pregnancy data strictly with your explicit consent to provide personalized wellness tracking, week-by-week educational milestones, AI chat context, and meal safety/nutrition estimates.',
+        body: 'We process your sensitive health and pregnancy data strictly with your explicit consent to provide personalized wellness tracking, week-by-week educational milestones, AI chat context, meal safety/nutrition estimates, and optional habit insights. Reminder notifications are scheduled locally on your device from your saved preferences; they are not sent from a push server in this version.',
       },
       {
         heading: '3. Third-Party Sub-Processors',
-        body: 'To operate NurtureAI, data is transmitted securely over TLS to:\n• Supabase (database, authentication, and server-side edge functions).\n• Google Gemini API and/or Groq (AI chat and meal photo analysis, depending on your selected provider).\n• RevenueCat (subscription entitlement verification using your account ID).\n• Apple App Store / Google Play (in-app purchase billing).',
+        body: 'To operate NurtureAI, data is transmitted securely over TLS to:\n• Supabase (database, authentication, and server-side edge functions).\n• Google Gemini API and/or Groq (AI chat, meal photo analysis, and the optional weekly habit review, which receives a compact trend summary rather than raw logs).\n• RevenueCat (subscription entitlement verification using your account ID).\n• Apple App Store / Google Play (in-app purchase billing).',
       },
       {
         heading: '4. Your Privacy Rights (GDPR, UK GDPR & US State Laws)',
-        body: 'You have the right to:\n• Access & Portability: Export a copy of your profile, memory notes, chats, and tracking logs anytime in Settings > Export My Data.\n• Rectification: Edit your profile details and AI memory notes directly in the app.\n• Erasure: Permanently delete your account and server-side data in Settings > Delete Account.\n• Withdraw Consent: You may stop using AI features or delete your account at any time.',
+        body: 'You have the right to:\n• Access & Portability: Export a copy of your profile, memory notes, chats, tracking logs, reminders, notification preferences, and habit suggestions anytime in Settings > Export My Data.\n• Rectification: Edit your profile details, reminders, and AI memory notes directly in the app.\n• Erasure: Permanently delete your account and server-side data in Settings > Delete Account. Scheduled local notifications are also removed from the device on sign-out and deletion.\n• Withdraw Consent: You may stop using AI features, turn off notifications, or delete your account at any time.',
       },
       {
         heading: '5. Security & Data Retention',
-        body: 'All network traffic is encrypted in transit via HTTPS/TLS. Authentication tokens are stored in encrypted device secure storage (Keychain / Keystore), and database tables enforce per-user Row-Level Security (RLS). Rate-limit logs are automatically pruned after twice their window duration, and account data is deleted upon account erasure.',
+        body: 'All network traffic is encrypted in transit via HTTPS/TLS. Authentication tokens are stored in encrypted device secure storage (Keychain / Keystore), and database tables enforce per-user Row-Level Security (RLS). If you opt in to Face ID, Touch ID, or device biometric sign-in, biometric verification runs locally inside your device operating system (biometric data is never collected by or transmitted to NurtureAI), and your sign-in credentials are stored exclusively on-device in encrypted Keychain / Keystore storage and removed if you disable biometrics or delete your account. Rate-limit logs are automatically pruned after twice their window duration, and account data is deleted upon account erasure.',
       },
     ],
   },
   disclaimer: {
     key: 'disclaimer',
     title: 'Medical & AI Disclaimer',
-    lastUpdated: 'November 27, 2026',
+    lastUpdated: 'December 2, 2026',
     summary:
-      'Important safety boundaries for using NurtureAI wellness tracking, AI chat, kick counter, and meal scanner.',
+      'Important safety boundaries for using NurtureAI wellness tracking, AI chat, kick counter, meal scanner, and reminders.',
     sections: [
       {
         heading: 'Not a Medical Device or Healthcare Provider',
@@ -101,22 +101,26 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
         heading: 'AI Meal Scanner Limitations',
         body: 'Photo-based AI nutrition and pregnancy-safety estimates cannot detect hidden ingredients, cross-contamination, pasteurization status, foodborne pathogens (such as Listeria), or personal allergies. Always verify food preparation and safety directly.',
       },
+      {
+        heading: 'Reminders & Habit Insights',
+        body: 'Reminders are convenience nudges, not a medical adherence or monitoring system. They can be delayed, silenced, or lost if the device is off, in a Focus mode, or has notifications disabled. Do not rely on NurtureAI for time-critical medication. Habit suggestions, including the Pro weekly review, are optional educational prompts based on your logged trends; they are not a diagnosis, prescription, or instruction to change medication or treatment.',
+      },
     ],
   },
   licenses: {
     key: 'licenses',
     title: 'Open Source Licenses',
-    lastUpdated: 'November 29, 2026',
+    lastUpdated: 'December 4, 2026',
     summary:
       'NurtureAI is built with open-source software. We gratefully acknowledge the following libraries and their licenses.',
     sections: [
       {
         heading: 'Core Framework & Runtime',
-        body: '• Expo SDK & Expo Router (MIT License)\n• expo-clipboard (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
+        body: '• Expo SDK & Expo Router (MIT License)\n• expo-clipboard (MIT License)\n• expo-local-authentication (MIT License)\n• React & React Native (MIT License)\n• TypeScript (Apache-2.0 License)',
       },
       {
         heading: 'UI, Icons & Typography',
-        body: '• @shopify/restyle (MIT License)\n• phosphor-react-native (MIT License)\n• @expo-google-fonts/inter (SIL Open Font License 1.1)\n• react-native-reanimated & react-native-gesture-handler (MIT License)\n• react-native-gifted-chat & react-native-qrcode-svg (MIT License)',
+        body: '• @expo/ui (MIT License)\n• @shopify/restyle (MIT License)\n• phosphor-react-native (MIT License)\n• @expo-google-fonts/inter (SIL Open Font License 1.1)\n• react-native-reanimated & react-native-gesture-handler (MIT License)\n• react-native-gifted-chat & react-native-qrcode-svg (MIT License)',
       },
       {
         heading: 'State, Data & Backend SDKs',
