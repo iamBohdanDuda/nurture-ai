@@ -40,7 +40,7 @@ import { cancelAllScheduledNotifications } from '@/config/notifications';
 import { defaultBabyLabels, formatDate, formatGaDays, resolveBabyLabels, toLocalCalendarDate } from '@/utils/date';
 import { HEALTH_CONDITIONS } from '@/utils/pregnancy';
 import { type ArchivedPregnancy, type GlucoseUnit, type MultiplesType, type SizeDisplayMode } from '@/types/database';
-import { type Theme } from '@/theme/theme';
+import appTheme, { type Theme } from '@/theme/theme';
 
 export default function SettingsScreen() {
   const theme = useTheme<Theme>();
@@ -557,12 +557,12 @@ export default function SettingsScreen() {
               width={34}
               height={34}
               borderRadius="full"
-              backgroundColor="accentLight"
+              backgroundColor="primaryLight"
               alignItems="center"
               justifyContent="center"
               marginRight="s"
             >
-              <CalendarIcon size={18} color={theme.colors.accent} weight="fill" />
+              <CalendarIcon size={18} color={theme.colors.primary} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
@@ -589,16 +589,16 @@ export default function SettingsScreen() {
                 flexDirection="row"
                 alignItems="center"
                 gap="xs"
-                backgroundColor={isObLocked ? 'accentLight' : 'warmSurfaceSoft'}
+                backgroundColor={isObLocked ? 'primaryLight' : 'warmSurfaceSoft'}
                 borderRadius="full"
                 paddingHorizontal="s"
                 paddingVertical="xs"
               >
-                {isObLocked && <LockIcon size={12} color={theme.colors.accent} weight="fill" />}
+                {isObLocked && <LockIcon size={12} color={theme.colors.primary} weight="fill" />}
                 <Text
                   variant="caption"
                   weight="semibold"
-                  color={isObLocked ? 'accent' : 'textPrimary'}
+                  color={isObLocked ? 'primaryDark' : 'textPrimary'}
                 >
                   {datingBadgeLabel}
                 </Text>
@@ -626,7 +626,7 @@ export default function SettingsScreen() {
             <Box flexDirection="row" justifyContent="space-between" alignItems="center">
               <Text variant="bodySmall" color="textSecondary">Current Stage</Text>
               <Box
-                backgroundColor={isWaitingMode ? 'accentLight' : 'secondaryLight'}
+                backgroundColor="primaryLight"
                 borderRadius="full"
                 paddingHorizontal="s"
                 paddingVertical="xs"
@@ -634,7 +634,7 @@ export default function SettingsScreen() {
                 <Text
                   variant="caption"
                   weight="bold"
-                  color={isWaitingMode ? 'accent' : 'secondary'}
+                  color="primaryDark"
                 >
                   {isWaitingMode ? `Week ${gestationalLabel} · Waiting` : `Week ${gestationalLabel}`}
                 </Text>
@@ -654,7 +654,7 @@ export default function SettingsScreen() {
                 <Box height={1} backgroundColor="border" />
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center">
                   <Text variant="bodySmall" color="textSecondary">Waiting Status</Text>
-                  <Text variant="caption" weight="semibold" color="accent">
+                  <Text variant="caption" weight="semibold" color="primaryDark">
                     Confirmed still waiting
                   </Text>
                 </Box>
@@ -748,8 +748,8 @@ export default function SettingsScreen() {
                       paddingVertical="xs"
                       borderRadius="full"
                       borderWidth={1}
-                      backgroundColor={selected ? 'accent' : 'warmSurfaceSoft'}
-                      borderColor={selected ? 'accent' : 'border'}
+                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'primary' : 'border'}
                     >
                       <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
                         {opt.label}
@@ -783,8 +783,8 @@ export default function SettingsScreen() {
                       paddingVertical="xs"
                       borderRadius="full"
                       borderWidth={1}
-                      backgroundColor={selected ? 'info' : 'warmSurfaceSoft'}
-                      borderColor={selected ? 'info' : 'border'}
+                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                      borderColor={selected ? 'primary' : 'border'}
                     >
                       <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
                         {unit}
@@ -1110,8 +1110,8 @@ export default function SettingsScreen() {
               value={biometricEnabled}
               onValueChange={handleToggleBiometrics}
               disabled={!biometricStatus?.available || isEnablingBiometrics}
-              trackColor={{ true: '#E06D8C', false: '#EAE2D5' }}
-              thumbColor="#FFFFFF"
+              trackColor={{ true: theme.colors.primary, false: theme.colors.switchTrackOff }}
+              thumbColor={theme.colors.white}
               accessibilityLabel={`Sign in with ${biometricStatus?.available ? biometricStatus.label : 'Biometrics'}`}
             />
           </Box>
@@ -1165,12 +1165,12 @@ export default function SettingsScreen() {
               width={34}
               height={34}
               borderRadius="full"
-              backgroundColor="peachSubtle"
+              backgroundColor="primaryLight"
               alignItems="center"
               justifyContent="center"
               marginRight="s"
             >
-              <SparkleIcon size={18} color={theme.colors.coral} weight="fill" />
+              <SparkleIcon size={18} color={theme.colors.primary} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
@@ -1200,7 +1200,7 @@ export default function SettingsScreen() {
               </Text>
             </Box>
             <Box
-              backgroundColor={tier === 'premium' ? 'accentLight' : 'secondaryLight'}
+              backgroundColor={tier === 'premium' ? 'premiumSoft' : 'warmSurfaceSoft'}
               borderRadius="full"
               paddingHorizontal="m"
               paddingVertical="xs"
@@ -1208,7 +1208,7 @@ export default function SettingsScreen() {
               <Text
                 variant="micro"
                 weight="bold"
-                color={tier === 'premium' ? 'accent' : 'secondary'}
+                color={tier === 'premium' ? 'premium' : 'textSecondary'}
               >
                 {tier === 'premium' ? 'ACTIVE PRO' : 'FREE'}
               </Text>
@@ -1230,12 +1230,12 @@ export default function SettingsScreen() {
               width={34}
               height={34}
               borderRadius="full"
-              backgroundColor="secondaryLight"
+              backgroundColor="primaryLight"
               alignItems="center"
               justifyContent="center"
               marginRight="s"
             >
-              <ScalesIcon size={18} color={theme.colors.secondary} weight="fill" />
+              <ScalesIcon size={18} color={theme.colors.primary} weight="fill" />
             </Box>
             <Box>
               <Text variant="h3" color="textPrimary">
@@ -1385,17 +1385,9 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 10,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: '#F3E8EC',
   },
   sheetContent: {
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: -4 },
     shadowRadius: 16,

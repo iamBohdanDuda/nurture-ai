@@ -174,8 +174,8 @@ export default function DoctorReportScreen() {
         title="Doctor Report"
         subtitle="Printable PDF, text summary & CSV"
         icon={FilePdfIcon}
-        iconColor={theme.colors.accent}
-        iconBackgroundColor="accentLight"
+        iconColor={theme.colors.primary}
+        iconBackgroundColor="primaryLight"
         onClose={() => router.back()}
         closeLabel="Close doctor report"
       />
@@ -184,7 +184,7 @@ export default function DoctorReportScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom + 24, 32) }}
       >
-        <Card variant="elevated" padding="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+        <Card variant="elevated" padding="m" style={{ borderRadius: 20 }}>
           <Text variant="label" color="textSecondary" marginBottom="s">
             TIME RANGE
           </Text>
@@ -211,7 +211,7 @@ export default function DoctorReportScreen() {
           </Box>
         </Card>
 
-        <Card variant="elevated" padding="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+        <Card variant="elevated" padding="m" style={{ borderRadius: 20 }}>
           <Text variant="label" color="textSecondary" marginBottom="s">
             INCLUDE SECTIONS
           </Text>
@@ -234,11 +234,11 @@ export default function DoctorReportScreen() {
                     paddingVertical="s"
                     borderRadius="full"
                     borderWidth={1}
-                    backgroundColor={selected ? 'accentLight' : 'warmSurfaceSoft'}
-                    borderColor={selected ? 'accent' : 'border'}
+                    backgroundColor={selected ? 'primaryLight' : 'warmSurfaceSoft'}
+                    borderColor={selected ? 'primary' : 'border'}
                   >
-                    {selected && <CheckIcon size={13} color={theme.colors.accent} weight="bold" />}
-                    <Text variant="caption" weight={selected ? 'bold' : 'regular'} color={selected ? 'accent' : 'textSecondary'}>
+                    {selected && <CheckIcon size={13} color={theme.colors.primary} weight="bold" />}
+                    <Text variant="caption" weight={selected ? 'bold' : 'regular'} color={selected ? 'primaryDark' : 'textSecondary'}>
                       {item.label}
                     </Text>
                   </Box>
@@ -249,7 +249,7 @@ export default function DoctorReportScreen() {
         </Card>
 
         {/* Live Preview Summary */}
-        <Card variant="elevated" padding="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+        <Card variant="elevated" padding="m" style={{ borderRadius: 20 }}>
           <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="s">
             <FileTextIcon size={18} color={theme.colors.primary} weight="fill" />
             <Text variant="h3">Summary Preview</Text>

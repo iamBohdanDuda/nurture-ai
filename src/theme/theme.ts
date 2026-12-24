@@ -1,180 +1,153 @@
 import { createTheme } from '@shopify/restyle';
 import { textVariants } from './typography';
 
+// Private on purpose: screens pick a role from `theme.colors` or a tracker from `FEATURES`,
+// never a raw shade. See docs/COLORS.md.
 const palette = {
-  // Primary — Cashmere Rose & Warm Blush (nurturing, soft, elegant)
-  blushPink50: '#FFF7F8',
-  blushPink100: '#FCE8ED',
-  blushPink200: '#F9D0DC',
-  blushPink300: '#F2A4BC',
-  blushPink400: '#E06D8C',
-  blushPink500: '#C84E70',
+  rose50: '#FFF7F8',
+  rose100: '#FCE8ED',
+  rose200: '#F9D0DC',
+  rose300: '#F5B5C9',
+  rose500: '#C04568',
+  rose600: '#A3385A',
 
-  // Secondary — Soothing Herbal Sage (organic, calming, grounding)
-  sage50: '#F4F8F5',
-  sage100: '#E1EEE5',
-  sage200: '#C3DDCB',
-  sage300: '#98C2A5',
-  sage400: '#5F9973',
-  sage500: '#457B57',
-
-  // Tertiary — Delicate Wisteria / Lavender (tranquil, dreamy)
-  lavender50: '#FAF7FD',
-  lavender100: '#F0EBF9',
-  lavender200: '#E0D4F3',
-  lavender300: '#C4B2E8',
-  lavender400: '#A786DF',
-
-  // Warm Accents — Peach Sunrise, Gentle Terracotta, Warm Honey, Mineral Dew
   peach50: '#FFF9F5',
-  peach100: '#FEEBDC',
-  peach200: '#FDD6BD',
-  peach300: '#F9B792',
-  coral50: '#FFF5F2',
+
+  sage100: '#E1EEE5',
+  sage500: '#457B57',
+  sage600: '#3F7350',
+  blue100: '#D6EEF5',
+  blue500: '#2C7993',
   coral100: '#FDDCD1',
-  coral200: '#F9B9A6',
-  coral300: '#F29980',
-  coral400: '#E8825D',
-  gold50: '#FFFBF2',
-  gold100: '#FEF3D1',
-  gold200: '#FDE49E',
-  gold300: '#F6CF7A',
-  gold400: '#DFA036',
-  mint50: '#F2F9FA',
-  mint100: '#D6EEF5',
-  mint200: '#A8DCED',
-  mint300: '#7AC2D8',
-  mint400: '#4EA3BE',
+  coral500: '#B25430',
+  lavender100: '#F0EBF9',
+  lavender500: '#7F5CC4',
+  plum100: '#F7E6F4',
+  plum500: '#A04E93',
+  amber100: '#FEF3D1',
+  amber300: '#DFA036',
+  amber500: '#96690F',
+  amber600: '#8A5F0B',
+  indigo100: '#E3E9F8',
+  indigo500: '#4A67B8',
+  red100: '#FBE4E4',
+  red500: '#B83838',
 
-  // Warm Neutrals — Oat milk, honey linen, warm stone, espresso charcoal
+  // Warm neutrals: oat milk, linen, stone, espresso
   white: '#FFFFFF',
-  warmCanvas: '#FAF7F2',     // Soothing warm oat milk background
-  warmSurface: '#FFFFFF',    // Crisp card surface
-  warmSurfaceSoft: '#F6F1EA', // Gentle linen for inputs/chips
-  warmBorder: '#EFE7DC',     // Subtle warm stone border
-  warmBorderStrong: '#DDD3C4',
-  espresso100: '#A39690',    // Soft clay for muted text
-  espresso200: '#857771',    // Secondary warm taupe
-  espresso300: '#5C4E49',    // Deep warm taupe
-  espresso400: '#3D322E',    // Rich dark cocoa
-  espresso500: '#261F1C',    // Deep espresso charcoal for primary text
-
-  // Aliases for gray backward compatibility
-  gray50: '#FBF9F6',
-  gray100: '#F5F0E8',
-  gray200: '#EAE2D5',
-  gray300: '#DDD3C4',
-  gray400: '#A39690',
-  gray500: '#7A6E68',
-  gray600: '#5C4E49',
-  gray700: '#3D322E',
-  gray800: '#261F1C',
-  gray900: '#1A1412',
+  canvas: '#FAF7F2',
+  linen: '#F6F1EA',
+  stone200: '#EFE7DC',
+  stone300: '#EAE2D5',
+  clay500: '#756963',
+  espresso700: '#5C4E49',
+  espresso900: '#261F1C',
   black: '#1A1412',
-
-  // Functional (warm tinted)
-  success: '#5F9973',
-  warning: '#DFA036',
-  error: '#DE5B5B',
-  errorDark: '#BD3C3C',
-  info: '#4EA3BE',
-  transparent: 'transparent',
 };
 
 /** Type for expo-linear-gradient colors prop */
 export type GradientColors = readonly [string, string, ...string[]];
 
 /** Gradient presets used across the app (expo-linear-gradient `colors` prop) */
-export const GRADIENTS: Record<string, GradientColors> = {
-  primary: [palette.blushPink400, palette.coral400],
-  header: [palette.blushPink200, palette.peach100],
-  headerSubtle: [palette.blushPink50, palette.peach50],
-  gold: [palette.gold300, palette.gold400],
-  sage: [palette.sage300, palette.sage400],
-  lavender: [palette.lavender200, palette.lavender400],
-  info: [palette.mint300, palette.mint400],
-  coral: [palette.coral300, palette.coral400],
-  progress: [palette.blushPink400, palette.coral300],
-  warmBackground: [palette.blushPink50, palette.peach50, palette.white],
-  babyAura: [palette.blushPink100, palette.peach100, palette.gold50],
-};
+export const GRADIENTS = {
+  primary: [palette.rose500, palette.rose600],
+  headerSubtle: [palette.rose50, palette.peach50],
+} as const satisfies Record<string, GradientColors>;
 
-/** Helper to cast inline color arrays to GradientColors for expo-linear-gradient */
-export function gc(c1: string, c2: string, ...rest: string[]): GradientColors {
-  return [c1, c2, ...rest];
-}
+/** Symptom severity 1-5, calm to alarming. */
+export const SEVERITY_COLORS = [palette.sage600, '#8C9A3C', palette.amber300, '#D9703A', palette.red500] as const;
+
+/** Calendar periods: one rose ramp that deepens towards birth, so no period looks like a tracker. */
+export const STAGE_COLORS = {
+  1: { bg: palette.rose100, border: palette.rose200 },
+  2: { bg: palette.rose200, border: palette.rose300 },
+  3: { bg: palette.rose300, border: palette.rose500 },
+  waiting: { bg: palette.linen, border: palette.clay500 },
+  due: { bg: palette.amber100, border: palette.amber300 },
+} as const;
 
 const theme = createTheme({
   colors: {
     // Surface
     primaryBackground: palette.white,
-    cardBackground: palette.warmSurface,
-    mainBackground: palette.warmCanvas,
-    warmSurfaceSoft: palette.warmSurfaceSoft,
+    cardBackground: palette.white,
+    mainBackground: palette.canvas,
+    warmSurfaceSoft: palette.linen,
     surfaceElevated: palette.white,
     surfaceFrosted: 'rgba(255, 255, 255, 0.88)',
 
-    // Brand
-    primary: palette.blushPink400,
-    primaryLight: palette.blushPink100,
-    primaryDark: palette.blushPink500,
-    secondary: palette.sage400,
-    secondaryLight: palette.sage100,
-    accent: palette.lavender400,
-    accentLight: palette.lavender100,
+    // Brand: actions, selection and AI
+    primary: palette.rose500,
+    primaryLight: palette.rose100,
+    primaryDark: palette.rose600,
 
-    // Warm Accents
-    peach: palette.peach200,
-    peachLight: palette.peach100,
-    peachSubtle: palette.peach50,
-    coral: palette.coral400,
-    coralLight: palette.coral100,
-    gold: palette.gold400,
-    goldLight: palette.gold100,
-    mint: palette.mint400,
-    mintLight: palette.mint100,
+    // On top of `primary`
+    onPrimaryOverlay: 'rgba(255, 255, 255, 0.25)',
+    onPrimaryMuted: '#FFE6EC',
+
+    // Status: good, needs attention, urgent. Never the identity of a tracker.
+    success: palette.sage600,
+    successSoft: palette.sage100,
+    warning: palette.amber600,
+    warningSoft: palette.amber100,
+    error: palette.red500,
+    errorSoft: palette.red100,
+
+    // Paid plan
+    premium: palette.amber600,
+    premiumSoft: palette.amber100,
+
+    // Tracker identity. Do not use directly: go through FEATURES in ./features.
+    featureWater: palette.blue500,
+    featureWaterSoft: palette.blue100,
+    featureVitamins: palette.sage500,
+    featureVitaminsSoft: palette.sage100,
+    featureNutrition: palette.coral500,
+    featureNutritionSoft: palette.coral100,
+    featureWeight: palette.lavender500,
+    featureWeightSoft: palette.lavender100,
+    featureKicks: palette.rose500,
+    featureKicksSoft: palette.rose100,
+    featureSymptoms: palette.plum500,
+    featureSymptomsSoft: palette.plum100,
+    featureGlucose: palette.amber500,
+    featureGlucoseSoft: palette.amber100,
+    featureBp: palette.indigo500,
+    featureBpSoft: palette.indigo100,
 
     // Text
-    textPrimary: palette.espresso500,
-    textSecondary: palette.espresso300,
+    textPrimary: palette.espresso900,
+    textSecondary: palette.espresso700,
     textInverse: palette.white,
-    textMuted: palette.espresso100,
-    textLink: palette.blushPink400,
+    textMuted: palette.clay500,
 
     // Input / Border
-    border: palette.warmBorder,
-    warmBorder: palette.warmBorder,
-    borderFocused: palette.blushPink400,
-    inputBackground: palette.warmSurfaceSoft,
-    inputPlaceholder: palette.espresso100,
-
-    // Functional
-    success: palette.success,
-    warning: palette.warning,
-    error: palette.error,
-    errorDark: palette.errorDark,
-    info: palette.info,
-    transparent: palette.transparent,
+    border: palette.stone200,
+    borderFocused: palette.rose500,
+    inputBackground: palette.linen,
+    inputPlaceholder: palette.clay500,
+    disabledBackground: palette.stone300,
+    switchTrackOff: palette.stone300,
 
     // Navigation
-    tabBarActive: palette.blushPink400,
-    tabBarInactive: palette.espresso100,
+    tabBarActive: palette.rose500,
+    tabBarInactive: palette.clay500,
     tabBarBackground: palette.white,
 
     // Chat
-    chatBubbleUser: palette.blushPink100,
+    chatBubbleUser: palette.rose100,
     chatBubbleAI: palette.white,
     chatBubbleUserText: '#3B1F27',
-    chatBubbleAIText: palette.espresso500,
+    chatBubbleAIText: palette.espresso900,
 
-    // Misc & Aliases
+    // Misc
     overlay: 'rgba(38, 31, 28, 0.45)',
+    overlaySubtle: 'rgba(38, 31, 28, 0.12)',
+    tintSubtle: 'rgba(38, 31, 28, 0.05)',
     shadow: '#6B4032', // Warm amber-toned shadow
+    transparent: 'transparent',
     white: palette.white,
     black: palette.black,
-    card: palette.warmSurface,
-    infoLight: palette.mint50,
-    textTertiary: palette.espresso100,
   },
 
   spacing: {

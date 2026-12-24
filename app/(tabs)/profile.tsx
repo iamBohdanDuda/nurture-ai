@@ -7,7 +7,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
-import { GradientBadge } from '@/components/ui/GradientComponents';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
@@ -60,9 +59,9 @@ export default function ProfileScreen() {
   };
 
   const menuItems = [
-    { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', color: theme.colors.accent, bg: theme.colors.accentLight },
-    { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders', color: theme.colors.info, bg: theme.colors.mintLight },
-    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card', color: theme.colors.primary, bg: theme.colors.primaryLight },
+    { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', },
+    { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders' },
+    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card' },
   ];
 
   return (
@@ -129,10 +128,10 @@ export default function ProfileScreen() {
                 justifyContent: 'center',
                 alignItems: 'center',
                 borderWidth: 2,
-                borderColor: '#FFFFFF',
+                borderColor: theme.colors.surfaceElevated,
               }}
             >
-              <CameraIcon size={15} color="#FFFFFF" weight="fill" />
+              <CameraIcon size={15} color={theme.colors.textInverse} weight="fill" />
             </Box>
           </Box>
         </Touchable>
@@ -148,7 +147,7 @@ export default function ProfileScreen() {
         <Box marginTop="s">
           {isPremium ? (
             <Box
-              backgroundColor="goldLight"
+              backgroundColor="premiumSoft"
               paddingHorizontal="m"
               paddingVertical="xs"
               borderRadius="full"
@@ -157,7 +156,7 @@ export default function ProfileScreen() {
               flexDirection="row"
               alignItems="center"
             >
-              <SparkleIcon size={13} color={theme.colors.gold} weight="fill" style={{ marginRight: 5 }} />
+              <SparkleIcon size={13} color={theme.colors.premium} weight="fill" style={{ marginRight: 5 }} />
               <Text variant="caption" color="textPrimary" weight="bold">
                 Nurture Pro Member
               </Text>
@@ -173,8 +172,8 @@ export default function ProfileScreen() {
               flexDirection="row"
               alignItems="center"
             >
-              <LeafIcon size={13} color={theme.colors.secondary} style={{ marginRight: 5 }} />
-              <Text variant="caption" color="secondary" weight="semibold">
+              <LeafIcon size={13} color={theme.colors.success} style={{ marginRight: 5 }} />
+              <Text variant="caption" color="success" weight="semibold">
                 Free Plan
               </Text>
             </Box>
@@ -188,7 +187,7 @@ export default function ProfileScreen() {
           variant="elevated"
           marginBottom="m"
           padding="l"
-          style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}
+          style={{ borderRadius: 24 }}
         >
           <Box flexDirection="row" justifyContent="space-between" alignItems="center">
             <Box alignItems="center">
@@ -222,7 +221,7 @@ export default function ProfileScreen() {
               <Text variant="overline">
                 {isObLocked ? 'CONFIRMED DUE' : 'ESTIMATED DUE'}
               </Text>
-              <Text variant="statValue" color="coral" marginTop="xs">
+              <Text variant="statValue" color="primary" marginTop="xs">
                 {dueDate ? formatDate(dueDate, 'MMM d') : '—'}
               </Text>
             </Box>
@@ -261,9 +260,9 @@ export default function ProfileScreen() {
                   borderRadius="m"
                   alignItems="center"
                   justifyContent="center"
-                  style={{ backgroundColor: item.bg }}
+                  backgroundColor="primaryLight"
                 >
-                  <item.icon size={20} color={item.color} />
+                  <item.icon size={20} color={theme.colors.primary} />
                 </Box>
                 <Text variant="body" marginLeft="m" flex={1} weight="medium">
                   {item.label}
@@ -296,11 +295,11 @@ export default function ProfileScreen() {
                 alignItems="center"
                 justifyContent="center"
                 style={{
-                  backgroundColor: isPremium ? theme.colors.goldLight : theme.colors.primaryLight,
+                  backgroundColor: isPremium ? theme.colors.premiumSoft : theme.colors.primaryLight,
                 }}
               >
                 {isPremium ? (
-                  <SparkleIcon size={20} color={theme.colors.gold} weight="fill" />
+                  <SparkleIcon size={20} color={theme.colors.premium} weight="fill" />
                 ) : (
                   <DiamondIcon size={20} color={theme.colors.primary} />
                 )}

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text as RNText, ScrollView } from 'react-native';
 import { useTheme } from '@shopify/restyle';
-import { type Theme } from '@/theme/theme';
+import appTheme, { type Theme } from '@/theme/theme';
 import { FONT_FAMILIES, ITALIC_FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 
 interface MarkdownMessageProps {
@@ -288,7 +288,7 @@ function renderTableCellContent(
         if (bulletMatch) {
           return (
             <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <RNText style={[baseStyle, { marginRight: 4, color: '#D53F8C' }]}>
+              <RNText style={[baseStyle, { marginRight: 4, color: appTheme.colors.primary }]}>
                 •
               </RNText>
               <RNText style={[baseStyle, { flex: 1, textAlign: alignment }]}>
@@ -364,7 +364,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
   };
 
   const codeTextStyle = {
-    backgroundColor: isUser ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.06)',
+    backgroundColor: isUser ? theme.colors.onPrimaryOverlay : theme.colors.tintSubtle,
     fontFamily: FONT_FAMILIES.regular,
     fontSize: TYPE_SCALE.caption.fontSize,
     lineHeight: TYPE_SCALE.caption.lineHeight,
@@ -426,7 +426,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                     style={[
                       styles.tableHeaderRow,
                       {
-                        backgroundColor: isUser ? 'rgba(255,255,255,0.25)' : theme.colors.warmSurfaceSoft,
+                        backgroundColor: isUser ? theme.colors.onPrimaryOverlay : theme.colors.warmSurfaceSoft,
                         borderBottomColor: theme.colors.border,
                       },
                     ]}
@@ -467,7 +467,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                         style={[
                           styles.tableRow,
                           isEven && {
-                            backgroundColor: isUser ? 'rgba(255,255,255,0.08)' : 'rgba(0, 0, 0, 0.015)',
+                            backgroundColor: isUser ? theme.colors.onPrimaryOverlay : theme.colors.mainBackground,
                           },
                           !isLastRow && {
                             borderBottomWidth: StyleSheet.hairlineWidth,
@@ -521,7 +521,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
 
             return (
               <View key={bIdx} style={styles.listRow}>
-                <RNText style={[baseTextStyle, styles.bulletSymbol, { color: '#D53F8C' }]}>•</RNText>
+                <RNText style={[baseTextStyle, styles.bulletSymbol, { color: theme.colors.primary }]}>•</RNText>
                 <RNText style={[baseTextStyle, styles.listText]}>
                   {renderInlineFormattedText(block.text, baseTextStyle, boldTextStyle, italicTextStyle, boldItalicTextStyle, codeTextStyle)}
                 </RNText>
@@ -537,7 +537,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                   styles.blockquoteContainer,
                   {
                     borderLeftColor: theme.colors.primary,
-                    backgroundColor: isUser ? 'rgba(255,255,255,0.15)' : theme.colors.warmSurfaceSoft,
+                    backgroundColor: isUser ? theme.colors.onPrimaryOverlay : theme.colors.warmSurfaceSoft,
                   },
                 ]}
               >
@@ -566,7 +566,7 @@ export function MarkdownMessage({ text, isUser }: MarkdownMessageProps) {
                 style={[
                   styles.codeBlockContainer,
                   {
-                    backgroundColor: isUser ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.04)',
+                    backgroundColor: isUser ? theme.colors.onPrimaryOverlay : theme.colors.tintSubtle,
                     borderColor: theme.colors.border,
                   },
                 ]}

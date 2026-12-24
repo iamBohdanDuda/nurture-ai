@@ -1,9 +1,10 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
-import { DropIcon, LightbulbIcon, PlusIcon } from 'phosphor-react-native';
+import { LightbulbIcon, PlusIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
@@ -11,6 +12,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { reminderService } from '@/features/notifications/services/reminderService';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 
 const WATER_GLASS_SIZE = 250; // ml
 
@@ -42,21 +44,12 @@ export function WaterTracker() {
       variant="elevated"
       marginBottom="m"
       padding="m"
-      style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}
+      style={{ borderRadius: 24 }}
     >
       <Box flexDirection="row" alignItems="center" justifyContent="space-between">
         <Box flex={1}>
           <Box flexDirection="row" alignItems="center" marginBottom="s">
-            <Box
-              width={36}
-              height={36}
-              borderRadius="full"
-              backgroundColor="mintLight"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <DropIcon size={19} color={theme.colors.info} weight="fill" />
-            </Box>
+            <FeatureIcon feature="water" />
             <Text variant="h3" marginLeft="s">Daily Hydration</Text>
           </Box>
           <Text variant="bodySmall" color="textSecondary">
@@ -76,19 +69,18 @@ export function WaterTracker() {
             progress={progress}
             size={64}
             strokeWidth={4}
-            color={theme.colors.info}
-            trackColor={theme.colors.mintLight}
+            color={theme.colors[FEATURES.water.color]}
+            trackColor={theme.colors[FEATURES.water.soft]}
           >
             <Box
               width={42}
               height={42}
               borderRadius="full"
-              backgroundColor="info"
+              backgroundColor={FEATURES.water.color}
               alignItems="center"
               justifyContent="center"
-              style={{ opacity: 0.9 }}
             >
-              <PlusIcon size={24} color="#FFFFFF" weight="bold" />
+              <PlusIcon size={24} color={theme.colors.textInverse} weight="bold" />
             </Box>
           </ProgressRing>
         </Touchable>
@@ -98,13 +90,13 @@ export function WaterTracker() {
       <Box
         width="100%"
         height={8}
-        backgroundColor="mintLight"
+        backgroundColor={FEATURES.water.soft}
         borderRadius="full"
         marginTop="m"
         overflow="hidden"
       >
         <Box
-          backgroundColor="info"
+          backgroundColor={FEATURES.water.color}
           style={{
             height: 8,
             borderRadius: 9999,

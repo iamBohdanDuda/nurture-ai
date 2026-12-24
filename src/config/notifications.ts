@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import theme from '@/theme/theme';
 
 export const NOTIFICATION_CATEGORIES = {
   medication: 'NAI_MEDICATION',
@@ -36,7 +37,7 @@ export async function prepareNotifications(): Promise<void> {
           name: channel.name,
           importance: channel.importance,
           vibrationPattern: [0, 250, 250, 250],
-          lightColor: '#ED64A6',
+          lightColor: theme.colors.primary,
         })
       )
     );

@@ -1,13 +1,12 @@
 import React from 'react';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
-import { DropIcon, ForkKnifeIcon, PersonIcon, PillIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { fromKg } from '@/utils/weight';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 
 export function TrackingSummaryHeader() {
   const theme = useTheme<Theme>();
@@ -25,36 +24,28 @@ export function TrackingSummaryHeader() {
       value: `${todayWater}`,
       unit: 'ml',
       percent: waterPercent,
-      color: theme.colors.info,
-      icon: DropIcon,
-      bgColor: theme.colors.mintLight,
+      feature: FEATURES.water,
     },
     {
       label: 'VITAMINS',
       value: vitaminsTaken.length > 0 ? 'Done' : 'Pending',
       unit: '',
       percent: vitaminsPercent,
-      color: theme.colors.secondary,
-      icon: PillIcon,
-      bgColor: theme.colors.secondaryLight,
+      feature: FEATURES.vitamins,
     },
     {
       label: 'CALORIES',
       value: `${todayCalories}`,
       unit: 'kcal',
       percent: caloriesPercent,
-      color: theme.colors.accent,
-      icon: ForkKnifeIcon,
-      bgColor: theme.colors.accentLight,
+      feature: FEATURES.nutrition,
     },
     {
       label: 'WEIGHT',
       value: todayWeight ? `${Number(fromKg(todayWeight, weightUnit).toFixed(1))}` : '—',
       unit: todayWeight ? weightUnit : '',
       percent: todayWeight ? 100 : 0,
-      color: theme.colors.coral,
-      icon: PersonIcon,
-      bgColor: theme.colors.coralLight,
+      feature: FEATURES.weight,
     },
   ];
 
@@ -65,7 +56,6 @@ export function TrackingSummaryHeader() {
       padding="l"
       style={{
         borderRadius: 24,
-        backgroundColor: '#FFFFFF',
       }}
     >
       <Text variant="h3" marginBottom="xs">
@@ -83,10 +73,10 @@ export function TrackingSummaryHeader() {
               progress={metric.percent}
               size={64}
               strokeWidth={5}
-              color={metric.color}
-              trackColor={metric.bgColor}
+              color={theme.colors[metric.feature.color]}
+              trackColor={theme.colors[metric.feature.soft]}
             >
-              <metric.icon size={18} color={metric.color} weight="fill" />
+              <metric.feature.icon size={18} color={theme.colors[metric.feature.color]} weight="fill" />
             </ProgressRing>
             <Text variant="overline" marginTop="xs">
               {metric.label}

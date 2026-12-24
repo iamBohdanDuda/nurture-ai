@@ -1,5 +1,4 @@
 import React from 'react';
-import { type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
@@ -17,6 +16,8 @@ interface ButtonProps {
   loading?: boolean;
   icon?: React.ReactNode;
   fullWidth?: boolean;
+  /** Overrides the title for screen readers. */
+  accessibilityLabel?: string;
 }
 
 export function Button({
@@ -28,6 +29,7 @@ export function Button({
   loading = false,
   icon,
   fullWidth = true,
+  accessibilityLabel,
 }: ButtonProps) {
   const theme = useTheme<Theme>();
 
@@ -39,7 +41,7 @@ export function Button({
 
   const variantStyles: Record<ButtonVariant, { bg: keyof Theme['colors']; textColor: keyof Theme['colors']; borderColor?: keyof Theme['colors'] }> = {
     primary: { bg: 'primary', textColor: 'textInverse' },
-    secondary: { bg: 'secondaryLight', textColor: 'secondary' },
+    secondary: { bg: 'primaryLight', textColor: 'primaryDark' },
     ghost: { bg: 'transparent', textColor: 'primary' },
     danger: { bg: 'error', textColor: 'textInverse' },
     outline: { bg: 'transparent', textColor: 'primary', borderColor: 'primary' },
@@ -54,10 +56,13 @@ export function Button({
       disabled={disabled || loading}
       activeScale={0.97}
       accessibilityRole="button"
-      accessibilityLabel={loading ? 'Loading...' : title}
+      accessibilityLabel={loading ? 'Loading...' : accessibilityLabel ?? title}
+      accessibilityState={{ disabled: disabled || loading }}
+      // Touchable fades whatever is disabled; the greyed colours below already say it and stay readable
+      style={{ opacity: 1 }}
     >
       <Box
-        backgroundColor={bg}
+        backgroundColor={disabled && variant !== 'ghost' ? 'disabledBackground' : bg}
         borderRadius="l"
         height={height}
         paddingHorizontal={paddingH}
@@ -65,9 +70,8 @@ export function Button({
         alignItems="center"
         justifyContent="center"
         borderWidth={variant === 'outline' || variant === 'ghost' ? 1 : 0}
-        borderColor={borderColor || (variant === 'ghost' ? 'border' : undefined)}
+        borderColor={disabled ? 'border' : borderColor || (variant === 'ghost' ? 'border' : undefined)}
         width={fullWidth ? '100%' : undefined}
-        opacity={disabled ? 0.5 : 1}
         style={
           variant === 'primary' && !disabled
             ? {
@@ -81,7 +85,7 @@ export function Button({
         }
       >
         {icon && <Box marginRight="s">{icon}</Box>}
-        <Text variant={textVariant} color={textColor}>
+        <Text variant={textVariant} color={disabled ? 'textMuted' : textColor}>
           {loading ? 'Loading...' : title}
         </Text>
       </Box>

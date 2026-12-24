@@ -36,7 +36,7 @@ function ConsentCheckbox({
           justifyContent="center"
           marginTop="xs"
         >
-          {checked && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+          {checked && <CheckIcon size={14} color={theme.colors.textInverse} weight="bold" />}
         </Box>
       </Touchable>
       <Box flex={1}>{children}</Box>
@@ -115,7 +115,7 @@ export function RegisterScreen() {
 
         {/* Info / Success banner */}
         {infoMessage && (
-          <Box backgroundColor="secondary" borderRadius="m" padding="m" marginBottom="m">
+          <Box backgroundColor="success" borderRadius="m" padding="m" marginBottom="m">
             <Text variant="bodySmall" color="textInverse">
               {infoMessage}
             </Text>

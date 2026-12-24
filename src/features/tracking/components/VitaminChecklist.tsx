@@ -8,18 +8,19 @@ import {
   CaretRightIcon,
   CheckIcon,
   PencilSimpleIcon,
-  PillIcon,
   TrashIcon,
 } from 'phosphor-react-native';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { getAllVitamins, useTrackingStore, type VitaminItem } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { reminderService } from '@/features/notifications/services/reminderService';
 import { useAuthStore } from '@/stores/authStore';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { TYPE_SCALE } from '@/theme/typography';
 
 export function VitaminChecklist() {
@@ -108,20 +109,11 @@ export function VitaminChecklist() {
       variant="elevated"
       marginBottom="m"
       padding="m"
-      style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}
+      style={{ borderRadius: 24 }}
     >
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="m">
         <Box flexDirection="row" alignItems="center">
-          <Box
-            width={36}
-            height={36}
-            borderRadius="full"
-            backgroundColor="secondaryLight"
-            alignItems="center"
-            justifyContent="center"
-          >
-            <PillIcon size={18} color={theme.colors.secondary} weight="fill" />
-          </Box>
+          <FeatureIcon feature="vitamins" />
           <Text variant="h3" marginLeft="s">Daily Vitamins</Text>
         </Box>
         <Text variant="caption" color="textMuted">
@@ -153,8 +145,8 @@ export function VitaminChecklist() {
                 borderWidth={1}
                 style={{
                   borderRadius: 14,
-                  borderColor: isTaken ? theme.colors.accent : theme.colors.border,
-                  backgroundColor: isTaken ? theme.colors.accentLight : theme.colors.surfaceFrosted,
+                  borderColor: isTaken ? theme.colors[FEATURES.vitamins.color] : theme.colors.border,
+                  backgroundColor: isTaken ? theme.colors[FEATURES.vitamins.soft] : theme.colors.surfaceFrosted,
                   overflow: 'hidden',
                 }}
               >
@@ -192,12 +184,12 @@ export function VitaminChecklist() {
                         <Box
                           width={46}
                           flex={1}
-                          backgroundColor="secondaryLight"
+                          backgroundColor="primaryLight"
                           alignItems="center"
                           justifyContent="center"
                           style={{ borderRadius: 14 }}
                         >
-                          <PencilSimpleIcon size={18} color={theme.colors.secondary} weight="bold" />
+                          <PencilSimpleIcon size={18} color={theme.colors.primary} weight="bold" />
                         </Box>
                       </Touchable>
                       <Touchable
@@ -210,12 +202,12 @@ export function VitaminChecklist() {
                         <Box
                           width={46}
                           flex={1}
-                          backgroundColor="coralLight"
+                          backgroundColor="errorSoft"
                           alignItems="center"
                           justifyContent="center"
                           style={{ borderRadius: 14 }}
                         >
-                          <TrashIcon size={18} color={theme.colors.coral} weight="bold" />
+                          <TrashIcon size={18} color={theme.colors.error} weight="bold" />
                         </Box>
                       </Touchable>
                     </Box>
@@ -234,7 +226,7 @@ export function VitaminChecklist() {
                       paddingHorizontal="m"
                       style={{
                         // Opaque: the swipe actions sit behind this row and show through a translucent fill
-                        backgroundColor: isTaken ? theme.colors.accentLight : '#FFFFFF',
+                        backgroundColor: isTaken ? theme.colors[FEATURES.vitamins.soft] : theme.colors.surfaceElevated,
                       }}
                     >
                       <Box
@@ -246,11 +238,11 @@ export function VitaminChecklist() {
                         justifyContent="center"
                         marginRight="m"
                         style={{
-                          borderColor: isTaken ? theme.colors.accent : theme.colors.textMuted,
-                          backgroundColor: isTaken ? theme.colors.accent : 'transparent',
+                          borderColor: isTaken ? theme.colors[FEATURES.vitamins.color] : theme.colors.textMuted,
+                          backgroundColor: isTaken ? theme.colors[FEATURES.vitamins.color] : theme.colors.transparent,
                         }}
                       >
-                        {isTaken && <CheckIcon size={16} color="white" weight="bold" />}
+                        {isTaken && <CheckIcon size={16} color={theme.colors.textInverse} weight="bold" />}
                       </Box>
                       <Text
                         variant="body"
@@ -279,17 +271,17 @@ export function VitaminChecklist() {
           alignItems="center"
           padding="m"
           borderRadius="m"
-          backgroundColor="secondaryLight"
+          backgroundColor="primaryLight"
           marginBottom="m"
         >
-          <BellIcon size={19} color={theme.colors.secondary} weight="fill" />
+          <BellIcon size={19} color={theme.colors.primary} weight="fill" />
           <Box flex={1} marginLeft="s">
             <Text variant="label" color="textPrimary">Vitamin notifications</Text>
             <Text variant="caption" color="textSecondary" marginTop="xs">
               Set reminder times and quiet hours
             </Text>
           </Box>
-          <CaretRightIcon size={17} color={theme.colors.secondary} weight="bold" />
+          <CaretRightIcon size={17} color={theme.colors.primary} weight="bold" />
         </Box>
       </Touchable>
 
@@ -347,7 +339,7 @@ export function VitaminChecklist() {
         <Box flex={1} backgroundColor="overlay" justifyContent="center" alignItems="center" padding="m">
           <Card
             variant="elevated"
-            style={{ width: '100%', maxWidth: 360, borderRadius: 24, padding: 20, backgroundColor: '#FFFFFF' }}
+            style={{ width: '100%', maxWidth: 360, borderRadius: 24, padding: 20 }}
           >
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
               <Text variant="h3">Edit Vitamin</Text>

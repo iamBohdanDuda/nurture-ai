@@ -10,9 +10,7 @@ import {
   CheckIcon,
   ClockIcon,
   CrownIcon,
-  DropIcon,
   NotePencilIcon,
-  PillIcon,
   SparkleIcon,
   TrashIcon,
 } from 'phosphor-react-native';
@@ -20,6 +18,8 @@ import { Screen } from '@/components/layout/Screen';
 import { ModalHeader } from '@/components/layout/ModalHeader';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
+import { FEATURES } from '@/theme/features';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -327,6 +327,7 @@ function ToggleRow({
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
+  const theme = useTheme<Theme>();
   return (
     <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingVertical="s">
       <Text variant="bodySmall" color="textPrimary" flex={1} marginRight="m">
@@ -335,8 +336,8 @@ function ToggleRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: '#E06D8C', false: '#EAE2D5' }}
-        thumbColor="#FFFFFF"
+        trackColor={{ true: theme.colors.primary, false: theme.colors.switchTrackOff }}
+        thumbColor={theme.colors.white}
         accessibilityLabel={label}
       />
     </Box>
@@ -377,8 +378,8 @@ function ReminderRow({
         <Switch
           value={reminder.is_active}
           onValueChange={onToggle}
-          trackColor={{ true: '#E06D8C', false: '#EAE2D5' }}
-          thumbColor="#FFFFFF"
+          trackColor={{ true: theme.colors.primary, false: theme.colors.switchTrackOff }}
+          thumbColor={theme.colors.white}
           accessibilityLabel={`Enable ${reminder.title}`}
         />
       </Box>
@@ -396,8 +397,8 @@ function ReminderRow({
             accessibilityRole="button"
             accessibilityLabel={`Save ${reminder.title} time`}
           >
-            <Box backgroundColor="secondaryLight" borderRadius="m" padding="m">
-              <CheckIcon size={18} color={theme.colors.secondary} weight="bold" />
+            <Box backgroundColor="successSoft" borderRadius="m" padding="m">
+              <CheckIcon size={18} color={theme.colors.success} weight="bold" />
             </Box>
           </Touchable>
           <Touchable
@@ -406,8 +407,8 @@ function ReminderRow({
             accessibilityRole="button"
             accessibilityLabel={`Delete ${reminder.title}`}
           >
-            <Box backgroundColor="coralLight" borderRadius="m" padding="m">
-              <TrashIcon size={18} color={theme.colors.coral} />
+            <Box backgroundColor="errorSoft" borderRadius="m" padding="m">
+              <TrashIcon size={18} color={theme.colors.error} />
             </Box>
           </Touchable>
         </Box>
@@ -716,14 +717,14 @@ export default function RemindersScreen() {
                 <Card
                   variant="elevated"
                   marginBottom="m"
-                  style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}
+                  style={{ borderRadius: 20 }}
                 >
                   <Box flexDirection="row" alignItems="center" marginBottom="s">
                     <Box
                       width={36}
                       height={36}
                       borderRadius="full"
-                      backgroundColor="peachLight"
+                      backgroundColor="primaryLight"
                       alignItems="center"
                       justifyContent="center"
                       marginRight="s"
@@ -748,7 +749,7 @@ export default function RemindersScreen() {
                 </Card>
               )}
 
-              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20 }}>
                 <Text variant="h3" marginBottom="xs">Your Notification Rhythm</Text>
                 <Text variant="caption" color="textMuted" marginBottom="s">
                   Choose what you’d like to hear about and when you’d like some quiet. Everything stays on this device.
@@ -794,20 +795,10 @@ export default function RemindersScreen() {
                 </Box>
               </Card>
 
-              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20 }}>
                 <Box flexDirection="row" alignItems="center" marginBottom="s">
-                  <Box
-                    width={34}
-                    height={34}
-                    borderRadius="full"
-                    backgroundColor="secondaryLight"
-                    alignItems="center"
-                    justifyContent="center"
-                    marginRight="s"
-                  >
-                    <PillIcon size={18} color={theme.colors.secondary} weight="fill" />
-                  </Box>
-                  <Box flex={1}>
+                  <FeatureIcon feature="vitamins" />
+                  <Box flex={1} marginLeft="s">
                     <Text variant="h3">Pill & Vitamin Reminders</Text>
                     <Text variant="caption" color="textMuted">
                       One reminder per supplement, with days of the week.
@@ -830,12 +821,12 @@ export default function RemindersScreen() {
                           paddingVertical="xs"
                           borderRadius="full"
                           borderWidth={1}
-                          borderColor={selected ? 'secondary' : 'border'}
-                          backgroundColor={selected ? 'secondaryLight' : 'warmSurfaceSoft'}
+                          borderColor={selected ? FEATURES.vitamins.color : 'border'}
+                          backgroundColor={selected ? FEATURES.vitamins.soft : 'warmSurfaceSoft'}
                         >
                           <Text
                             variant="caption"
-                            color={selected ? 'secondary' : 'textSecondary'}
+                            color={selected ? 'textPrimary' : 'textSecondary'}
                             weight={selected ? 'bold' : 'medium'}
                           >
                             {option.label}
@@ -868,7 +859,7 @@ export default function RemindersScreen() {
                           borderRadius="full"
                           alignItems="center"
                           justifyContent="center"
-                          backgroundColor={selected ? 'secondary' : 'warmSurfaceSoft'}
+                          backgroundColor={selected ? FEATURES.vitamins.color : 'warmSurfaceSoft'}
                           borderWidth={1}
                           borderColor="border"
                         >
@@ -905,20 +896,10 @@ export default function RemindersScreen() {
                 ))}
               </Card>
 
-              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20 }}>
                 <Box flexDirection="row" alignItems="center" marginBottom="s">
-                  <Box
-                    width={34}
-                    height={34}
-                    borderRadius="full"
-                    backgroundColor="mintLight"
-                    alignItems="center"
-                    justifyContent="center"
-                    marginRight="s"
-                  >
-                    <DropIcon size={18} color={theme.colors.info} weight="fill" />
-                  </Box>
-                  <Box flex={1}>
+                  <FeatureIcon feature="water" />
+                  <Box flex={1} marginLeft="s">
                     <Text variant="h3">Hydration Nudges</Text>
                     <Text variant="caption" color="textMuted">
                       Repeats until your quiet hours start.
@@ -941,12 +922,12 @@ export default function RemindersScreen() {
                           paddingVertical="xs"
                           borderRadius="full"
                           borderWidth={1}
-                          borderColor={selected ? 'info' : 'border'}
-                          backgroundColor={selected ? 'mintLight' : 'warmSurfaceSoft'}
+                          borderColor={selected ? FEATURES.water.color : 'border'}
+                          backgroundColor={selected ? FEATURES.water.soft : 'warmSurfaceSoft'}
                         >
                           <Text
                             variant="caption"
-                            color={selected ? 'info' : 'textSecondary'}
+                            color={selected ? 'textPrimary' : 'textSecondary'}
                             weight={selected ? 'bold' : 'medium'}
                           >
                             Every {minutes} min
@@ -977,18 +958,18 @@ export default function RemindersScreen() {
                 ))}
               </Card>
 
-              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+              <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20 }}>
                 <Box flexDirection="row" alignItems="center" marginBottom="m">
                   <Box
                     width={34}
                     height={34}
                     borderRadius="full"
-                    backgroundColor="accentLight"
+                    backgroundColor="primaryLight"
                     alignItems="center"
                     justifyContent="center"
                     marginRight="s"
                   >
-                    <SparkleIcon size={18} color={theme.colors.accent} weight="fill" />
+                    <SparkleIcon size={18} color={theme.colors.primary} weight="fill" />
                   </Box>
                   <Box flex={1}>
                     <Text variant="h3">Smart Insights</Text>
@@ -1055,18 +1036,18 @@ export default function RemindersScreen() {
                 )}
               </Card>
 
-              <Card variant="elevated" marginBottom="l" style={{ borderRadius: 20, backgroundColor: '#FFFFFF' }}>
+              <Card variant="elevated" marginBottom="l" style={{ borderRadius: 20 }}>
                 <Box flexDirection="row" alignItems="center" marginBottom="s">
                   <Box
                     width={34}
                     height={34}
                     borderRadius="full"
-                    backgroundColor="goldLight"
+                    backgroundColor="premiumSoft"
                     alignItems="center"
                     justifyContent="center"
                     marginRight="s"
                   >
-                    <CrownIcon size={18} color={theme.colors.gold} weight="fill" />
+                    <CrownIcon size={18} color={theme.colors.premium} weight="fill" />
                   </Box>
                   <Box flex={1}>
                     <Text variant="h3">Weekly AI Review</Text>

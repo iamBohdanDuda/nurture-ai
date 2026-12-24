@@ -10,12 +10,14 @@ import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ModalHeader } from '@/components/layout/ModalHeader';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
-import { GradientButton } from '@/components/ui/GradientComponents';
+import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { formatLogTimestamp } from '@/utils/date';
 import { FREE_PHOTO_LIMIT } from '@/core/constants';
 import { type MealLog } from '@/types/database';
@@ -208,36 +210,15 @@ export function MealScanner() {
       marginBottom="l"
       style={{ borderRadius: 20, overflow: 'hidden' }}
     >
-      {/* Subtle lavender gradient */}
       <LinearGradient
-        colors={[theme.colors.surfaceElevated, theme.colors.accentLight]}
+        colors={[theme.colors.surfaceElevated, theme.colors[FEATURES.nutrition.soft]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20 }}
       />
 
       <Box flexDirection="row" alignItems="center" marginBottom="s">
-        <Box
-          width={36}
-          height={36}
-          borderRadius="full"
-          alignItems="center"
-          justifyContent="center"
-          style={{ overflow: 'hidden' }}
-        >
-          <LinearGradient
-            colors={['#B794F4', '#9F7AEA']}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <CameraIcon size={18} color="#FFFFFF" weight="fill" />
-          </LinearGradient>
-        </Box>
+        <FeatureIcon feature="nutrition" />
         <Text variant="h3" marginLeft="s">Meal Scanner</Text>
       </Box>
       <Text variant="bodySmall" color="textSecondary" marginBottom={isPremium ? 'm' : 'xs'}>
@@ -254,51 +235,32 @@ export function MealScanner() {
       )}
 
       <Box marginBottom="m">
-        <Text variant="statValue" color="accent">
+        <Text variant="statValue" color={FEATURES.nutrition.color}>
           {todayCalories}
         </Text>
         <Text variant="overline">
           KCAL LOGGED TODAY
         </Text>
         <Box flexDirection="row" gap="s" marginTop="m">
-          <Touchable
-            onPress={pickImage}
-            activeScale={0.95}
-            disabled={isAnalyzing}
-            accessibilityRole="button"
-            accessibilityLabel="Choose meal photo"
-            style={{ flex: 1 }}
-          >
-            <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
-              <GradientButton preset="coral" height={48} borderRadius={16}>
-                <Box flexDirection="row" alignItems="center">
-                  <ImagesIcon size={20} color="#FFFFFF" weight="fill" />
-                  <Text variant="buttonSmall" color="textInverse" marginLeft="s">
-                    Gallery
-                  </Text>
-                </Box>
-              </GradientButton>
-            </Box>
-          </Touchable>
-          <Touchable
-            onPress={openCamera}
-            activeScale={0.95}
-            disabled={isAnalyzing}
-            accessibilityRole="button"
-            accessibilityLabel="Open meal camera"
-            style={{ flex: 1 }}
-          >
-            <Box style={{ overflow: 'hidden', borderRadius: 16 }}>
-              <GradientButton preset="lavender" height={48} borderRadius={16}>
-                <Box flexDirection="row" alignItems="center">
-                  <CameraIcon size={20} color="#FFFFFF" weight="fill" />
-                  <Text variant="buttonSmall" color="textInverse" marginLeft="s">
-                    {isAnalyzing ? "Scanning..." : "Scan Meal"}
-                  </Text>
-                </Box>
-              </GradientButton>
-            </Box>
-          </Touchable>
+          <Box flex={1}>
+            <Button
+              title="Gallery"
+              icon={<ImagesIcon size={20} color={isAnalyzing ? theme.colors.textMuted : theme.colors.primaryDark} weight="fill" />}
+              onPress={pickImage}
+              disabled={isAnalyzing}
+              variant="secondary"
+              accessibilityLabel="Choose meal photo"
+            />
+          </Box>
+          <Box flex={1}>
+            <Button
+              title={isAnalyzing ? 'Scanning...' : 'Scan Meal'}
+              icon={<CameraIcon size={20} color={isAnalyzing ? theme.colors.textMuted : theme.colors.textInverse} weight="fill" />}
+              onPress={openCamera}
+              disabled={isAnalyzing}
+              accessibilityLabel="Open meal camera"
+            />
+          </Box>
         </Box>
       </Box>
 
@@ -319,7 +281,7 @@ export function MealScanner() {
             {mealLogs.slice(0, 3).map((meal) => (
               <Box
                 key={meal.id}
-                backgroundColor="peachSubtle"
+                backgroundColor="warmSurfaceSoft"
                 borderRadius="m"
                 padding="m"
                 style={{ borderRadius: 14 }}
@@ -332,13 +294,13 @@ export function MealScanner() {
                       </Text>
                     </Box>
                     <Box
-                      backgroundColor="secondaryLight"
+                      backgroundColor={FEATURES.nutrition.soft}
                       borderRadius="full"
                       paddingHorizontal="s"
                       paddingVertical="xs"
                       marginLeft="s"
                     >
-                      <Text variant="caption" color="secondary" weight="semibold">
+                      <Text variant="caption" color="textPrimary" weight="semibold">
                         {meal.calories} kcal{hasGdm && meal.carbs_g != null ? ` · ${Math.round(meal.carbs_g)}g C` : ''}
                       </Text>
                     </Box>
@@ -444,7 +406,7 @@ export function MealScanner() {
                   borderWidth={1}
                   borderColor="border"
                   style={{
-                    shadowColor: '#000',
+                    shadowColor: theme.colors.shadow,
                     shadowOpacity: 0.03,
                     shadowOffset: { width: 0, height: 2 },
                     shadowRadius: 6,
@@ -473,14 +435,14 @@ export function MealScanner() {
                   </Box>
 
                   <Box
-                    backgroundColor="secondaryLight"
+                    backgroundColor={FEATURES.nutrition.soft}
                     alignSelf="flex-start"
                     borderRadius="full"
                     paddingHorizontal="s"
                     paddingVertical="xs"
                     marginBottom="s"
                   >
-                    <Text variant="caption" color="secondary" weight="bold">
+                    <Text variant="caption" color="textPrimary" weight="bold">
                       {meal.calories} kcal
                     </Text>
                   </Box>
@@ -502,9 +464,9 @@ export function MealScanner() {
 
                   {(meal.protein_g !== undefined && meal.protein_g !== null) && (
                     <Box flexDirection="row" gap="m" borderTopWidth={1} borderColor="border" paddingTop="s">
-                      <Text variant="caption" color="primary" weight="semibold">Protein: {meal.protein_g}g</Text>
-                      <Text variant="caption" color="accent" weight="semibold">Carbs: {meal.carbs_g}g</Text>
-                      <Text variant="caption" color="gold" weight="semibold">Fat: {meal.fat_g}g</Text>
+                      <Text variant="caption" color="textSecondary" weight="semibold">Protein: {meal.protein_g}g</Text>
+                      <Text variant="caption" color="textSecondary" weight="semibold">Carbs: {meal.carbs_g}g</Text>
+                      <Text variant="caption" color="textSecondary" weight="semibold">Fat: {meal.fat_g}g</Text>
                     </Box>
                   )}
                 </Box>

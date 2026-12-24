@@ -137,7 +137,7 @@ export default function PregnancyCardScreen() {
         padding="l"
         marginBottom="l"
         style={{
-          backgroundColor: '#C84E70',
+          backgroundColor: theme.colors.primaryDark,
           shadowColor: theme.colors.shadow,
           shadowOffset: { width: 0, height: 8 },
           shadowOpacity: 0.2,
@@ -148,13 +148,13 @@ export default function PregnancyCardScreen() {
         {/* Pass Top Banner */}
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
           <Box flexDirection="row" alignItems="center">
-            <SparkleIcon size={18} color="#FEF3D1" weight="fill" style={{ marginRight: 6 }} />
+            <SparkleIcon size={18} color={theme.colors.premiumSoft} weight="fill" style={{ marginRight: 6 }} />
             <Text variant="overline" color="white" weight="bold">
               NURTURE WELLNESS CARD
             </Text>
           </Box>
           <Box
-            backgroundColor="secondary"
+            backgroundColor="onPrimaryOverlay"
             borderRadius="full"
             paddingHorizontal="m"
             paddingVertical="xs"
@@ -192,7 +192,7 @@ export default function PregnancyCardScreen() {
             <Text variant="h2" color="white" weight="bold">
               {user?.first_name?.trim() || 'Pregnancy Pass'}
             </Text>
-            <Text variant="bodySmall" style={{ color: '#FFE6EC' }}>
+            <Text variant="bodySmall" color="onPrimaryMuted">
               {user?.email ?? ''}
             </Text>
           </Box>
@@ -233,7 +233,7 @@ export default function PregnancyCardScreen() {
 
             <Box flex={1} alignItems="flex-end">
               <Text variant="overline">{isWaitingMode ? 'STATUS' : 'DAYS REMAINING'}</Text>
-              <Text variant="bodySmall" weight="bold" color={isWaitingMode ? 'accent' : 'secondary'}>
+              <Text variant="bodySmall" weight="bold" color="primaryDark">
                 {statusValue}
               </Text>
             </Box>
@@ -253,13 +253,13 @@ export default function PregnancyCardScreen() {
                 flexDirection="row"
                 alignItems="center"
                 gap="xs"
-                backgroundColor="accentLight"
+                backgroundColor="primaryLight"
                 paddingHorizontal="s"
                 paddingVertical="xs"
                 borderRadius="full"
               >
-                <LockIcon size={11} color={theme.colors.accent} weight="fill" />
-                <Text variant="micro" weight="bold" color="accent">
+                <LockIcon size={11} color={theme.colors.primary} weight="fill" />
+                <Text variant="micro" weight="bold" color="primaryDark">
                   OB-LOCK
                 </Text>
               </Box>
@@ -276,7 +276,7 @@ export default function PregnancyCardScreen() {
             alignItems="center"
             justifyContent="center"
             style={{
-              shadowColor: '#000',
+              shadowColor: theme.colors.shadow,
               shadowOpacity: 0.12,
               shadowOffset: { width: 0, height: 3 },
               shadowRadius: 8,
@@ -286,28 +286,26 @@ export default function PregnancyCardScreen() {
             <QRCode
               value={passIdSlug}
               size={96}
-              color="#C84E70"
-              backgroundColor="#FFFFFF"
+              color={theme.colors.primaryDark}
+              backgroundColor={theme.colors.white}
             />
           </Box>
           <Text
             variant="overline"
             weight="bold"
-            style={{
-              color: '#FFFFFF',
-              marginTop: 10,
-            }}
+            color="textInverse"
+            style={{ marginTop: 10 }}
           >
             PASS ID: {passIdSlug}
           </Text>
-          <Text variant="micro" weight="regular" style={{ color: '#FFE6EC', marginTop: 2 }}>
+          <Text variant="micro" weight="regular" color="onPrimaryMuted" style={{ marginTop: 2 }}>
             Personal pregnancy summary card (not a medical record)
           </Text>
         </Box>
       </Box>
 
       {/* Additional Health Details Card */}
-      <Card variant="elevated" marginBottom="l" padding="m" style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}>
+      <Card variant="elevated" marginBottom="l" padding="m" style={{ borderRadius: 24 }}>
         <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
           <Box flexDirection="row" alignItems="center">
             <FirstAidIcon size={18} color={theme.colors.primary} weight="fill" />

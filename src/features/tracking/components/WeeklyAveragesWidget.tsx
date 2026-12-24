@@ -1,13 +1,12 @@
 import React from 'react';
 import { format } from 'date-fns';
 import { useTheme } from '@shopify/restyle';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ChartBarIcon, DropIcon, ForkKnifeIcon, HandIcon, PersonIcon } from 'phosphor-react-native';
+import { ChartBarIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
-import { GradientBadge } from '@/components/ui/GradientComponents';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { formatWeight } from '@/utils/weight';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 
 export function WeeklyAveragesWidget() {
   const theme = useTheme<Theme>();
@@ -75,10 +74,10 @@ export function WeeklyAveragesWidget() {
   const averages = calculateAverages();
 
   const metrics = [
-    { label: 'Avg Water', value: averages.avgWater, unit: 'ml/day', icon: DropIcon, color: theme.colors.info },
-    { label: 'Avg Calories', value: averages.avgCal, unit: 'kcal/day', icon: ForkKnifeIcon, color: theme.colors.secondary },
-    { label: 'Weight Today', value: averages.avgWeight, unit: '', icon: PersonIcon, color: theme.colors.accent },
-    { label: 'Avg Kicks', value: averages.avgKicks, unit: '/ session', icon: HandIcon, color: theme.colors.primary },
+    { label: 'Avg Water', value: averages.avgWater, unit: 'ml/day', feature: FEATURES.water },
+    { label: 'Avg Calories', value: averages.avgCal, unit: 'kcal/day', feature: FEATURES.nutrition },
+    { label: 'Weight Today', value: averages.avgWeight, unit: '', feature: FEATURES.weight },
+    { label: 'Avg Kicks', value: averages.avgKicks, unit: '/ session', feature: FEATURES.kicks },
   ];
 
   return (
@@ -86,7 +85,7 @@ export function WeeklyAveragesWidget() {
       variant="elevated"
       marginBottom="m"
       padding="m"
-      style={{ borderRadius: 24, backgroundColor: '#FFFFFF' }}
+      style={{ borderRadius: 24 }}
     >
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="m">
         <Box flexDirection="row" alignItems="center">
@@ -129,7 +128,7 @@ export function WeeklyAveragesWidget() {
             style={{ borderRadius: 16 }}
           >
             <Box flexDirection="row" alignItems="center" marginBottom="xs">
-              <metric.icon size={15} color={metric.color} />
+              <metric.feature.icon size={15} color={theme.colors[metric.feature.color]} weight="fill" />
               <Text variant="micro" weight="regular" color="textMuted" marginLeft="xs">
                 {metric.label}
               </Text>

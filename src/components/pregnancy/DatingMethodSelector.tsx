@@ -415,8 +415,8 @@ export function DatingMethodSelector({ value, onChange }: DatingMethodSelectorPr
               <Switch
                 value={value.obLockEnabled}
                 onValueChange={(checked) => onChange({ ...value, obLockEnabled: checked })}
-                trackColor={{ true: theme.colors.primary, false: theme.colors.border }}
-                thumbColor="#FFFFFF"
+                trackColor={{ true: theme.colors.primary, false: theme.colors.switchTrackOff }}
+                thumbColor={theme.colors.white}
                 accessibilityLabel="Lock doctor-confirmed due date"
               />
             </Box>
@@ -441,23 +441,23 @@ export function DatingMethodSelector({ value, onChange }: DatingMethodSelectorPr
       {/* Live Preview Summary */}
       {resolved && resolvedDueDate && resolvedGa && (
         <Box
-          backgroundColor={resolved.ob_lock_enabled ? 'accentLight' : 'warmSurfaceSoft'}
+          backgroundColor={resolved.ob_lock_enabled ? 'primaryLight' : 'warmSurfaceSoft'}
           borderRadius="l"
           padding="m"
           borderWidth={1}
-          borderColor={resolved.ob_lock_enabled ? 'accent' : 'border'}
+          borderColor={resolved.ob_lock_enabled ? 'primary' : 'border'}
         >
           <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="xs">
             <Box flexDirection="row" alignItems="center" gap="xs">
               {resolved.ob_lock_enabled ? (
-                <LockIcon size={15} color={theme.colors.accent} weight="fill" />
+                <LockIcon size={15} color={theme.colors.primary} weight="fill" />
               ) : (
                 <LockOpenIcon size={15} color={theme.colors.textMuted} />
               )}
               <Text
                 variant="overline"
                 weight="bold"
-                color={resolved.ob_lock_enabled ? 'accent' : 'textSecondary'}
+                color={resolved.ob_lock_enabled ? 'primaryDark' : 'textSecondary'}
               >
                 {resolved.ob_lock_enabled ? 'OB-LOCK ACTIVE' : 'ESTIMATED FROM LMP'}
               </Text>

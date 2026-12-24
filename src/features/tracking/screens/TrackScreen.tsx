@@ -139,7 +139,7 @@ export function TrackScreen() {
                   alignItems="center"
                   justifyContent="center"
                 >
-                  <FileTextIcon size={19} color={theme.colors.accent} weight="fill" />
+                  <FileTextIcon size={19} color={theme.colors.primary} weight="fill" />
                 </Box>
               </Touchable>
               <Touchable

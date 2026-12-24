@@ -44,9 +44,8 @@ export function WaitingModeCard({
       padding="m"
       style={{
         borderRadius: 24,
-        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: isExtended ? theme.colors.coral : theme.colors.accent,
+        borderColor: isExtended ? theme.colors.warning : theme.colors.primary,
       }}
     >
       {/* Header Row */}
@@ -55,20 +54,20 @@ export function WaitingModeCard({
           flexDirection="row"
           alignItems="center"
           gap="xs"
-          backgroundColor={isExtended ? 'peachSubtle' : 'accentLight'}
+          backgroundColor={isExtended ? 'warningSoft' : 'primaryLight'}
           paddingHorizontal="s"
           paddingVertical="xs"
           borderRadius="full"
         >
           <ClockIcon
             size={14}
-            color={isExtended ? theme.colors.coral : theme.colors.accent}
+            color={isExtended ? theme.colors.warning : theme.colors.primary}
             weight="fill"
           />
           <Text
             variant="overline"
             weight="bold"
-            color={isExtended ? 'coral' : 'accent'}
+            color={isExtended ? 'warning' : 'primaryDark'}
           >
             {isExtended
               ? `WEEK ${gestationalLabel} · CHECK IN`
@@ -99,12 +98,12 @@ export function WaitingModeCard({
           flexDirection="row"
           alignItems="center"
           gap="s"
-          backgroundColor="secondaryLight"
+          backgroundColor="successSoft"
           borderRadius="l"
           padding="m"
           marginBottom="s"
         >
-          <CheckCircleIcon size={20} color={theme.colors.secondary} weight="fill" />
+          <CheckCircleIcon size={20} color={theme.colors.success} weight="fill" />
           <Text variant="caption" color="textPrimary" weight="semibold" style={{ flex: 1 }}>
             Noted — we are right here waiting with you. Your timeline and tracking logs stay active.
           </Text>
@@ -123,16 +122,16 @@ export function WaitingModeCard({
             alignItems="center"
             justifyContent="center"
             gap="xs"
-            backgroundColor="accentLight"
+            backgroundColor="primaryLight"
             borderWidth={1}
-            borderColor="accent"
+            borderColor="primary"
             borderRadius="l"
             paddingVertical="s"
             paddingHorizontal="m"
             opacity={isSaving ? 0.6 : 1}
           >
-            <HandHeartIcon size={18} color={theme.colors.accent} weight="fill" />
-            <Text variant="buttonSmall" color="accent">
+            <HandHeartIcon size={18} color={theme.colors.primary} weight="fill" />
+            <Text variant="buttonSmall" color="primaryDark">
               {isSaving ? 'Saving...' : "No, baby hasn't arrived yet"}
             </Text>
           </Box>
@@ -172,20 +171,20 @@ export function WaitingModeCard({
           {LABOR_SIGNS_GUIDE.map((item) => (
             <Box
               key={item.id}
-              backgroundColor={item.urgent ? 'peachSubtle' : 'mainBackground'}
+              backgroundColor={item.urgent ? 'errorSoft' : 'mainBackground'}
               borderRadius="m"
               padding="m"
               borderWidth={1}
-              borderColor={item.urgent ? 'coral' : 'border'}
+              borderColor={item.urgent ? 'error' : 'border'}
             >
               <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="xs">
                 {item.urgent && (
-                  <WarningCircleIcon size={16} color={theme.colors.coral} weight="fill" />
+                  <WarningCircleIcon size={16} color={theme.colors.error} weight="fill" />
                 )}
                 <Text
                   variant="bodySmall"
                   weight="semibold"
-                  color={item.urgent ? 'coral' : 'textPrimary'}
+                  color={item.urgent ? 'error' : 'textPrimary'}
                 >
                   {item.title}
                 </Text>

@@ -11,7 +11,7 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import appTheme, { type Theme, GRADIENTS } from '@/theme/theme';
 
 interface FeatureItem {
   icon: Icon;
@@ -118,7 +118,7 @@ export default function PaywallScreen() {
     <View style={styles.container}>
       {/* Background Gradient */}
       <LinearGradient
-        colors={['#FFF5F7', '#FFFDF9', '#FFFFFF']}
+        colors={GRADIENTS.headerSubtle}
         style={StyleSheet.absoluteFill}
       />
 
@@ -148,11 +148,11 @@ export default function PaywallScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.logoBadge}
           >
-            <SparkleIcon size={24} color="#FFFFFF" weight="fill" />
+            <SparkleIcon size={24} color={theme.colors.textInverse} weight="fill" />
           </LinearGradient>
 
           <Box
-            backgroundColor="secondaryLight"
+            backgroundColor="primaryLight"
             borderRadius="full"
             paddingHorizontal="m"
             paddingVertical="xs"
@@ -161,7 +161,7 @@ export default function PaywallScreen() {
           >
             <Text
               variant="overline"
-              color="secondary"
+              color="primaryDark"
               weight="bold"
             >
               NURTURE+ WELLNESS PASS
@@ -267,14 +267,14 @@ export default function PaywallScreen() {
                       </Text>
                       {savePercent > 0 && (
                         <Box
-                          backgroundColor="peachSubtle"
+                          backgroundColor="warmSurfaceSoft"
                           borderRadius="full"
                           paddingHorizontal="s"
                           paddingVertical="xs"
                         >
                           <Text
                             variant="micro"
-                            color="coral"
+                            color="success"
                             weight="bold"
                           >
                             SAVE {savePercent}%
@@ -389,13 +389,13 @@ export default function PaywallScreen() {
           paddingVertical="m"
         >
           <Box flexDirection="row" alignItems="center">
-            <ShieldCheckIcon size={16} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
+            <ShieldCheckIcon size={16} color={theme.colors.success} weight="fill" style={{ marginRight: 6 }} />
             <Text variant="micro" color="textSecondary" weight="semibold">
               Informational Guide
             </Text>
           </Box>
           <Box flexDirection="row" alignItems="center">
-            <LockIcon size={14} color={theme.colors.secondary} weight="fill" style={{ marginRight: 6 }} />
+            <LockIcon size={14} color={theme.colors.success} weight="fill" style={{ marginRight: 6 }} />
             <Text variant="micro" color="textSecondary" weight="semibold">
               Private & Encrypted
             </Text>
@@ -436,7 +436,7 @@ export default function PaywallScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF5F7',
+    backgroundColor: appTheme.colors.mainBackground,
   },
   logoBadge: {
     width: 56,
@@ -444,29 +444,28 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#ED64A6',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.25,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 14,
     elevation: 4,
   },
   featureCard: {
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.04,
     shadowOffset: { width: 0, height: 3 },
     shadowRadius: 10,
     elevation: 2,
   },
   planCard: {
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.03,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
     elevation: 1,
   },
   selectedPlanCard: {
-    backgroundColor: '#FFFDFE',
-    shadowColor: '#C84E70',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: 10,

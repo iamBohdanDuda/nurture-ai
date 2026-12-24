@@ -133,7 +133,7 @@ export function ChatInputBar({
                 end={{ x: 1, y: 1 }}
                 style={styles.sendButton}
               >
-                <ArrowUpIcon size={20} color="#FFFFFF" weight="bold" />
+                <ArrowUpIcon size={20} color={theme.colors.textInverse} weight="bold" />
               </LinearGradient>
             ) : (
               <View

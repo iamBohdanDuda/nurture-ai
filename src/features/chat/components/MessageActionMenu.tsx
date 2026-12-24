@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { type Icon } from 'phosphor-react-native';
 import { type IMessage } from 'react-native-gifted-chat';
-import { type Theme } from '@/theme/theme';
+import appTheme, { type Theme } from '@/theme/theme';
 import { Text } from '@/theme/restyleComponents';
 import { MarkdownMessage } from './MarkdownMessage';
 
@@ -126,7 +126,7 @@ export function MessageActionMenu({ target, actions, onClose }: MessageActionMen
 
 const styles = StyleSheet.create({
   dim: {
-    backgroundColor: 'rgba(38, 31, 28, 0.12)',
+    backgroundColor: appTheme.colors.overlaySubtle,
   },
   column: {
     position: 'absolute',

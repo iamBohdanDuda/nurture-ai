@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { renderWithProviders } from '../../test/testUtils';
+import { appSourceFiles, findLineViolations, relativePath } from '../../test/sourceFiles';
 import { Text } from './restyleComponents';
 import {
   FONT_FAMILIES,
@@ -12,58 +13,6 @@ import {
   tabBarLabelStyle,
   textVariants,
 } from './typography';
-
-interface DirEntry {
-  name: string;
-  isDirectory: () => boolean;
-}
-
-const fs = require('fs') as {
-  readdirSync: (dir: string, options: { withFileTypes: true }) => DirEntry[];
-  readFileSync: (file: string, encoding: 'utf8') => string;
-};
-
-const path = require('path') as {
-  resolve: (...segments: string[]) => string;
-  join: (...segments: string[]) => string;
-  relative: (from: string, to: string) => string;
-  sep: string;
-};
-
-const REPO_ROOT = path.resolve(process.cwd());
-const SOURCE_DIRS = ['app', 'src'];
-const THEME_DIR = path.join(REPO_ROOT, 'src', 'theme');
-
-function collectSourceFiles(dir: string): string[] {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  const files: string[] = [];
-
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...collectSourceFiles(fullPath));
-    } else if (
-      /\.(ts|tsx)$/.test(entry.name) &&
-      !entry.name.includes('.test.') &&
-      !fullPath.startsWith(THEME_DIR + path.sep)
-    ) {
-      files.push(fullPath);
-    }
-  }
-
-  return files;
-}
-
-function findLineViolations(files: string[], predicate: (line: string) => boolean): string[] {
-  return files.flatMap((file) =>
-    fs
-      .readFileSync(file, 'utf8')
-      .split('\n')
-      .map((line: string, idx: number) => ({ line, idx: idx + 1 }))
-      .filter(({ line }) => predicate(line))
-      .map(({ idx, line }) => `${path.relative(REPO_ROOT, file)}:${idx}: ${line.trim()}`)
-  );
-}
 
 describe('typography tokens', () => {
   it('enforces Inter as the sole font family across all loaded weights and styles', () => {
@@ -128,7 +77,7 @@ describe('Text wrapper', () => {
 });
 
 describe('codebase typography guardrails', () => {
-  const files = SOURCE_DIRS.flatMap((dir) => collectSourceFiles(path.join(REPO_ROOT, dir)));
+  const files = appSourceFiles();
 
   it('forbids fontWeight outside src/theme', () => {
     expect(findLineViolations(files, (line) => /\bfontWeight\b/.test(line))).toEqual([]);
@@ -150,7 +99,7 @@ describe('codebase typography guardrails', () => {
     // MarkdownMessage uses raw RNText for nested inline markdown spans styled with TYPE_SCALE/FONT_FAMILIES.
     const allowedRelativePaths = new Set(['src/features/chat/components/MarkdownMessage.tsx']);
     const checkedFiles = files.filter(
-      (file) => !allowedRelativePaths.has(path.relative(REPO_ROOT, file))
+      (file) => !allowedRelativePaths.has(relativePath(file))
     );
     expect(
       findLineViolations(

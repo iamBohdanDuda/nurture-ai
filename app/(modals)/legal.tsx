@@ -43,11 +43,11 @@ export default function LegalDocumentScreen() {
           : ScalesIcon;
   const docIconColor =
     activeDoc === 'privacy'
-      ? theme.colors.secondary
+      ? theme.colors.success
       : activeDoc === 'disclaimer'
         ? theme.colors.warning
         : activeDoc === 'licenses'
-          ? theme.colors.accent
+          ? theme.colors.primary
           : theme.colors.primary;
 
   return (

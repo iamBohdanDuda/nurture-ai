@@ -16,6 +16,9 @@ import {
 } from './glucose';
 import { classifyBloodPressure } from './bloodPressure';
 import { formatWeight, type WeightUnit } from './weight';
+import theme from '@/theme/theme';
+
+const { colors } = theme;
 
 export interface DoctorReportSections {
   glucose: boolean;
@@ -468,21 +471,21 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
 <head>
   <meta charset="utf-8" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: #2D2A26; margin: 24px; font-size: 12px; line-height: 1.45; }
-    h1 { font-size: 20px; margin: 0 0 4px; color: #C84E70; }
-    h2 { font-size: 14px; margin: 20px 0 6px; border-bottom: 1px solid #E5DDD3; padding-bottom: 4px; }
-    .meta { background: #FAF6F1; border: 1px solid #E5DDD3; border-radius: 8px; padding: 12px; margin: 12px 0 18px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: ${colors.textPrimary}; margin: 24px; font-size: 12px; line-height: 1.45; }
+    h1 { font-size: 20px; margin: 0 0 4px; color: ${colors.primary}; }
+    h2 { font-size: 14px; margin: 20px 0 6px; border-bottom: 1px solid ${colors.border}; padding-bottom: 4px; }
+    .meta { background: ${colors.mainBackground}; border: 1px solid ${colors.border}; border-radius: 8px; padding: 12px; margin: 12px 0 18px; }
     .meta p { margin: 2px 0; }
-    .stats { margin: 4px 0 8px; color: #5C534A; }
+    .stats { margin: 4px 0 8px; color: ${colors.textSecondary}; }
     table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-    th, td { border: 1px solid #E5DDD3; padding: 6px 8px; text-align: left; }
-    th { background: #F5EFE8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #5C534A; }
-    footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #E5DDD3; font-size: 10px; color: #756B62; }
+    th, td { border: 1px solid ${colors.border}; padding: 6px 8px; text-align: left; }
+    th { background: ${colors.warmSurfaceSoft}; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: ${colors.textSecondary}; }
+    footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid ${colors.border}; font-size: 10px; color: ${colors.textMuted}; }
   </style>
 </head>
 <body>
   <h1>NurtureAI Appointment Summary</h1>
-  <p style="margin:0;color:#756B62;">Generated ${escapeHtml(format(now, 'MMM d, yyyy · HH:mm'))} · Last ${input.rangeDays} days</p>
+  <p style="margin:0;color:${colors.textMuted};">Generated ${escapeHtml(format(now, 'MMM d, yyyy · HH:mm'))} · Last ${input.rangeDays} days</p>
   <div class="meta">
     <p><strong>Name:</strong> ${escapeHtml(input.patientName)}</p>
     <p><strong>Gestational Age:</strong> Week ${escapeHtml(input.gestationalLabel)} · <strong>Due Date:</strong> ${escapeHtml(input.dueDateLabel)} (${escapeHtml(input.datingLabel)})</p>

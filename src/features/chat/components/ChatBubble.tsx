@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Bubble, Time, type BubbleProps, type IMessage } from 'react-native-gifted-chat';
 import { useTheme } from '@shopify/restyle';
 import { Text } from '@/theme/restyleComponents';
-import { type Theme } from '@/theme/theme';
+import appTheme, { type Theme } from '@/theme/theme';
 import { FlagIcon, SparkleIcon, WrenchIcon } from 'phosphor-react-native';
 import { MarkdownMessage } from './MarkdownMessage';
 import { MessageSuggestions } from './MessageSuggestions';
@@ -56,8 +56,8 @@ export function ChatBubble({
           style={[
             styles.hintPill,
             isMemoryHint && {
-              backgroundColor: theme.colors.primaryLight || '#FED7E2',
-              borderColor: 'rgba(213, 63, 140, 0.2)',
+              backgroundColor: theme.colors.primaryLight,
+              borderColor: theme.colors.border,
               borderWidth: 1,
             },
           ]}
@@ -65,7 +65,7 @@ export function ChatBubble({
           {isMemoryHint ? (
             <SparkleIcon
               size={11}
-              color={theme.colors.primaryDark || '#D53F8C'}
+              color={theme.colors.primaryDark}
               weight="fill"
               style={{ marginRight: 4 }}
             />
@@ -79,7 +79,7 @@ export function ChatBubble({
           <Text
             variant="micro"
             weight="semibold"
-            style={{ color: isMemoryHint ? (theme.colors.primaryDark || '#D53F8C') : theme.colors.textMuted }}
+            style={{ color: isMemoryHint ? theme.colors.primaryDark : theme.colors.textMuted }}
           >
             {toolHint}
           </Text>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
+    backgroundColor: appTheme.colors.tintSubtle,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,

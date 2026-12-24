@@ -20,7 +20,6 @@ import {
   buildDatingPayload,
 } from '@/components/pregnancy/DatingMethodSelector';
 import { Touchable } from '@/components/primitives/Touchable';
-import { GradientButton } from '@/components/ui/GradientComponents';
 import { useOnboardingStore } from '@/stores/onboardingStore';
 import { useAuthStore } from '@/stores/authStore';
 import { authService } from '@/features/auth/services/authService';
@@ -42,28 +41,6 @@ import {
   HeartIcon,
   IdentificationCardIcon,
 } from 'phosphor-react-native';
-
-const DIET_COLORS = [
-  { bg: '#F0FFF4', border: '#9AE6B4' }, // mint
-  { bg: '#FFF5F7', border: '#FBB6CE' }, // pink
-  { bg: '#FAF5FF', border: '#D6BCFA' }, // lavender
-  { bg: '#E0F7FA', border: '#80DEEA' }, // teal
-  { bg: '#FFF8E1', border: '#FFD54F' }, // gold
-  { bg: '#FFF0ED', border: '#FFC4B4' }, // coral
-  { bg: '#FFECD2', border: '#FFD8A8' }, // peach
-  { bg: '#EBF8FF', border: '#90CDF4' }, // sky
-  { bg: '#F0FFF4', border: '#68D391' }, // green
-];
-
-const HEALTH_COLORS = [
-  { bg: '#FFF5F7', border: '#FBB6CE' },
-  { bg: '#FFF8E1', border: '#FFD54F' },
-  { bg: '#EBF8FF', border: '#90CDF4' },
-  { bg: '#FAF5FF', border: '#D6BCFA' },
-  { bg: '#FFECD2', border: '#FFD8A8' },
-  { bg: '#E0F7FA', border: '#80DEEA' },
-  { bg: '#F0FFF4', border: '#9AE6B4' },
-];
 
 export function OnboardingScreen() {
   const theme = useTheme<Theme>();
@@ -366,13 +343,13 @@ export function OnboardingScreen() {
                       paddingHorizontal="m"
                       paddingVertical="s"
                       borderWidth={selected ? 2 : 1}
-                      backgroundColor={selected ? 'accentLight' : 'surfaceElevated'}
-                      borderColor={selected ? 'accent' : 'border'}
+                      backgroundColor={selected ? 'primaryLight' : 'surfaceElevated'}
+                      borderColor={selected ? 'primary' : 'border'}
                     >
                       <Text
                         variant="caption"
                         weight={selected ? 'bold' : 'regular'}
-                        color={selected ? 'accent' : 'textPrimary'}
+                        color={selected ? 'primaryDark' : 'textPrimary'}
                       >
                         {opt.label}
                       </Text>
@@ -444,9 +421,8 @@ export function OnboardingScreen() {
           Select all that apply. This helps our AI give better nutrition advice.
         </Text>
         <Box flexDirection="row" flexWrap="wrap" gap="s">
-          {DIETARY_PREFERENCES.map((pref, index) => {
+          {DIETARY_PREFERENCES.map((pref) => {
             const selected = data.dietaryPreferences.includes(pref);
-            const colorPair = DIET_COLORS[index % DIET_COLORS.length];
             return (
               <Touchable
                 key={pref}
@@ -461,20 +437,16 @@ export function OnboardingScreen() {
                   borderRadius="full"
                   paddingHorizontal="m"
                   paddingVertical="s"
-                  borderWidth={selected ? 2 : 1}
-                  style={{
-                    backgroundColor: selected ? colorPair.border : colorPair.bg,
-                    borderColor: colorPair.border,
-                  }}
+                  borderWidth={1}
+                  backgroundColor={selected ? 'primary' : 'surfaceElevated'}
+                  borderColor={selected ? 'primary' : 'border'}
                 >
                   <Box flexDirection="row" alignItems="center" gap="xs">
-                    {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+                    {selected && <CheckIcon size={14} color={theme.colors.textInverse} weight="bold" />}
                     <Text
                       variant="bodySmall"
                       weight={selected ? 'semibold' : 'regular'}
-                      style={{
-                        color: selected ? '#FFFFFF' : theme.colors.textPrimary,
-                      }}
+                      color={selected ? 'textInverse' : 'textPrimary'}
                     >
                       {pref}
                     </Text>
@@ -500,9 +472,8 @@ export function OnboardingScreen() {
           This helps us provide safer recommendations.
         </Text>
         <Box flexDirection="row" flexWrap="wrap" gap="s">
-          {HEALTH_CONDITIONS.map((condition, index) => {
+          {HEALTH_CONDITIONS.map((condition) => {
             const selected = data.healthConditions.includes(condition);
-            const colorPair = HEALTH_COLORS[index % HEALTH_COLORS.length];
             return (
               <Touchable
                 key={condition}
@@ -522,20 +493,16 @@ export function OnboardingScreen() {
                   borderRadius="full"
                   paddingHorizontal="m"
                   paddingVertical="s"
-                  borderWidth={selected ? 2 : 1}
-                  style={{
-                    backgroundColor: selected ? colorPair.border : colorPair.bg,
-                    borderColor: colorPair.border,
-                  }}
+                  borderWidth={1}
+                  backgroundColor={selected ? 'primary' : 'surfaceElevated'}
+                  borderColor={selected ? 'primary' : 'border'}
                 >
                   <Box flexDirection="row" alignItems="center" gap="xs">
-                    {selected && <CheckIcon size={14} color="#FFFFFF" weight="bold" />}
+                    {selected && <CheckIcon size={14} color={theme.colors.textInverse} weight="bold" />}
                     <Text
                       variant="bodySmall"
                       weight={selected ? 'semibold' : 'regular'}
-                      style={{
-                        color: selected ? '#FFFFFF' : theme.colors.textPrimary,
-                      }}
+                      color={selected ? 'textInverse' : 'textPrimary'}
                     >
                       {condition}
                     </Text>
@@ -749,24 +716,12 @@ export function OnboardingScreen() {
           </Box>
         )}
         <Box flex={1} style={{ minWidth: 0 }}>
-          <Touchable
+          <Button
+            title={isLastStep ? "Let's Go!" : 'Continue'}
             onPress={isLastStep ? handleComplete : handleNext}
             disabled={!canProceed}
-            activeScale={0.97}
-            width="100%"
-            style={{ width: '100%' }}
-          >
-            <Box
-              width="100%"
-              style={{ overflow: 'hidden', borderRadius: 16, opacity: canProceed ? 1 : 0.5 }}
-            >
-              <GradientButton preset="primary" height={56} borderRadius={16}>
-                <Text variant="button" color="textInverse" numberOfLines={1}>
-                  {isLastStep ? "Let's Go!" : 'Continue'}
-                </Text>
-              </GradientButton>
-            </Box>
-          </Touchable>
+            size="lg"
+          />
         </Box>
       </Box>
     </Screen>

@@ -316,7 +316,7 @@ export function ChatScreen() {
                     width={7}
                     height={7}
                     borderRadius="full"
-                    backgroundColor={isStreaming ? 'warning' : 'secondary'}
+                    backgroundColor={isStreaming ? 'warning' : 'success'}
                     marginRight="xs"
                     flexShrink={0}
                   />
@@ -613,12 +613,12 @@ export function ChatScreen() {
                 flexDirection="row" 
                 alignItems="center" 
                 padding="m" 
-                backgroundColor="accentLight" 
+                backgroundColor="primaryLight" 
                 borderRadius="m"
                 marginBottom="m"
               >
-                <PlusIcon size={24} color={theme.colors.accent} weight="bold" />
-                <Text variant="body" color="accent" marginLeft="s" weight="semibold">
+                <PlusIcon size={24} color={theme.colors.primary} weight="bold" />
+                <Text variant="body" color="primaryDark" marginLeft="s" weight="semibold">
                   Start New Chat
                 </Text>
               </Box>
@@ -631,12 +631,12 @@ export function ChatScreen() {
                     width={56}
                     height={56}
                     borderRadius="full"
-                    backgroundColor="accentLight"
+                    backgroundColor="primaryLight"
                     alignItems="center"
                     justifyContent="center"
                     marginBottom="m"
                   >
-                    <ChatsCircleIcon size={28} color={theme.colors.accent} />
+                    <ChatsCircleIcon size={28} color={theme.colors.primary} />
                   </Box>
                   <Text variant="body" weight="semibold" color="textPrimary" textAlign="center">
                     No Previous Chats Yet

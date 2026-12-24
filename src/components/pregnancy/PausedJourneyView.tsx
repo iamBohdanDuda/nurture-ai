@@ -27,7 +27,6 @@ export function PausedJourneyView({ onOpenSettings }: PausedJourneyViewProps) {
         padding="l"
         style={{
           borderRadius: 24,
-          backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: theme.colors.border,
         }}
@@ -78,7 +77,6 @@ export function PausedJourneyView({ onOpenSettings }: PausedJourneyViewProps) {
         padding="m"
         style={{
           borderRadius: 20,
-          backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: theme.colors.border,
         }}

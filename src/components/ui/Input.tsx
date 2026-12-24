@@ -119,7 +119,7 @@ export function Input({
       </Animated.View>
 
       {error && (
-        <Text variant="caption" color="errorDark" marginTop="xs">
+        <Text variant="caption" color="error" marginTop="xs">
           {error}
         </Text>
       )}

@@ -6,12 +6,12 @@ import {
   BellRingingIcon,
   ClockIcon,
   SlidersHorizontalIcon,
-  TestTubeIcon,
   TrashIcon,
   XCircleIcon,
 } from 'phosphor-react-native';
 import { Box, Card, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
@@ -35,6 +35,7 @@ import {
 import { formatLogTimestamp } from '@/utils/date';
 import { type GlucoseContext, type GlucoseLog, type GlucoseUnit } from '@/types/database';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { inputTextStyle } from '@/theme/typography';
 
 function formatCountdown(msRemaining: number): string {
@@ -245,7 +246,7 @@ export function GlucoseLogger() {
   return (
     <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, overflow: 'hidden' }}>
       <LinearGradient
-        colors={[theme.colors.surfaceElevated, theme.colors.mintLight]}
+        colors={[theme.colors.surfaceElevated, theme.colors[FEATURES.glucose.soft]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20 }}
@@ -253,16 +254,7 @@ export function GlucoseLogger() {
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
         <Box flexDirection="row" alignItems="center" flex={1}>
-          <Box
-            width={36}
-            height={36}
-            borderRadius="full"
-            backgroundColor="info"
-            alignItems="center"
-            justifyContent="center"
-          >
-            <TestTubeIcon size={18} color="#FFFFFF" weight="fill" />
-          </Box>
+          <FeatureIcon feature="glucose" />
           <Box marginLeft="s" flex={1}>
             <Text variant="h3">Glucose Diary</Text>
             <Text variant="caption" color="textSecondary">
@@ -306,8 +298,8 @@ export function GlucoseLogger() {
                   paddingVertical="xs"
                   borderRadius="full"
                   borderWidth={1}
-                  backgroundColor={selected ? 'info' : 'surfaceFrosted'}
-                  borderColor={selected ? 'info' : 'border'}
+                  backgroundColor={selected ? FEATURES.glucose.color : 'surfaceFrosted'}
+                  borderColor={selected ? FEATURES.glucose.color : 'border'}
                 >
                   <Text variant="micro" weight="bold" color={selected ? 'textInverse' : 'textSecondary'}>
                     {option}
@@ -325,13 +317,13 @@ export function GlucoseLogger() {
         borderRadius="l"
         padding="m"
         borderWidth={1}
-        borderColor={activePostMealTimer ? 'info' : 'border'}
+        borderColor={activePostMealTimer ? FEATURES.glucose.color : 'border'}
         marginBottom="m"
       >
         {activePostMealTimer ? (
           <Box flexDirection="row" alignItems="center" justifyContent="space-between">
             <Box flexDirection="row" alignItems="center" gap="s" flex={1}>
-              <BellRingingIcon size={20} color={theme.colors.info} weight="fill" />
+              <BellRingingIcon size={20} color={theme.colors[FEATURES.glucose.color]} weight="fill" />
               <Box flex={1}>
                 <Text variant="bodySmall" weight="bold" color="textPrimary">
                   {timerMsLeft > 0
@@ -352,7 +344,7 @@ export function GlucoseLogger() {
         ) : (
           <Box gap="s">
             <Box flexDirection="row" alignItems="center" gap="xs">
-              <ClockIcon size={15} color={theme.colors.info} weight="bold" />
+              <ClockIcon size={15} color={theme.colors[FEATURES.glucose.color]} weight="bold" />
               <Text variant="caption" weight="semibold" color="textPrimary">
                 Start post-meal reminder timer
               </Text>
@@ -383,8 +375,8 @@ export function GlucoseLogger() {
                 paddingVertical="xs"
                 borderRadius="full"
                 borderWidth={1}
-                backgroundColor={selected ? 'info' : 'surfaceFrosted'}
-                borderColor={selected ? 'info' : 'border'}
+                backgroundColor={selected ? FEATURES.glucose.color : 'surfaceFrosted'}
+                borderColor={selected ? FEATURES.glucose.color : 'border'}
               >
                 <Text variant="caption" weight={selected ? 'bold' : 'regular'} color={selected ? 'textInverse' : 'textPrimary'}>
                   {opt.shortLabel}
@@ -419,10 +411,10 @@ export function GlucoseLogger() {
                     paddingVertical="xs"
                     borderRadius="full"
                     borderWidth={1}
-                    backgroundColor={selected ? 'accentLight' : 'surfaceFrosted'}
-                    borderColor={selected ? 'accent' : 'border'}
+                    backgroundColor={selected ? FEATURES.glucose.soft : 'surfaceFrosted'}
+                    borderColor={selected ? FEATURES.glucose.color : 'border'}
                   >
-                    <Text variant="micro" weight={selected ? 'bold' : 'regular'} color={selected ? 'accent' : 'textPrimary'}>
+                    <Text variant="micro" weight={selected ? 'bold' : 'regular'} color="textPrimary">
                       {meal.meal_name}
                     </Text>
                   </Box>
@@ -500,7 +492,7 @@ export function GlucoseLogger() {
           {glucoseLogs.slice(0, 6).map((row) => {
             const cls = classifyGlucoseReading(Number(row.value_mgdl), row.measurement_context, targets);
             const badgeColor =
-              cls === 'above_reference' ? theme.colors.error : cls === 'below_reference' ? theme.colors.warning : theme.colors.secondary;
+              cls === 'above_reference' ? theme.colors.error : cls === 'below_reference' ? theme.colors.warning : theme.colors.success;
             const badgeLabel =
               cls === 'above_reference' ? 'Above ref' : cls === 'below_reference' ? 'Below ref' : 'In ref';
             const mealName = row.meal_log_id ? mealMap.get(row.meal_log_id) : undefined;
@@ -551,7 +543,7 @@ export function GlucoseLogger() {
       {/* Targets modal */}
       <Modal visible={showTargetsModal} transparent animationType="fade" onRequestClose={() => setShowTargetsModal(false)}>
         <Box flex={1} backgroundColor="overlay" justifyContent="center" alignItems="center" padding="m">
-          <Card variant="elevated" style={{ width: '100%', maxWidth: 360, borderRadius: 24, padding: 20, backgroundColor: '#FFFFFF' }}>
+          <Card variant="elevated" style={{ width: '100%', maxWidth: 360, borderRadius: 24, padding: 20 }}>
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="s">
               <Text variant="h3">Clinician Targets ({unit})</Text>
               <CloseButton onPress={() => setShowTargetsModal(false)} accessibilityLabel="Close glucose targets" />

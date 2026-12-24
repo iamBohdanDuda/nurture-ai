@@ -3,13 +3,15 @@ import { TextInput, Keyboard, Alert } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CheckCircleIcon, PersonIcon } from 'phosphor-react-native';
+import { CheckCircleIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { inputTextStyle, TYPE_SCALE } from '@/theme/typography';
 import {
   calculateBmi,
@@ -151,34 +153,14 @@ export function WeightLogger() {
       style={{ borderRadius: 20, overflow: 'hidden' }}
     >
       <LinearGradient
-        colors={[theme.colors.surfaceElevated, theme.colors.coralLight]}
+        colors={[theme.colors.surfaceElevated, theme.colors[FEATURES.weight.soft]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20 }}
       />
 
       <Box flexDirection="row" alignItems="center" marginBottom="s">
-        <Box
-          width={36}
-          height={36}
-          borderRadius="full"
-          alignItems="center"
-          justifyContent="center"
-          style={{ overflow: 'hidden' }}
-        >
-          <LinearGradient
-            colors={GRADIENTS.coral}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <PersonIcon size={18} color="#FFFFFF" weight="fill" />
-          </LinearGradient>
-        </Box>
+        <FeatureIcon feature="weight" />
         <Box marginLeft="s" flex={1}>
           <Text variant="h3">Weight Log</Text>
           <Text variant="caption" color="textSecondary">
@@ -234,14 +216,14 @@ export function WeightLogger() {
           flexDirection="row"
           alignItems="center"
           marginTop="s"
-          backgroundColor="secondaryLight"
+          backgroundColor="successSoft"
           borderRadius="full"
           paddingHorizontal="m"
           paddingVertical="xs"
           alignSelf="flex-start"
         >
-          <CheckCircleIcon size={16} color={theme.colors.secondary} weight="fill" />
-          <Text variant="caption" color="secondary" weight="semibold" marginLeft="xs">
+          <CheckCircleIcon size={16} color={theme.colors.success} weight="fill" />
+          <Text variant="caption" color="success" weight="semibold" marginLeft="xs">
             Logged today: {formatWeight(todayWeight, weightUnit)}
           </Text>
         </Box>
@@ -263,7 +245,7 @@ export function WeightLogger() {
               {chartData.showGain ? `WEIGHT GAIN (${weightUnit.toUpperCase()})` : `WEIGHT TREND (${weightUnit.toUpperCase()})`}
             </Text>
             {targetRange && (
-              <Text variant="micro" color="secondary">
+              <Text variant="micro" color="success">
                 {formatWeight(targetRange.minKg, weightUnit)}–{formatWeight(targetRange.maxKg, weightUnit)}
               </Text>
             )}
@@ -279,13 +261,13 @@ export function WeightLogger() {
               strokeWidth={1}
             />
             {chartData.bandPolygon ? (
-              <Polygon points={chartData.bandPolygon} fill="#48BB78" fillOpacity={0.18} />
+              <Polygon points={chartData.bandPolygon} fill={theme.colors.success} fillOpacity={0.18} />
             ) : null}
             {chartData.linePath ? (
-              <Path d={chartData.linePath} fill="none" stroke={theme.colors.coral} strokeWidth={2.5} />
+              <Path d={chartData.linePath} fill="none" stroke={theme.colors[FEATURES.weight.color]} strokeWidth={2.5} />
             ) : null}
             {chartData.dots.map((dot) => (
-              <Circle key={dot.id} cx={dot.cx} cy={dot.cy} r={3.5} fill={theme.colors.coral} />
+              <Circle key={dot.id} cx={dot.cx} cy={dot.cy} r={3.5} fill={theme.colors[FEATURES.weight.color]} />
             ))}
             <SvgText x={2} y={chartData.padT + 8} fill={theme.colors.textMuted} fontSize={TYPE_SCALE.micro.fontSize}>
               {Number(fromKg(chartData.maxYRaw, weightUnit).toFixed(0))}

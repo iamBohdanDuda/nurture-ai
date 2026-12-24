@@ -3,9 +3,10 @@ import { Alert, Keyboard, TextInput } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { HeartbeatIcon, TrashIcon, WarningCircleIcon } from 'phosphor-react-native';
+import { TrashIcon, WarningCircleIcon } from 'phosphor-react-native';
 import { Box, Card, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -21,6 +22,7 @@ import {
 import { formatLogTimestamp } from '@/utils/date';
 import { type BloodPressureLog, type BloodPressurePosition } from '@/types/database';
 import { type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { inputTextStyle, TYPE_SCALE } from '@/theme/typography';
 
 export function BloodPressureLogger() {
@@ -163,23 +165,14 @@ export function BloodPressureLogger() {
   return (
     <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20, overflow: 'hidden' }}>
       <LinearGradient
-        colors={[theme.colors.surfaceElevated, theme.colors.peachSubtle]}
+        colors={[theme.colors.surfaceElevated, theme.colors[FEATURES.bp.soft]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20 }}
       />
 
       <Box flexDirection="row" alignItems="center" marginBottom="s">
-        <Box
-          width={36}
-          height={36}
-          borderRadius="full"
-          backgroundColor="coral"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <HeartbeatIcon size={18} color="#FFFFFF" weight="fill" />
-        </Box>
+        <FeatureIcon feature="bp" />
         <Box marginLeft="s" flex={1}>
           <Text variant="h3">Blood Pressure Log</Text>
           <Text variant="caption" color="textSecondary">
@@ -264,8 +257,8 @@ export function BloodPressureLogger() {
                 paddingVertical="xs"
                 borderRadius="full"
                 borderWidth={1}
-                backgroundColor={selected ? 'coral' : 'surfaceFrosted'}
-                borderColor={selected ? 'coral' : 'border'}
+                backgroundColor={selected ? FEATURES.bp.color : 'surfaceFrosted'}
+                borderColor={selected ? FEATURES.bp.color : 'border'}
               >
                 <Text variant="micro" weight={selected ? 'bold' : 'regular'} color={selected ? 'textInverse' : 'textSecondary'}>
                   {opt.label}
@@ -290,10 +283,10 @@ export function BloodPressureLogger() {
                 paddingVertical="xs"
                 borderRadius="full"
                 borderWidth={1}
-                backgroundColor={selected ? 'primaryLight' : 'surfaceFrosted'}
-                borderColor={selected ? 'primary' : 'border'}
+                backgroundColor={selected ? FEATURES.bp.soft : 'surfaceFrosted'}
+                borderColor={selected ? FEATURES.bp.color : 'border'}
               >
-                <Text variant="micro" weight={selected ? 'bold' : 'regular'} color={selected ? 'primaryDark' : 'textSecondary'}>
+                <Text variant="micro" weight={selected ? 'bold' : 'regular'} color={selected ? 'textPrimary' : 'textSecondary'}>
                   {sym}
                 </Text>
               </Box>
@@ -338,12 +331,12 @@ export function BloodPressureLogger() {
               strokeDasharray="4 3"
               strokeWidth={1}
             />
-            <Path d={sparkline.sysPath} fill="none" stroke={theme.colors.coral} strokeWidth={2} />
-            <Path d={sparkline.diaPath} fill="none" stroke={theme.colors.info} strokeWidth={2} />
+            <Path d={sparkline.sysPath} fill="none" stroke={theme.colors[FEATURES.bp.color]} strokeWidth={2} />
+            <Path d={sparkline.diaPath} fill="none" stroke={theme.colors.textMuted} strokeWidth={2} />
             {sparkline.rows.map((pt) => (
               <React.Fragment key={pt.id}>
-                <Circle cx={pt.cx} cy={pt.sy} r={3} fill={theme.colors.coral} />
-                <Circle cx={pt.cx} cy={pt.dy} r={3} fill={theme.colors.info} />
+                <Circle cx={pt.cx} cy={pt.sy} r={3} fill={theme.colors[FEATURES.bp.color]} />
+                <Circle cx={pt.cx} cy={pt.dy} r={3} fill={theme.colors.textMuted} />
               </React.Fragment>
             ))}
             <SvgText x={0} y={sparkline.y140 + 3} fill={theme.colors.textMuted} fontSize={TYPE_SCALE.micro.fontSize}>140</SvgText>
@@ -365,7 +358,7 @@ export function BloodPressureLogger() {
                 ? theme.colors.error
                 : level === 'high_call_provider'
                   ? theme.colors.warning
-                  : theme.colors.secondary;
+                  : theme.colors.success;
             return (
               <Box
                 key={row.id}

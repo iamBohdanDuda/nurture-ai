@@ -20,7 +20,7 @@ interface ProgressRingProps {
   /** Active ring color */
   color: string;
   /** Track (background) color */
-  trackColor?: string;
+  trackColor: string;
   /** Content to render in the center */
   children?: React.ReactNode;
 }
@@ -34,7 +34,7 @@ export function ProgressRing({
   size = 80,
   strokeWidth = 6,
   color,
-  trackColor = '#E5E5E5',
+  trackColor,
   children,
 }: ProgressRingProps) {
   const radius = (size - strokeWidth) / 2;

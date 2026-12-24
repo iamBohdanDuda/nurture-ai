@@ -35,6 +35,6 @@
 
 ## Theme Rules
 - All styling through @shopify/restyle theme tokens
-- No inline hex colors — use semantic color names
+- No inline hex colors. Tracker colours only via `FEATURES`/`<FeatureIcon>`, `primary*` for actions, status tokens for status (`docs/COLORS.md`, enforced by `src/theme/colors.test.ts`)
 - Border radius minimum: 'l' (16px) for cards
 - Font: Inter family from @expo-google-fonts/inter

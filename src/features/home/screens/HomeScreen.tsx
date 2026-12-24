@@ -8,6 +8,7 @@ import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { Input } from '@/components/ui/Input';
 import { WaitingModeCard } from '@/components/pregnancy/WaitingModeCard';
 import { PausedJourneyView } from '@/components/pregnancy/PausedJourneyView';
@@ -26,8 +27,17 @@ import {
   hasHypertensionCondition,
 } from '@/utils/pregnancy';
 import { defaultBabyLabels, formatDate, formatGaDays, formatTrimesterLabel, getDueDateWeekRange, resolveBabyLabels } from '@/utils/date';
-import { BellIcon, CalendarIcon, CameraIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, DropIcon, ForkKnifeIcon, GiftIcon, HandIcon, HeartbeatIcon, InfoIcon, LockIcon, PersonIcon, PillIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon, TestTubeIcon } from 'phosphor-react-native';
+import { BellIcon, CalendarIcon, CaretRightIcon, ChatCircleDotsIcon, CheckIcon, GiftIcon, InfoIcon, LockIcon, PersonIcon, PlantIcon, PlusIcon, RulerIcon, SparkleIcon } from 'phosphor-react-native';
 import { type Theme, GRADIENTS } from '@/theme/theme';
+import { FEATURES, type FeatureId } from '@/theme/features';
+
+interface CareShortcut {
+  /** Omitted for the AI chat, which is not a tracker. */
+  feature?: FeatureId;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}
 
 export function HomeScreen() {
   const theme = useTheme<Theme>();
@@ -279,14 +289,14 @@ export function HomeScreen() {
             style={{
               borderRadius: 28,
               borderWidth: 1,
-              borderColor: 'rgba(239, 231, 220, 0.7)',
-              backgroundColor: '#FFFFFF',
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surfaceElevated,
               overflow: 'hidden',
             }}
           >
             {/* Ambient Background Aura */}
             <LinearGradient
-              colors={[theme.colors.peachSubtle, '#FFFFFF', theme.colors.peachSubtle]}
+              colors={[theme.colors.primaryLight, theme.colors.surfaceElevated, theme.colors.primaryLight]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
@@ -296,7 +306,7 @@ export function HomeScreen() {
               {/* Category Pill */}
               <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="m" flexWrap="wrap" justifyContent="center">
                 <Box
-                  backgroundColor="peachLight"
+                  backgroundColor="primaryLight"
                   paddingHorizontal="m"
                   paddingVertical="xs"
                   borderRadius="full"
@@ -331,13 +341,13 @@ export function HomeScreen() {
                     flexDirection="row"
                     alignItems="center"
                     gap="xs"
-                    backgroundColor="accentLight"
+                    backgroundColor="primaryLight"
                     paddingHorizontal="s"
                     paddingVertical="xs"
                     borderRadius="full"
                   >
-                    <LockIcon size={11} color={theme.colors.accent} weight="fill" />
-                    <Text variant="micro" weight="bold" color="accent">
+                    <LockIcon size={11} color={theme.colors.primary} weight="fill" />
+                    <Text variant="micro" weight="bold" color="primaryDark">
                       OB-LOCKED
                     </Text>
                   </Box>
@@ -356,7 +366,7 @@ export function HomeScreen() {
                   width={140}
                   height={140}
                   borderRadius="full"
-                  backgroundColor="peachLight"
+                  backgroundColor="primaryLight"
                   style={{ opacity: 0.45, position: 'absolute' }}
                 />
 
@@ -379,7 +389,7 @@ export function HomeScreen() {
                   }}
                 >
                   <LinearGradient
-                    colors={[theme.colors.peachSubtle, '#FFFFFF']}
+                    colors={[theme.colors.primaryLight, theme.colors.surfaceElevated]}
                     style={{
                       width: 110,
                       height: 110,
@@ -492,7 +502,7 @@ export function HomeScreen() {
                   <Text variant="caption" weight="semibold" color="primary">
                     {Math.round(progress)}% of your journey
                   </Text>
-                  <Text variant="caption" color={isWaitingMode ? 'accent' : 'textMuted'} weight={isWaitingMode ? 'semibold' : 'regular'}>
+                  <Text variant="caption" color={isWaitingMode ? 'primaryDark' : 'textMuted'} weight={isWaitingMode ? 'semibold' : 'regular'}>
                     {progressStatusText}
                   </Text>
                 </Box>
@@ -506,7 +516,7 @@ export function HomeScreen() {
                   overflow="hidden"
                 >
                   <LinearGradient
-                    colors={GRADIENTS.progress}
+                    colors={GRADIENTS.primary}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={{
@@ -575,29 +585,19 @@ export function HomeScreen() {
                 padding="m"
                 style={{
                   borderRadius: 22,
-                  backgroundColor: '#FFFFFF',
                 }}
               >
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
+                  <FeatureIcon feature="water" size={34} />
                   <Box
-                    width={34}
-                    height={34}
-                    borderRadius="full"
-                    backgroundColor="mintLight"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <DropIcon size={17} color={theme.colors.info} weight="fill" />
-                  </Box>
-                  <Box
-                    backgroundColor="mintLight"
+                    backgroundColor={FEATURES.water.soft}
                     width={24}
                     height={24}
                     borderRadius="full"
                     alignItems="center"
                     justifyContent="center"
                   >
-                    <PlusIcon size={14} color={theme.colors.info} weight="bold" />
+                    <PlusIcon size={14} color={theme.colors[FEATURES.water.color]} weight="bold" />
                   </Box>
                 </Box>
 
@@ -614,7 +614,7 @@ export function HomeScreen() {
                   <Box
                     height={4}
                     borderRadius="full"
-                    backgroundColor="info"
+                    backgroundColor={FEATURES.water.color}
                     style={{ width: `${waterPercent}%` }}
                   />
                 </Box>
@@ -637,22 +637,12 @@ export function HomeScreen() {
                 padding="m"
                 style={{
                   borderRadius: 22,
-                  backgroundColor: '#FFFFFF',
                 }}
               >
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
+                  <FeatureIcon feature="vitamins" size={34} />
                   <Box
-                    width={34}
-                    height={34}
-                    borderRadius="full"
-                    backgroundColor="secondaryLight"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <PillIcon size={17} color={theme.colors.secondary} weight="fill" />
-                  </Box>
-                  <Box
-                    backgroundColor={allVitaminsTaken ? 'secondary' : 'secondaryLight'}
+                    backgroundColor={allVitaminsTaken ? FEATURES.vitamins.color : FEATURES.vitamins.soft}
                     width={24}
                     height={24}
                     borderRadius="full"
@@ -661,7 +651,7 @@ export function HomeScreen() {
                   >
                     <CheckIcon
                       size={15}
-                      color={allVitaminsTaken ? '#FFFFFF' : theme.colors.secondary}
+                      color={allVitaminsTaken ? theme.colors.textInverse : theme.colors[FEATURES.vitamins.color]}
                       weight="bold"
                     />
                   </Box>
@@ -680,7 +670,7 @@ export function HomeScreen() {
                   <Box
                     height={4}
                     borderRadius="full"
-                    backgroundColor="secondary"
+                    backgroundColor={FEATURES.vitamins.color}
                     style={{ width: `${vitaminsPercent}%` }}
                   />
                 </Box>
@@ -698,20 +688,10 @@ export function HomeScreen() {
                 padding="m"
                 style={{
                   borderRadius: 22,
-                  backgroundColor: '#FFFFFF',
                 }}
               >
                 <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
-                  <Box
-                    width={34}
-                    height={34}
-                    borderRadius="full"
-                    backgroundColor="coralLight"
-                    alignItems="center"
-                    justifyContent="center"
-                  >
-                    <ForkKnifeIcon size={17} color={theme.colors.coral} weight="fill" />
-                  </Box>
+                  <FeatureIcon feature="nutrition" size={34} />
                   <CaretRightIcon size={15} color={theme.colors.textMuted} weight="bold" />
                 </Box>
 
@@ -728,7 +708,7 @@ export function HomeScreen() {
                   <Box
                     height={4}
                     borderRadius="full"
-                    backgroundColor="coral"
+                    backgroundColor={FEATURES.nutrition.color}
                     style={{ width: `${Math.min(100, Math.round((todayCalories / calorieGoal) * 100))}%` }}
                   />
                 </Box>
@@ -743,80 +723,61 @@ export function HomeScreen() {
             Care Shortcuts
           </Text>
           <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" rowGap="s" marginBottom="l">
-            {[
+            {([
               {
-                icon: ChatCircleDotsIcon,
                 title: 'Ask NurtureAI',
                 subtitle: 'AI wellness & nutrition info',
                 onPress: () => router.push('/(tabs)/chat'),
-                color: theme.colors.primary,
-                bg: theme.colors.primaryLight,
               },
               {
-                icon: CameraIcon,
+                feature: 'nutrition',
                 title: 'Scan Meal',
                 subtitle: 'Instant safety check',
                 onPress: () => navigateToTrack('meals'),
-                color: theme.colors.secondary,
-                bg: theme.colors.secondaryLight,
               },
               {
-                icon: HandIcon,
+                feature: 'kicks',
                 title: isMultiple ? 'Kick Counter (Per Baby)' : 'Kick Counter',
                 subtitle: isMultiple ? babyLabels.join(', ') : 'Record baby movement',
                 onPress: () => navigateToTrack('kicks'),
-                color: theme.colors.accent,
-                bg: theme.colors.accentLight,
               },
-              ...(showGdmShortcut
-                ? [{
-                    icon: TestTubeIcon,
-                    title: 'Glucose Diary',
-                    subtitle: 'Meals & 1h/2h timer',
-                    onPress: () => navigateToTrack('glucose'),
-                    color: theme.colors.info,
-                    bg: theme.colors.mintLight,
-                  }]
-                : []),
-              ...(showBpShortcut
-                ? [{
-                    icon: HeartbeatIcon,
-                    title: 'Blood Pressure',
-                    subtitle: 'Log BP & symptoms',
-                    onPress: () => navigateToTrack('bp'),
-                    color: theme.colors.coral,
-                    bg: theme.colors.coralLight,
-                  }]
-                : []),
+              showGdmShortcut && {
+                feature: 'glucose',
+                title: 'Glucose Diary',
+                subtitle: 'Meals & 1h/2h timer',
+                onPress: () => navigateToTrack('glucose'),
+              },
+              showBpShortcut && {
+                feature: 'bp',
+                title: 'Blood Pressure',
+                subtitle: 'Log BP & symptoms',
+                onPress: () => navigateToTrack('bp'),
+              },
               {
-                icon: PersonIcon,
+                feature: 'weight',
                 title: 'Weight & Body',
                 subtitle: isMultiple ? 'Multiples weight curve' : 'Log pregnancy metrics',
                 onPress: () => navigateToTrack('weight'),
-                color: theme.colors.coral,
-                bg: theme.colors.coralLight,
               },
-            ].map((action) => (
+            ] satisfies (CareShortcut | false)[]).map((action: CareShortcut | false) => action && (
               <Box key={action.title} width="48.5%">
                 <Touchable onPress={action.onPress} activeScale={0.96}>
-                  <Card
-                    variant="elevated"
-                    padding="m"
-                    style={{
-                      borderRadius: 22,
-                      backgroundColor: '#FFFFFF',
-                    }}
-                  >
-                    <Box
-                      width={42}
-                      height={42}
-                      borderRadius="m"
-                      alignItems="center"
-                      justifyContent="center"
-                      marginBottom="s"
-                      style={{ backgroundColor: action.bg }}
-                    >
-                      <action.icon size={22} color={action.color} weight="fill" />
+                  <Card variant="elevated" padding="m" style={{ borderRadius: 22 }}>
+                    <Box marginBottom="s">
+                      {action.feature ? (
+                        <FeatureIcon feature={action.feature} size={42} />
+                      ) : (
+                        <Box
+                          width={42}
+                          height={42}
+                          borderRadius="full"
+                          backgroundColor="primaryLight"
+                          alignItems="center"
+                          justifyContent="center"
+                        >
+                          <ChatCircleDotsIcon size={21} color={theme.colors.primary} weight="fill" />
+                        </Box>
+                      )}
                     </Box>
                     <Text variant="label">
                       {action.title}
@@ -840,9 +801,8 @@ export function HomeScreen() {
               padding="m"
               style={{
                 borderRadius: 24,
-                backgroundColor: '#FFFFFF',
                 borderWidth: 1,
-                borderColor: 'rgba(239, 231, 220, 0.8)',
+                borderColor: theme.colors.border,
               }}
             >
               <Box flexDirection="row" alignItems="center">
@@ -850,7 +810,7 @@ export function HomeScreen() {
                   width={48}
                   height={48}
                   borderRadius="l"
-                  backgroundColor="peachLight"
+                  backgroundColor="primaryLight"
                   alignItems="center"
                   justifyContent="center"
                   marginRight="m"
@@ -961,7 +921,7 @@ export function HomeScreen() {
         <Box flex={1} backgroundColor="overlay" justifyContent="center" alignItems="center" padding="m">
           <Card
             variant="elevated"
-            style={{ width: '100%', maxWidth: 360, borderRadius: 28, padding: 24, backgroundColor: '#FFFFFF' }}
+            style={{ width: '100%', maxWidth: 360, borderRadius: 28, padding: 24 }}
           >
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
               <Box flexDirection="row" alignItems="center">
@@ -969,7 +929,7 @@ export function HomeScreen() {
                   width={36}
                   height={36}
                   borderRadius="full"
-                  backgroundColor="peachLight"
+                  backgroundColor="primaryLight"
                   alignItems="center"
                   justifyContent="center"
                   marginRight="s"
@@ -1019,7 +979,7 @@ export function HomeScreen() {
                 borderWidth={1}
                 borderColor="border"
               >
-                <Text variant="label" color="coral" marginBottom="xs">
+                <Text variant="label" color="primary" marginBottom="xs">
                   2. Full-Term & Waiting Window (39–42 Weeks)
                 </Text>
                 <Text variant="caption" color="textSecondary">
@@ -1028,7 +988,7 @@ export function HomeScreen() {
               </Box>
 
               {dueDate && effectiveStartDate && (
-                <Box backgroundColor="peachLight" padding="m" borderRadius="l" borderWidth={1} borderColor="border">
+                <Box backgroundColor="primaryLight" padding="m" borderRadius="l" borderWidth={1} borderColor="border">
                   {datingSource === 'ultrasound' && user?.ultrasound_date && user?.ultrasound_ga_days != null && (
                     <>
                       <Text variant="caption" color="textMuted">ULTRASOUND ANCHOR</Text>
@@ -1051,7 +1011,7 @@ export function HomeScreen() {
                   </Text>
 
                   <Text variant="caption" color="textMuted" marginTop="xs">DUE WEEK RANGE</Text>
-                  <Text variant="bodySmall" weight="bold" color="coral">
+                  <Text variant="bodySmall" weight="bold" color="primary">
                     {getDueDateWeekRange(dueDate, { isDueDate: true })}
                   </Text>
                 </Box>

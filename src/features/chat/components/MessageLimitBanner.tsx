@@ -34,7 +34,7 @@ export function MessageLimitBanner({
       exiting={FadeOutUp.duration(200)}
     >
       <Box
-        backgroundColor="warning"
+        backgroundColor="warningSoft"
         borderRadius="m"
         paddingHorizontal="m"
         paddingVertical="s"
@@ -43,7 +43,7 @@ export function MessageLimitBanner({
         flexDirection="row"
         alignItems="center"
       >
-        <WarningCircleIcon size={20} color="#7C5A00" weight="fill" style={{ marginRight: 8 }} />
+        <WarningCircleIcon size={20} color={theme.colors.warning} weight="fill" style={{ marginRight: 8 }} />
         <Box flex={1}>
           <Text variant="bodySmall" color="textPrimary">
             {remaining} message{remaining !== 1 ? 's' : ''} remaining this week

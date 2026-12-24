@@ -7,8 +7,8 @@ import {
   BrainIcon,
   CookieIcon,
   FireIcon,
-  FootprintsIcon,
-  HeartbeatIcon,
+  HandIcon,
+  LightningIcon,
   MoonIcon,
   PersonSimpleIcon,
   SmileyNervousIcon,
@@ -17,32 +17,34 @@ import {
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
-import { type Theme } from '@/theme/theme';
+import { SEVERITY_COLORS, type Theme } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { formatLogTimestamp } from '@/utils/date';
 
 const COMMON_SYMPTOMS = [
-  { name: 'Nausea', icon: SmileyNervousIcon, bg: '#FFF5F7', border: '#FBB6CE' },
-  { name: 'Fatigue', icon: BatteryLowIcon, bg: '#FAF5FF', border: '#D6BCFA' },
-  { name: 'Backache', icon: PersonSimpleIcon, bg: '#FFF8F0', border: '#FFD8A8' },
-  { name: 'Heartburn', icon: FireIcon, bg: '#FFF0ED', border: '#FFC4B4' },
-  { name: 'Headache', icon: BrainIcon, bg: '#EBF8FF', border: '#90CDF4' },
-  { name: 'Cramps', icon: HeartbeatIcon, bg: '#F0FFF4', border: '#9AE6B4' },
-  { name: 'Swelling', icon: FootprintsIcon, bg: '#FFFDF0', border: '#FFECB3' },
-  { name: 'Cravings', icon: CookieIcon, bg: '#FFF8E1', border: '#FFD54F' },
-  { name: 'Mood Swings', icon: SmileyIcon, bg: '#E9D8FD', border: '#B794F4' },
-  { name: 'Insomnia', icon: MoonIcon, bg: '#E0F7FA', border: '#80DEEA' },
+  { name: 'Nausea', icon: SmileyNervousIcon },
+  { name: 'Fatigue', icon: BatteryLowIcon },
+  { name: 'Backache', icon: PersonSimpleIcon },
+  { name: 'Heartburn', icon: FireIcon },
+  { name: 'Headache', icon: BrainIcon },
+  { name: 'Cramps', icon: LightningIcon },
+  { name: 'Swelling', icon: HandIcon },
+  { name: 'Cravings', icon: CookieIcon },
+  { name: 'Mood Swings', icon: SmileyIcon },
+  { name: 'Insomnia', icon: MoonIcon },
 ];
 
 const SEVERITY_LEVELS = [
-  { level: 1, label: 'Mild', color: '#48BB78' },
-  { level: 2, label: 'Moderate', color: '#68D391' },
-  { level: 3, label: 'Medium', color: '#ECC94B' },
-  { level: 4, label: 'High', color: '#ED8936' },
-  { level: 5, label: 'Severe', color: '#E53E3E' },
+  { level: 1, label: 'Mild' },
+  { level: 2, label: 'Moderate' },
+  { level: 3, label: 'Medium' },
+  { level: 4, label: 'High' },
+  { level: 5, label: 'Severe' },
 ];
 
 export function SymptomLogger() {
@@ -83,41 +85,20 @@ export function SymptomLogger() {
       style={{ borderRadius: 20, overflow: 'hidden' }}
     >
       <LinearGradient
-        colors={[theme.colors.surfaceElevated, theme.colors.secondaryLight]}
+        colors={[theme.colors.surfaceElevated, theme.colors[FEATURES.symptoms.soft]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20 }}
       />
 
       <Box flexDirection="row" alignItems="center" marginBottom="s">
-        <Box
-          width={36}
-          height={36}
-          borderRadius="full"
-          alignItems="center"
-          justifyContent="center"
-          style={{ overflow: 'hidden' }}
-        >
-          <LinearGradient
-            colors={['#48BB78', '#38A169']}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <HeartbeatIcon size={18} color="#FFFFFF" />
-          </LinearGradient>
-        </Box>
+        <FeatureIcon feature="symptoms" />
         <Text variant="h3" marginLeft="s">Log Symptoms</Text>
       </Box>
       <Text variant="bodySmall" color="textSecondary" marginBottom="m">
         Select a symptom and log its severity to build your AI health timeline.
       </Text>
 
-      {/* Multi-hue Symptom Pills */}
       <Box flexDirection="row" flexWrap="wrap" gap="s" marginBottom="m">
         {COMMON_SYMPTOMS.map((symp) => {
           const isSelected = activeSymptom === symp.name;
@@ -130,22 +111,18 @@ export function SymptomLogger() {
                 paddingVertical="s"
                 paddingHorizontal="m"
                 borderRadius="full"
-                borderWidth={isSelected ? 2 : 1}
-                style={{
-                  backgroundColor: isSelected ? symp.border : symp.bg,
-                  borderColor: symp.border,
-                }}
+                borderWidth={1}
+                backgroundColor={isSelected ? FEATURES.symptoms.color : 'surfaceElevated'}
+                borderColor={isSelected ? FEATURES.symptoms.color : 'border'}
               >
                 <symp.icon
                   size={16}
-                  color={isSelected ? '#FFFFFF' : theme.colors.textPrimary}
+                  color={isSelected ? theme.colors.textInverse : theme.colors.textPrimary}
                   weight="regular"
                 />
                 <Text
                   variant="label"
-                  style={{
-                    color: isSelected ? '#FFFFFF' : theme.colors.textPrimary,
-                  }}
+                  color={isSelected ? 'textInverse' : 'textPrimary'}
                 >
                   {symp.name}
                 </Text>
@@ -180,21 +157,13 @@ export function SymptomLogger() {
                     paddingVertical="xs"
                     paddingHorizontal="s"
                     borderRadius="m"
-                    style={{
-                      backgroundColor: isChosen ? `${item.color}20` : 'transparent',
-                    }}
+                    backgroundColor={isChosen ? 'warmSurfaceSoft' : 'transparent'}
                   >
                     <Box
                       width={isChosen ? 28 : 20}
                       height={isChosen ? 28 : 20}
                       borderRadius="full"
-                      style={{
-                        backgroundColor: item.color,
-                        shadowColor: isChosen ? item.color : 'transparent',
-                        shadowOpacity: isChosen ? 0.4 : 0,
-                        shadowOffset: { width: 0, height: 2 },
-                        shadowRadius: 6,
-                      }}
+                      style={{ backgroundColor: SEVERITY_COLORS[item.level - 1] }}
                     />
                     <Text
                       variant="caption"
@@ -213,7 +182,6 @@ export function SymptomLogger() {
           <Button
             title={`Log ${activeSymptom} (${selectedSeverity}/5)`}
             onPress={handleSaveSymptom}
-            variant="secondary"
             size="sm"
           />
         </Box>
@@ -232,7 +200,7 @@ export function SymptomLogger() {
                 flexDirection="row"
                 justifyContent="space-between"
                 alignItems="center"
-                backgroundColor="peachSubtle"
+                backgroundColor="warmSurfaceSoft"
                 borderRadius="m"
                 paddingHorizontal="m"
                 paddingVertical="s"
@@ -241,23 +209,14 @@ export function SymptomLogger() {
                   <Text variant="bodySmall" weight="semibold">
                     {log.symptom_name}
                   </Text>
-                  <Box
-                    borderRadius="full"
-                    paddingHorizontal="s"
-                    paddingVertical="xs"
-                    marginLeft="s"
-                    style={{
-                      backgroundColor:
-                        SEVERITY_LEVELS[Math.min(log.severity - 1, 4)]?.color + '20',
-                    }}
-                  >
-                    <Text
-                      variant="caption"
-                      weight="bold"
-                      style={{
-                        color: SEVERITY_LEVELS[Math.min(log.severity - 1, 4)]?.color,
-                      }}
-                    >
+                  <Box flexDirection="row" alignItems="center" gap="xs" marginLeft="s">
+                    <Box
+                      width={10}
+                      height={10}
+                      borderRadius="full"
+                      style={{ backgroundColor: SEVERITY_COLORS[Math.min(log.severity, 5) - 1] }}
+                    />
+                    <Text variant="caption" weight="bold" color="textSecondary">
                       Sev {log.severity}/5
                     </Text>
                   </Box>

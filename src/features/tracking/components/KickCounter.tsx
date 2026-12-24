@@ -2,15 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CheckCircleIcon, ClockIcon, FootprintsIcon, SparkleIcon } from 'phosphor-react-native';
+import { CheckCircleIcon, ClockIcon, SparkleIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { type Theme, GRADIENTS } from '@/theme/theme';
+import { FEATURES } from '@/theme/features';
 import { formatLogTimestamp } from '@/utils/date';
 
 function createSessionId(): string {
@@ -127,7 +129,7 @@ export function KickCounter() {
       <LinearGradient
         colors={[
           theme.colors.surfaceElevated,
-          isGoalReached ? theme.colors.secondaryLight : theme.colors.peachSubtle,
+          isGoalReached ? theme.colors.successSoft : theme.colors[FEATURES.kicks.soft],
         ]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -136,18 +138,18 @@ export function KickCounter() {
 
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
         <Box flexDirection="row" alignItems="center">
-          <FootprintsIcon size={24} color={theme.colors.primary} weight="fill" style={{ marginRight: 8 }} />
-          <Text variant="h3">{isMultiple ? 'Kick Counter (Per Baby)' : 'Kick Counter'}</Text>
+          <FeatureIcon feature="kicks" />
+          <Text variant="h3" marginLeft="s">{isMultiple ? 'Kick Counter (Per Baby)' : 'Kick Counter'}</Text>
         </Box>
         <Box
-          backgroundColor={isGoalReached ? 'secondaryLight' : 'coralLight'}
+          backgroundColor={isGoalReached ? 'successSoft' : FEATURES.kicks.soft}
           paddingHorizontal="m"
           paddingVertical="xs"
           borderRadius="full"
         >
           <Text
             variant="overline"
-            color={isGoalReached ? 'secondary' : 'coral'}
+            color={isGoalReached ? 'success' : 'primaryDark'}
           >
             {isMultiple ? `${activeBaby}: ${activeCount}/10` : 'TARGET: 10–12'}
           </Text>
@@ -157,7 +159,7 @@ export function KickCounter() {
       <Box flexDirection="row" alignItems="flex-start" gap="xs" marginBottom="m">
         <CheckCircleIcon
           size={16}
-          color={theme.colors.secondary}
+          color={theme.colors.success}
           weight="fill"
           style={{ marginTop: 2 }}
         />
@@ -191,18 +193,18 @@ export function KickCounter() {
                   paddingHorizontal="xs"
                   borderRadius="l"
                   borderWidth={selected ? 2 : 1}
-                  backgroundColor={done ? 'secondaryLight' : selected ? 'primaryLight' : 'surfaceElevated'}
-                  borderColor={done ? 'secondary' : selected ? 'primary' : 'border'}
+                  backgroundColor={done ? 'successSoft' : selected ? FEATURES.kicks.soft : 'surfaceElevated'}
+                  borderColor={done ? 'success' : selected ? FEATURES.kicks.color : 'border'}
                 >
                   <Text
                     variant="caption"
                     weight="bold"
-                    color={done ? 'secondary' : selected ? 'primaryDark' : 'textPrimary'}
+                    color={done ? 'success' : selected ? 'primaryDark' : 'textPrimary'}
                     numberOfLines={1}
                   >
                     {label}
                   </Text>
-                  <Text variant="h3" color={done ? 'secondary' : 'textPrimary'}>
+                  <Text variant="h3" color={done ? 'success' : 'textPrimary'}>
                     {count}
                   </Text>
                 </Box>
@@ -229,7 +231,7 @@ export function KickCounter() {
             style={{ overflow: 'hidden' }}
           >
             <LinearGradient
-              colors={isGoalReached ? ['#48BB78', '#68D391'] : GRADIENTS.primary}
+              colors={isGoalReached ? [theme.colors.success, theme.colors.success] : GRADIENTS.primary}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -238,7 +240,7 @@ export function KickCounter() {
                 borderRadius: 65,
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: isGoalReached ? theme.colors.secondary : theme.colors.primary,
+                shadowColor: isGoalReached ? theme.colors.success : theme.colors.primary,
                 shadowOpacity: 0.3,
                 shadowOffset: { width: 0, height: 6 },
                 shadowRadius: 16,
@@ -260,7 +262,7 @@ export function KickCounter() {
       {totalCount > 0 && (
         <Box alignItems="center" marginTop="s">
           <Box
-            backgroundColor="peachSubtle"
+            backgroundColor="warmSurfaceSoft"
             borderRadius="full"
             paddingHorizontal="l"
             paddingVertical="s"
@@ -314,7 +316,7 @@ export function KickCounter() {
                 flexDirection="row"
                 justifyContent="space-between"
                 alignItems="center"
-                backgroundColor="peachSubtle"
+                backgroundColor="warmSurfaceSoft"
                 borderRadius="m"
                 paddingHorizontal="m"
                 paddingVertical="s"

@@ -29,62 +29,13 @@ import {
 
 import { Box, Text } from '@/theme/restyleComponents';
 import { ModalHeader } from '@/components/layout/ModalHeader';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import appTheme, { type Theme, GRADIENTS, STAGE_COLORS } from '@/theme/theme';
 import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { getMultipleWeekNote, getWeekInfo } from '@/utils/pregnancy';
 import { formatTrimesterLabel } from '@/utils/date';
 import { PREGNANCY_TOTAL_WEEKS } from '@/core/constants';
-
-// Trimester styling presets
-const TRIMESTER_THEMES = {
-  1: {
-    name: '1st Trimester',
-    weeks: 'Weeks 1–12',
-    bg: '#F3E8FF',
-    border: '#D8B4FE',
-    text: '#6B21A8',
-    dot: '#9333EA',
-    description: 'Embryo formation & early organ development',
-  },
-  2: {
-    name: '2nd Trimester',
-    weeks: 'Weeks 13–27',
-    bg: '#FFEDD5',
-    border: '#FDBA74',
-    text: '#9A3412',
-    dot: '#EA580C',
-    description: 'Rapid growth, movement & anatomy development',
-  },
-  3: {
-    name: '3rd Trimester',
-    weeks: 'Weeks 28–40',
-    bg: '#FCE7F3',
-    border: '#F472B6',
-    text: '#9D174D',
-    dot: '#DB2777',
-    description: 'Lung maturity, nesting & birth preparation',
-  },
-  waiting: {
-    name: 'Waiting Window',
-    weeks: 'Weeks 40+1–42',
-    bg: '#E0F2FE',
-    border: '#7DD3FC',
-    text: '#075985',
-    dot: '#0284C7',
-    description: 'Calm late-term waiting & provider check-ins',
-  },
-  due: {
-    name: 'Due Date',
-    weeks: 'Week 40+0',
-    bg: '#FEF08A',
-    border: '#FACC15',
-    text: '#854D0E',
-    dot: '#CA8A04',
-    description: 'Estimated Due Date',
-  },
-};
 
 // Medical and clinical prenatal milestones
 interface PrenatalMilestone {
@@ -324,8 +275,8 @@ export function PregnancyCalendarScreen() {
         title="Pregnancy Calendar"
         subtitle="Your Journey, Milestones & Waiting Window"
         icon={CalendarIcon}
-        iconColor={theme.colors.accent}
-        iconBackgroundColor="accentLight"
+        iconColor={theme.colors.primary}
+        iconBackgroundColor="primaryLight"
         onClose={() => router.back()}
         closeLabel="Close calendar"
       />
@@ -353,9 +304,9 @@ export function PregnancyCalendarScreen() {
                 borderRadius="full"
               >
                 {isObLocked ? (
-                  <LockIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
+                  <LockIcon size={13} color={theme.colors.primaryDark} weight="fill" style={{ marginRight: 5 }} />
                 ) : (
-                  <FlagIcon size={13} color="#9D174D" weight="fill" style={{ marginRight: 5 }} />
+                  <FlagIcon size={13} color={theme.colors.primaryDark} weight="fill" style={{ marginRight: 5 }} />
                 )}
                 <Text variant="overline" weight="bold" color="primaryDark">
                   {isWaitingMode ? 'CALM WAITING MODE' : isObLocked ? 'OB-LOCKED TIMELINE' : 'ESTIMATED TIMELINE'}
@@ -363,7 +314,7 @@ export function PregnancyCalendarScreen() {
               </Box>
 
               <Box
-                style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}
+                backgroundColor="onPrimaryOverlay"
                 paddingHorizontal="s"
                 paddingVertical="xs"
                 borderRadius="full"
@@ -386,7 +337,7 @@ export function PregnancyCalendarScreen() {
 
             {/* Current Stage */}
             <Box flexDirection="row" alignItems="center" gap="xs">
-              <PlantIcon size={22} color="#FFFFFF" weight="fill" />
+              <PlantIcon size={22} color={theme.colors.textInverse} weight="fill" />
               <Text variant="statValue" color="textInverse">
                 {isPausedLoss
                   ? 'Paused Journey'
@@ -412,7 +363,7 @@ export function PregnancyCalendarScreen() {
                   {Math.round(progress)}%
                 </Text>
               </Box>
-              <Box height={8} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} borderRadius="full" overflow="hidden">
+              <Box height={8} backgroundColor="onPrimaryOverlay" borderRadius="full" overflow="hidden">
                 <Box
                   height="100%"
                   backgroundColor="white"
@@ -440,7 +391,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[1].dot }} marginRight="xs" />
+              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[1].bg, borderWidth: 1, borderColor: STAGE_COLORS[1].border }} marginRight="xs" />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 1st Trim (W1–12)
               </Text>
@@ -456,7 +407,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[2].dot }} marginRight="xs" />
+              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[2].bg, borderWidth: 1, borderColor: STAGE_COLORS[2].border }} marginRight="xs" />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 2nd Trim (W13–27)
               </Text>
@@ -472,7 +423,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES[3].dot }} marginRight="xs" />
+              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[3].bg, borderWidth: 1, borderColor: STAGE_COLORS[3].border }} marginRight="xs" />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 3rd Trim (W28–40)
               </Text>
@@ -488,7 +439,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: TRIMESTER_THEMES.waiting.dot }} marginRight="xs" />
+              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS.waiting.bg, borderWidth: 1, borderColor: STAGE_COLORS.waiting.border }} marginRight="xs" />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 Waiting (W41–42)
               </Text>
@@ -504,7 +455,7 @@ export function PregnancyCalendarScreen() {
               borderWidth={1}
               borderColor="border"
             >
-              <StarIcon size={12} color="#CA8A04" weight="fill" style={{ marginRight: 4 }} />
+              <StarIcon size={12} color={theme.colors.premium} weight="fill" style={{ marginRight: 4 }} />
               <Text variant="caption" color="textPrimary" weight="semibold">
                 Due Date
               </Text>
@@ -581,25 +532,15 @@ export function PregnancyCalendarScreen() {
 
                     // Determine period style
                     let cellBg = theme.colors.mainBackground;
-                    let cellTextColor = theme.colors.textPrimary;
-                    let borderColor = 'transparent';
+                    let borderColor: string = theme.colors.transparent;
 
                     if (gest.isDueDate) {
-                      cellBg = TRIMESTER_THEMES.due.bg;
-                      cellTextColor = TRIMESTER_THEMES.due.text;
-                      borderColor = TRIMESTER_THEMES.due.border;
+                      cellBg = STAGE_COLORS.due.bg;
+                      borderColor = STAGE_COLORS.due.border;
                     } else if (gest.isWaiting) {
-                      cellBg = TRIMESTER_THEMES.waiting.bg;
-                      cellTextColor = TRIMESTER_THEMES.waiting.text;
-                    } else if (gest.trimester === 1) {
-                      cellBg = TRIMESTER_THEMES[1].bg;
-                      cellTextColor = TRIMESTER_THEMES[1].text;
-                    } else if (gest.trimester === 2) {
-                      cellBg = TRIMESTER_THEMES[2].bg;
-                      cellTextColor = TRIMESTER_THEMES[2].text;
-                    } else if (gest.trimester === 3) {
-                      cellBg = TRIMESTER_THEMES[3].bg;
-                      cellTextColor = TRIMESTER_THEMES[3].text;
+                      cellBg = STAGE_COLORS.waiting.bg;
+                    } else if (gest.trimester) {
+                      cellBg = STAGE_COLORS[gest.trimester as 1 | 2 | 3].bg;
                     }
 
                     return (
@@ -624,7 +565,7 @@ export function PregnancyCalendarScreen() {
                         {gest.isDueDate && (
                           <StarIcon
                             size={10}
-                            color="#CA8A04"
+                            color={theme.colors.premium}
                             weight="fill"
                             style={{ position: 'absolute', top: 2, right: 3 }}
                           />
@@ -635,7 +576,7 @@ export function PregnancyCalendarScreen() {
                           style={[
                             styles.dayNumber,
                             {
-                              color: isToday ? theme.colors.primaryDark : cellTextColor,
+                              color: theme.colors.textPrimary,
                               fontFamily: isToday || isSelected ? FONT_FAMILIES.bold : FONT_FAMILIES.semibold,
                             },
                           ]}
@@ -645,7 +586,7 @@ export function PregnancyCalendarScreen() {
 
                         {/* Gestational Week indicator at start of each completed week (+0) */}
                         {gest.week > 0 && gest.day === 0 && !gest.isDueDate && (
-                          <Text style={[styles.weekLabel, { color: cellTextColor }]}>
+                          <Text style={[styles.weekLabel, { color: theme.colors.textPrimary }]}>
                             W{gest.week}
                           </Text>
                         )}
@@ -657,7 +598,7 @@ export function PregnancyCalendarScreen() {
 
                         {/* Logged Health Activity Dot */}
                         {hasActivity && !isToday && (
-                          <View style={[styles.activityDot, { backgroundColor: theme.colors.accent }]} />
+                          <View style={[styles.activityDot, { backgroundColor: theme.colors.textSecondary }]} />
                         )}
                       </TouchableOpacity>
                     );
@@ -691,15 +632,7 @@ export function PregnancyCalendarScreen() {
 
               {!selectedInfo.isBefore && (
                 <Box
-                  backgroundColor={
-                    selectedInfo.isWaiting
-                      ? 'mintLight'
-                      : selectedInfo.trimester === 1
-                      ? 'accentLight'
-                      : selectedInfo.trimester === 2
-                      ? 'peachSubtle'
-                      : 'primaryLight'
-                  }
+                  backgroundColor="primaryLight"
                   paddingHorizontal="s"
                   paddingVertical="xs"
                   borderRadius="m"
@@ -707,15 +640,7 @@ export function PregnancyCalendarScreen() {
                   <Text
                     variant="caption"
                     weight="bold"
-                    color={
-                      selectedInfo.isWaiting
-                        ? 'info'
-                        : selectedInfo.trimester === 1
-                        ? 'accent'
-                        : selectedInfo.trimester === 2
-                        ? 'coral'
-                        : 'primaryDark'
-                    }
+                    color="primaryDark"
                   >
                     Week {selectedInfo.label}
                   </Text>
@@ -779,13 +704,13 @@ export function PregnancyCalendarScreen() {
                 flexDirection="row"
                 alignItems="center"
                 justifyContent="center"
-                backgroundColor="accentLight"
+                backgroundColor="primaryLight"
                 paddingVertical="s"
                 paddingHorizontal="m"
                 borderRadius="m"
               >
-                <SparkleIcon size={16} color={theme.colors.accent} weight="fill" style={{ marginRight: 6 }} />
-                <Text variant="bodySmall" weight="semibold" color="accent">
+                <SparkleIcon size={16} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
+                <Text variant="bodySmall" weight="semibold" color="primaryDark">
                   Ask NurtureAI about Week {selectedInfo.week || currentWeek}
                 </Text>
               </Box>
@@ -850,7 +775,7 @@ export function PregnancyCalendarScreen() {
                   <Box
                     backgroundColor={
                       isCompleted
-                        ? 'secondaryLight'
+                        ? 'successSoft'
                         : isCurrent
                         ? 'primaryLight'
                         : 'inputBackground'
@@ -891,14 +816,14 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 20,
     padding: 20,
-    shadowColor: '#ED64A6',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.15,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 16,
     elevation: 3,
   },
   calendarCard: {
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 3 },
     shadowRadius: 10,
@@ -908,7 +833,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: appTheme.colors.warmSurfaceSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -948,7 +873,6 @@ const styles = StyleSheet.create({
   weekLabel: {
     ...TYPE_SCALE.micro,
     fontFamily: FONT_FAMILIES.bold,
-    opacity: 0.75,
   },
   todayIndicator: {
     width: 4,
@@ -963,7 +887,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   inspectorCard: {
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 3 },
     shadowRadius: 10,

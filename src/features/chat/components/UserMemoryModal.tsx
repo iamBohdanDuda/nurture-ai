@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Box, Text } from '@/theme/restyleComponents';
 import { useTheme } from '@shopify/restyle';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import appTheme, { type Theme, GRADIENTS } from '@/theme/theme';
 import { TYPE_SCALE } from '@/theme/typography';
 import { BookmarkSimpleIcon, CheckIcon, InfoIcon, NotePencilIcon, PencilSimpleIcon, SparkleIcon, TrashIcon } from 'phosphor-react-native';
 import { CloseButton } from '@/components/layout/CloseButton';
@@ -134,7 +134,7 @@ export function UserMemoryModal({
                 colors={GRADIENTS.primary}
                 style={styles.headerIconContainer}
               >
-                <SparkleIcon size={18} color="#FFFFFF" weight="fill" />
+                <SparkleIcon size={18} color={theme.colors.textInverse} weight="fill" />
               </LinearGradient>
               <Box marginLeft="s">
                 <Text variant="h3" color="textPrimary">
@@ -162,7 +162,7 @@ export function UserMemoryModal({
               marginBottom="m"
               style={{
                 borderWidth: 1,
-                borderColor: 'rgba(213, 63, 140, 0.15)',
+                borderColor: theme.colors.border,
               }}
             >
               <Box flexDirection="row" alignItems="flex-start">
@@ -228,10 +228,10 @@ export function UserMemoryModal({
                       style={styles.gradientButton}
                     >
                       {isSaving ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <ActivityIndicator size="small" color={theme.colors.textInverse} />
                       ) : (
                         <>
-                          <CheckIcon size={16} color="#FFFFFF" weight="bold" style={{ marginRight: 6 }} />
+                          <CheckIcon size={16} color={theme.colors.textInverse} weight="bold" style={{ marginRight: 6 }} />
                           <Text variant="buttonSmall" color="textInverse" weight="bold">
                             Save Notes
                           </Text>
@@ -283,7 +283,7 @@ export function UserMemoryModal({
                     colors={GRADIENTS.primary}
                     style={styles.gradientButton}
                   >
-                    <NotePencilIcon size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <NotePencilIcon size={16} color={theme.colors.textInverse} style={{ marginRight: 6 }} />
                     <Text variant="buttonSmall" color="textInverse" weight="bold">
                       Add Notes Manually
                     </Text>
@@ -327,8 +327,8 @@ export function UserMemoryModal({
                     onPress={handleClear}
                     style={styles.btnClear}
                   >
-                    <TrashIcon size={15} color={theme.colors.errorDark || '#E53E3E'} style={{ marginRight: 4 }} />
-                    <Text variant="buttonSmall" color="errorDark" weight="semibold">
+                    <TrashIcon size={15} color={theme.colors.error} style={{ marginRight: 4 }} />
+                    <Text variant="buttonSmall" color="error" weight="semibold">
                       Clear Memory
                     </Text>
                   </TouchableOpacity>
@@ -345,7 +345,7 @@ export function UserMemoryModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: appTheme.colors.overlay,
     justifyContent: 'flex-end',
   },
   backdropTap: {
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     maxHeight: '85%',
-    shadowColor: '#000',
+    shadowColor: appTheme.colors.shadow,
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.15,
     shadowRadius: 10,
