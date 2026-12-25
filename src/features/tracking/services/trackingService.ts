@@ -210,9 +210,11 @@ export const trackingService = {
   async logMeal(
     userId: string,
     mealName: string,
-    description: string,
+    description: string | null,
     calories: number,
     macros?: { protein?: number; carbs?: number; fat?: number },
+    // The column cannot be empty, so a meal nobody checked is stored as safe *without* an analysis.
+    // Read the two together: a null safety_analysis means "not checked", never "safe".
     isSafe: boolean = true,
     safetyAnalysis?: string,
     photoUrl?: string
@@ -272,6 +274,11 @@ export const trackingService = {
 
     if (error) throw error;
     return data;
+  },
+
+  async deleteWater(userId: string, logId: string): Promise<void> {
+    const { error } = await supabase.from('hydration_logs').delete().eq('id', logId).eq('user_id', userId);
+    if (error) throw error;
   },
 
   /**
@@ -643,7 +650,7 @@ export const trackingService = {
           name: m.meal_name,
           description: m.description,
           calories: m.calories,
-          is_safe: m.is_pregnancy_safe,
+          is_safe: m.safety_analysis === null ? 'not checked' : m.is_pregnancy_safe,
           logged_at: m.logged_at,
         })) ?? [],
         recent_vitamins_taken: vitamins.data?.map(v => ({

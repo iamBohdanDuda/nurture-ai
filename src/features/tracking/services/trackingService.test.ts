@@ -389,4 +389,29 @@ describe('trackingService', () => {
       await expect(trackingService.exportAccountData('user-1')).rejects.toThrow('offline');
     });
   });
+
+  it('deletes only the given glass of the given user', async () => {
+    const query = table({ data: null, error: null });
+    from.mockImplementation(() => query);
+    await trackingService.deleteWater('user-1', 'water-1');
+    expect(from).toHaveBeenCalledWith('hydration_logs');
+    expect(query.delete).toHaveBeenCalled();
+    expect((query.eq as jest.Mock).mock.calls).toEqual([['id', 'water-1'], ['user_id', 'user-1']]);
+
+    from.mockImplementation(() => table({ data: null, error: new Error('offline') }));
+    await expect(trackingService.deleteWater('user-1', 'water-1')).rejects.toThrow('offline');
+  });
+
+  it('tells the AI that nobody checked a meal added by hand', async () => {
+    useAuthStore.setState({ user: { id: 'user-1', pregnancy_start_date: '2026-06-01' } as never });
+    const meals = [
+      { meal_name: 'Porridge', is_pregnancy_safe: true, safety_analysis: null },
+      { meal_name: 'Pasta', is_pregnancy_safe: true, safety_analysis: 'Fine.' },
+    ];
+    from.mockImplementation((name: string) => table({ data: name === 'meal_logs' ? meals : [], error: null }));
+
+    const context = (await trackingService.getAggregatedAIContext('user-1')) as { recent_meals: { is_safe: unknown }[] };
+
+    expect(context.recent_meals.map((meal) => meal.is_safe)).toEqual(['not checked', true]);
+  });
 });

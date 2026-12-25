@@ -27,4 +27,5 @@ export const queryKeys = {
   chats: (userId: string) => ['chats', userId] as const,
   chatMessages: (userId: string, chatId: string | null, page?: number) => ['chat', 'messages', userId, chatId, page] as const,
   memory: (userId: string) => ['memory', userId] as const,
+  monthLogs: (userId: string, month: string) => ['logs', userId, month] as const,
 } as const;

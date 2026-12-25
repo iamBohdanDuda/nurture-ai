@@ -348,3 +348,10 @@ export function parseReply(text: string): Reply {
 
   return { answer: raw, suggestedQuestions: [] };
 }
+
+/** Meals typed in by hand are stored as safe but without an analysis. The model must not read that as "checked". */
+export function markUncheckedMeals(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return rows.map((row) =>
+    'is_pregnancy_safe' in row && row.safety_analysis === null ? { ...row, is_pregnancy_safe: 'not checked' } : row
+  );
+}

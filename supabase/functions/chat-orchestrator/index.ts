@@ -1,7 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { checkRateLimit, corsHeaders, corsHeadersFor, gemini, getCaller, isPremium, json, sanitizeInput, weeklyUsage } from '../_shared/auth.ts';
-import { MEMORY_SECTIONS, URGENT_NOTICE, addFact, buildProviderPlan, dedupeFacts, detectImageMime, fenceData, isUrgent, normalizeProposedLog, parseReply, type ProposedHealthLog } from './helpers.ts';
+import { MEMORY_SECTIONS, URGENT_NOTICE, addFact, buildProviderPlan, dedupeFacts, detectImageMime, fenceData, isUrgent, normalizeProposedLog, parseReply, type ProposedHealthLog, markUncheckedMeals } from './helpers.ts';
 
 const DEFAULT_GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.1-flash-lite';
 const OPENAI_COMPATIBLE: Record<string, { url: string; key?: string }> = {
@@ -309,7 +309,7 @@ async function runTool(name: string, args: Record<string, unknown>, ctx: Ctx): P
           .gte('logged_at', start.toISOString())
           .lte('logged_at', end.toISOString())
           .order('logged_at');
-        return [key, data ?? []];
+        return [key, markUncheckedMeals((data ?? []) as unknown as Record<string, unknown>[])];
       })
     );
     return { date, ...Object.fromEntries(entries) };
@@ -328,7 +328,9 @@ async function runTool(name: string, args: Record<string, unknown>, ctx: Ctx): P
       .eq('user_id', ctx.userId)
       .order(byValue ? valueCol : 'logged_at', { ascending: sortBy === 'oldest' || sortBy === 'lowest' })
       .limit(Math.min(Math.max(Number(args.limit) || 3, 1), 20));
-    return error ? { error: 'Could not fetch logs' } : { logs: data };
+    return error
+      ? { error: 'Could not fetch logs' }
+      : { logs: markUncheckedMeals((data ?? []) as unknown as Record<string, unknown>[]) };
   }
 
   if (name === 'remember_fact') {

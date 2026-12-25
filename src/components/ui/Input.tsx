@@ -84,6 +84,7 @@ export function Input({
           <Box marginRight="s">{leftIcon}</Box>
         )}
         <TextInput
+          accessibilityLabel={label}
           {...textInputProps}
           secureTextEntry={resolvedSecureTextEntry}
           autoCapitalize={secureTextEntry ? (textInputProps.autoCapitalize ?? 'none') : textInputProps.autoCapitalize}

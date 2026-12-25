@@ -543,10 +543,10 @@ export const chatService = {
     return cleanSummary;
   },
 
-  /** Stores an AI reply the user reported, for safety review. */
-  async reportAiResponse(userId: string, messageId: string, content: string): Promise<void> {
+  /** Stores AI output the user reported, for safety review. Meal scans have no chat message, so no id. */
+  async reportAiResponse(userId: string, messageId: string | null, content: string): Promise<void> {
     // A reply that never reached the history has a device-made id such as "ai-1767000000000".
-    const isSavedMessage = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(messageId);
+    const isSavedMessage = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(messageId ?? '');
     const { error } = await supabase.from('ai_response_reports').insert({
       user_id: userId,
       message_id: isSavedMessage ? messageId : null,

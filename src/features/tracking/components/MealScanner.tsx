@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BowlFoodIcon, CameraIcon, FlagIcon, ForkKnifeIcon, ImagesIcon, TrashIcon, WarningCircleIcon } from 'phosphor-react-native';
+import { BowlFoodIcon, CameraIcon, FlagIcon, ForkKnifeIcon, ImagesIcon, PencilSimpleIcon, TrashIcon, WarningCircleIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ModalHeader } from '@/components/layout/ModalHeader';
 import { CloseButton } from '@/components/layout/CloseButton';
@@ -13,6 +13,7 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { Button } from '@/components/ui/Button';
 import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { useTrackingStore } from '@/stores/trackingStore';
+import { chatService } from '@/features/chat/services/chatService';
 import { trackingService } from '../services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -21,8 +22,10 @@ import { FEATURES } from '@/theme/features';
 import { formatLogTimestamp } from '@/utils/date';
 import { FREE_PHOTO_LIMIT } from '@/core/constants';
 import { type MealLog } from '@/types/database';
+import { confirmReport } from '@/utils/confirmReport';
 import { hasGdmCondition } from '@/utils/pregnancy';
 import { schedulePostMealGlucoseTimer } from '@/features/notifications/services/notificationScheduler';
+import { ManualMealModal } from './ManualMealModal';
 
 function showScanError(err: any) {
   if (err?.message === 'free_limit_reached') {
@@ -33,6 +36,18 @@ function showScanError(err: any) {
     return;
   }
   Alert.alert('Analysis Failed', err?.message || 'Could not analyze the meal. Please try again.');
+}
+
+const ADDED_MANUALLY = 'Added manually • Safety not checked';
+
+/** Only the macros that are known: a meal added by hand may have just one of them. */
+function macroLabels(meal: MealLog): string[] {
+  const macros: [string, number | null][] = [
+    ['Protein', meal.protein_g],
+    ['Carbs', meal.carbs_g],
+    ['Fat', meal.fat_g],
+  ];
+  return macros.filter(([, grams]) => grams != null).map(([label, grams]) => `${label}: ${grams}g`);
 }
 
 export function MealScanner() {
@@ -46,6 +61,7 @@ export function MealScanner() {
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [isManualOpen, setIsManualOpen] = useState(false);
   const [scansUsed, setScansUsed] = useState<number | null>(null);
   const cameraRef = useRef<CameraView>(null);
 
@@ -98,49 +114,42 @@ export function MealScanner() {
     addMealLog(log);
     if (!meal.is_pregnancy_safe) {
       Alert.alert('Pregnancy safety concern', meal.safety_analysis);
-    } else if (hasGdm) {
-      Alert.alert(
-        'Start post-meal glucose timer?',
-        `Track your blood sugar after "${meal.meal_name}".`,
-        [
-          { text: 'Skip', style: 'cancel' },
-          {
-            text: '1h Timer',
-            onPress: () => {
-              void schedulePostMealGlucoseTimer(60, meal.meal_name)
-                .then(({ identifier, dueAtIso }) =>
-                  setActivePostMealTimer({
-                    mealLogId: log.id,
-                    mealName: meal.meal_name,
-                    targetMinutes: 60,
-                    startedAtIso: new Date().toISOString(),
-                    dueAtIso,
-                    notificationId: identifier,
-                  })
-                )
-                .catch(() => {});
-            },
-          },
-          {
-            text: '2h Timer',
-            onPress: () => {
-              void schedulePostMealGlucoseTimer(120, meal.meal_name)
-                .then(({ identifier, dueAtIso }) =>
-                  setActivePostMealTimer({
-                    mealLogId: log.id,
-                    mealName: meal.meal_name,
-                    targetMinutes: 120,
-                    startedAtIso: new Date().toISOString(),
-                    dueAtIso,
-                    notificationId: identifier,
-                  })
-                )
-                .catch(() => {});
-            },
-          },
-        ]
-      );
+    } else {
+      offerGlucoseTimer(log);
     }
+  };
+
+  const offerGlucoseTimer = (meal: MealLog) => {
+    if (!hasGdm) return;
+    const startTimer = (targetMinutes: 60 | 120) => {
+      void schedulePostMealGlucoseTimer(targetMinutes, meal.meal_name)
+        .then(({ identifier, dueAtIso }) =>
+          setActivePostMealTimer({
+            mealLogId: meal.id,
+            mealName: meal.meal_name,
+            targetMinutes,
+            startedAtIso: new Date().toISOString(),
+            dueAtIso,
+            notificationId: identifier,
+          })
+        )
+        .catch(() => {});
+    };
+    Alert.alert('Start post-meal glucose timer?', `Track your blood sugar after "${meal.meal_name}".`, [
+      { text: 'Skip', style: 'cancel' },
+      { text: '1h Timer', onPress: () => startTimer(60) },
+      { text: '2h Timer', onPress: () => startTimer(120) },
+    ]);
+  };
+
+  const reportScan = (meal: MealLog) => {
+    if (!user?.id) return;
+    const text = [
+      `Meal scan: ${meal.meal_name} (${meal.calories} kcal)`,
+      meal.description,
+      `Marked ${meal.is_pregnancy_safe ? 'safe' : 'not safe'}: ${meal.safety_analysis}`,
+    ].join('\n');
+    confirmReport('Report this meal scan?', () => chatService.reportAiResponse(user.id, null, text));
   };
 
   const takePicture = async () => {
@@ -219,10 +228,10 @@ export function MealScanner() {
 
       <Box flexDirection="row" alignItems="center" marginBottom="s">
         <FeatureIcon feature="nutrition" />
-        <Text variant="h3" marginLeft="s">Meal Scanner</Text>
+        <Text variant="h3" marginLeft="s">Meals</Text>
       </Box>
       <Text variant="bodySmall" color="textSecondary" marginBottom={isPremium ? 'm' : 'xs'}>
-        Take a photo to analyze calories, macros, and pregnancy safety.
+        Scan a photo to estimate calories, macros and pregnancy safety, or add a meal yourself.
       </Text>
       {!isPremium && (
         <Text
@@ -261,6 +270,14 @@ export function MealScanner() {
               accessibilityLabel="Open meal camera"
             />
           </Box>
+        </Box>
+        <Box marginTop="s">
+          <Button
+            title="Add Without a Photo"
+            icon={<PencilSimpleIcon size={20} color={theme.colors.primaryDark} />}
+            onPress={() => setIsManualOpen(true)}
+            variant="outline"
+          />
         </Box>
       </Box>
 
@@ -319,7 +336,7 @@ export function MealScanner() {
                     </Touchable>
                   </Box>
                 </Box>
-                {meal.description && (
+                {!!meal.description && (
                   <Text variant="caption" color="textSecondary" numberOfLines={2}>
                     {meal.description}
                   </Text>
@@ -332,27 +349,30 @@ export function MealScanner() {
                     </Text>
                   </Box>
                 )}
-                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginTop="xs">
-                  <Text variant="micro" weight="regular" color="textMuted">
-                    AI estimate • Verify ingredients directly
+                {meal.safety_analysis === null ? (
+                  <Text variant="micro" weight="regular" color="textMuted" marginTop="xs">
+                    {ADDED_MANUALLY}
                   </Text>
-                  <Touchable
-                    onPress={() =>
-                      Alert.alert(
-                        'Report Meal Scan',
-                        'Thank you for flagging this AI scan result. Photo estimates cannot detect hidden ingredients, cross-contamination, or personal allergies.',
-                        [{ text: 'OK' }]
-                      )
-                    }
-                  >
-                    <Box flexDirection="row" alignItems="center" gap="xs">
-                      <FlagIcon size={11} color={theme.colors.textMuted} />
-                      <Text variant="micro" weight="regular" color="textMuted">
-                        Report
-                      </Text>
-                    </Box>
-                  </Touchable>
-                </Box>
+                ) : (
+                  <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginTop="xs">
+                    <Text variant="micro" weight="regular" color="textMuted">
+                      AI estimate • Verify ingredients directly
+                    </Text>
+                    <Touchable
+                      onPress={() => reportScan(meal)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Report the scan of ${meal.meal_name}`}
+                    >
+                      <Box flexDirection="row" alignItems="center" gap="xs">
+                        <FlagIcon size={11} color={theme.colors.textMuted} />
+                        <Text variant="micro" weight="regular" color="textMuted">
+                          Report
+                        </Text>
+                      </Box>
+                    </Touchable>
+                  </Box>
+                )}
               </Box>
             ))}
           </Box>
@@ -393,7 +413,7 @@ export function MealScanner() {
                   No Meals Logged Yet
                 </Text>
                 <Text variant="caption" color="textMuted" textAlign="center" marginTop="xs" style={{ maxWidth: 240 }}>
-                  Snap a photo of your meal or log nutrition to see your daily breakdown here.
+                  Scan a photo of your meal or add one yourself to see it here.
                 </Text>
               </Box>
             ) : (
@@ -447,7 +467,7 @@ export function MealScanner() {
                     </Text>
                   </Box>
 
-                  {meal.description && (
+                  {!!meal.description && (
                     <Text variant="bodySmall" color="textSecondary" marginBottom="s">
                       {meal.description}
                     </Text>
@@ -462,11 +482,19 @@ export function MealScanner() {
                     </Box>
                   )}
 
-                  {(meal.protein_g !== undefined && meal.protein_g !== null) && (
+                  {meal.safety_analysis === null && (
+                    <Text variant="caption" color="textMuted" marginBottom="s">
+                      {ADDED_MANUALLY}
+                    </Text>
+                  )}
+
+                  {macroLabels(meal).length > 0 && (
                     <Box flexDirection="row" gap="m" borderTopWidth={1} borderColor="border" paddingTop="s">
-                      <Text variant="caption" color="textSecondary" weight="semibold">Protein: {meal.protein_g}g</Text>
-                      <Text variant="caption" color="textSecondary" weight="semibold">Carbs: {meal.carbs_g}g</Text>
-                      <Text variant="caption" color="textSecondary" weight="semibold">Fat: {meal.fat_g}g</Text>
+                      {macroLabels(meal).map((label) => (
+                        <Text key={label} variant="caption" color="textSecondary" weight="semibold">
+                          {label}
+                        </Text>
+                      ))}
                     </Box>
                   )}
                 </Box>
@@ -475,6 +503,16 @@ export function MealScanner() {
           </ScrollView>
         </Box>
       </Modal>
+
+      {isManualOpen && (
+        <ManualMealModal
+          onClose={() => setIsManualOpen(false)}
+          onSaved={(meal) => {
+            addMealLog(meal);
+            offerGlucoseTimer(meal);
+          }}
+        />
+      )}
 
       {/* Camera Modal */}
       <Modal visible={isCameraActive} animationType="slide" presentationStyle="fullScreen">

@@ -1,42 +1,21 @@
 import React from 'react';
-import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LightbulbIcon, PlusIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { FeatureIcon } from '@/components/ui/FeatureIcon';
 import { ProgressRing } from '@/components/ui/ProgressRing';
-import { useTrackingStore } from '@/stores/trackingStore';
-import { trackingService } from '../services/trackingService';
-import { useAuthStore } from '@/stores/authStore';
-import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
-import { reminderService } from '@/features/notifications/services/reminderService';
 import { type Theme } from '@/theme/theme';
 import { FEATURES } from '@/theme/features';
-
-const WATER_GLASS_SIZE = 250; // ml
+import { useWater, WATER_GLASS_ML } from '../hooks/useWater';
+import { UndoWaterButton } from './UndoWaterButton';
 
 export function WaterTracker() {
   const theme = useTheme<Theme>();
-  const user = useAuthStore((s) => s.user);
-  const { todayWater, addWaterLog } = useTrackingStore();
-  const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
+  const { todayWater, waterGoal, addGlass } = useWater();
 
   const progress = Math.min((todayWater / waterGoal) * 100, 100);
-  const glasses = Math.floor(todayWater / WATER_GLASS_SIZE);
-
-  const handleAddWater = async () => {
-    if (!user?.id) return;
-    try {
-      addWaterLog(await trackingService.logWater(user.id, WATER_GLASS_SIZE, waterGoal));
-      reminderService
-        .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
-        .catch((error) => console.warn('Failed to update hydration nudges', error));
-    } catch (err) {
-      console.warn('Failed to save water log', err);
-      Alert.alert('Not saved', 'Could not save this glass of water. Check your connection and try again.');
-    }
-  };
+  const glasses = Math.floor(todayWater / WATER_GLASS_ML);
 
   return (
     <Card
@@ -58,7 +37,7 @@ export function WaterTracker() {
 
         {/* Add button with ring */}
         <Touchable
-          onPress={handleAddWater}
+          onPress={addGlass}
           hitSlop={10}
           activeScale={0.9}
           accessibilityRole="button"
@@ -110,6 +89,7 @@ export function WaterTracker() {
           250 ml ≈ 1 glass of water (+1 glass per tap)
         </Text>
       </Box>
+      <UndoWaterButton />
     </Card>
   );
 }

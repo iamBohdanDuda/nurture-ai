@@ -86,10 +86,12 @@ describe('HomeScreen vitamin card', () => {
     const screen = await renderWithProviders(<HomeScreen />);
 
     expect(screen.queryByText('+250ml')).toBeNull();
+    expect(screen.queryByText(/Undo last glass/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Add 250 ml water' }));
 
     await waitFor(() => expect(logWater).toHaveBeenCalledWith('user-1', 250, 2000));
     await waitFor(() => expect(useTrackingStore.getState().todayWater).toBe(250));
+    expect(screen.getByRole('button', { name: 'Undo last glass (250 ml)' })).toBeTruthy();
   });
 
   it('reflects renamed and hidden default vitamins in the home shortcut', async () => {

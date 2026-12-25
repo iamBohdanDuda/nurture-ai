@@ -19,6 +19,8 @@ import { getAllVitamins, useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
+import { UndoWaterButton } from '@/features/tracking/components/UndoWaterButton';
+import { useWater } from '@/features/tracking/hooks/useWater';
 import { reminderService } from '@/features/notifications/services/reminderService';
 import {
   getMultipleWeekNote,
@@ -70,15 +72,15 @@ export function HomeScreen() {
   const showBpShortcut = hasHypertensionCondition(user?.health_conditions);
   const {
     todayCalories,
-    todayWater,
     vitaminsTaken,
     customVitamins,
     hiddenDefaultVitamins,
     renamedDefaultVitamins,
-    addWaterLog,
     toggleVitamin,
   } = useTrackingStore();
-  const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
+  const { todayWater, waterGoal, addGlass } = useWater();
+  // The whole water card adds a glass, so a tap by accident is easy. Offered only after one here.
+  const [showWaterUndo, setShowWaterUndo] = useState(false);
   const calorieGoal = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
   const weekInfo = getWeekInfo(currentWeek);
   const [showDueModal, setShowDueModal] = useState(false);
@@ -136,18 +138,8 @@ export function HomeScreen() {
     ? Math.round((takenVitaminCount / allVitamins.length) * 100)
     : 100;
 
-  // Same saves as the Track tab; these taps used to change only the on-device totals
   const addWater = async () => {
-    if (!user?.id) return;
-    try {
-      addWaterLog(await trackingService.logWater(user.id, 250, waterGoal));
-      reminderService
-        .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
-        .catch((error) => console.warn('Failed to update hydration nudges', error));
-    } catch (err) {
-      console.warn('Failed to save water log', err);
-      Alert.alert('Not saved', 'Could not save this glass of water. Check your connection and try again.');
-    }
+    if (await addGlass()) setShowWaterUndo(true);
   };
 
   const logVitamin = (vitamin: { id: string; name: string }) => {
@@ -570,7 +562,7 @@ export function HomeScreen() {
             </Touchable>
           </Box>
 
-          <Box flexDirection="row" gap="s" marginBottom="l">
+          <Box flexDirection="row" gap="s" marginBottom={showWaterUndo ? 's' : 'l'}>
             {/* 1. Interactive Water Card */}
             <Touchable
               style={{ flex: 1 }}
@@ -716,6 +708,11 @@ export function HomeScreen() {
               </Card>
             </Touchable>
           </Box>
+          {showWaterUndo && (
+            <Box marginBottom="m">
+              <UndoWaterButton />
+            </Box>
+          )}
         </Animated.View>
 
         {/* Quick Actions — Tactile Grid */}

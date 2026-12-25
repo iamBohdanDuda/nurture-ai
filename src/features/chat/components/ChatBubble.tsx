@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Bubble, Time, type BubbleProps, type IMessage } from 'react-native-gifted-chat';
 import { useTheme } from '@shopify/restyle';
 import { Text } from '@/theme/restyleComponents';
@@ -11,6 +11,7 @@ import { HealthLogProposalCard } from './HealthLogProposalCard';
 import { type BubbleRect } from './MessageActionMenu';
 import { TypingIndicator } from './TypingIndicator';
 import { type HealthLogProposal } from '@/types/database';
+import { confirmReport } from '@/utils/confirmReport';
 
 type ChatBubbleProps = BubbleProps<IMessage> & {
   isLatest?: boolean;
@@ -47,25 +48,6 @@ export function ChatBubble({
   const rawProposals = (props.currentMessage as any)?.proposedLogs;
   const proposedLogs = Array.isArray(rawProposals) ? (rawProposals as HealthLogProposal[]) : [];
   const isAI = props.currentMessage?.user?._id !== 'current-user';
-  const confirmReport = () => {
-    const { _id, text } = props.currentMessage;
-    Alert.alert(
-      'Report this reply?',
-      'Its text will be saved for our safety review and kept until you delete your account. If you have urgent symptoms or medical concerns, contact your healthcare provider or emergency services now.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Report',
-          onPress: () =>
-            onReport(String(_id), text).then(
-              () => Alert.alert('Report saved', 'Thank you for helping keep NurtureAI safe.'),
-              () => Alert.alert('Not reported', 'Check your connection and try again.')
-            ),
-        },
-      ]
-    );
-  };
-
   const isMemoryHint = toolHint?.toLowerCase().includes('memory') || toolHint?.toLowerCase().includes('notes');
 
   return (
@@ -176,7 +158,11 @@ export function ChatBubble({
             AI-generated • Informational only
           </Text>
           <TouchableOpacity
-            onPress={confirmReport}
+            onPress={() =>
+              confirmReport('Report this reply?', () =>
+                onReport(String(props.currentMessage._id), props.currentMessage.text)
+              )
+            }
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             style={styles.reportButton}
             accessibilityRole="button"

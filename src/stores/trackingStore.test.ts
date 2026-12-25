@@ -341,4 +341,20 @@ describe('trackingStore', () => {
 
     expect(useTrackingStore.getState()).toMatchObject({ todayWater: 0, vitaminsTaken: [], lastResetDate: TODAY });
   });
+
+  it('takes a removed glass off today, but a glass from yesterday only off the history', () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const store = useTrackingStore.getState();
+    store.addWaterLog({ id: 'old', amount_ml: 500, logged_at: yesterday.toISOString() } as never);
+    store.addWaterLog({ id: 'new', amount_ml: 250, logged_at: new Date().toISOString() } as never);
+    expect(useTrackingStore.getState().todayWater).toBe(250);
+
+    store.removeWaterLog('old');
+    expect(useTrackingStore.getState().todayWater).toBe(250);
+    store.removeWaterLog('new');
+    store.removeWaterLog('new');
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+    expect(useTrackingStore.getState().hydrationLogs).toEqual([]);
+  });
 });

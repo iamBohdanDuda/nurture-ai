@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_GROQ_MODEL, addFact, buildProviderPlan, dedupeFacts, detectImageMime, fenceData, isUrgent, normalizeProposedLog, parseReply } from './helpers.ts';
+import { DEFAULT_GROQ_MODEL, addFact, buildProviderPlan, dedupeFacts, detectImageMime, fenceData, isUrgent, normalizeProposedLog, parseReply, markUncheckedMeals } from './helpers.ts';
 
 Deno.test('buildProviderPlan prefers Gemini and falls back to Groq', () => {
   assert.deepEqual(buildProviderPlan('gemini-3.1-flash-lite', { gemini: true, groq: true }), [
@@ -244,4 +244,15 @@ Deno.test('normalizeProposedLog keeps and validates the scanned reading date', (
   assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: '2026-12-25' }, 0, now), null);
   assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: '2026-02-30' }, 0, now), null);
   assert.equal(normalizeProposedLog({ kind: 'glucose', value_mgdl: 98, logged_at: 'yesterday' }, 0, now), null);
+});
+
+Deno.test('markUncheckedMeals never passes a hand-entered meal off as safe', () => {
+  const manual = { meal_name: 'Porridge', is_pregnancy_safe: true, safety_analysis: null };
+  const scanned = { meal_name: 'Pasta', is_pregnancy_safe: true, safety_analysis: 'Fine.' };
+  const water = { amount_ml: 250 };
+  assert.deepEqual(markUncheckedMeals([manual, scanned, water]), [
+    { ...manual, is_pregnancy_safe: 'not checked' },
+    scanned,
+    water,
+  ]);
 });

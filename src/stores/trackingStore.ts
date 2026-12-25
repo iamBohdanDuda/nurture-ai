@@ -76,6 +76,7 @@ interface TrackingState {
   // Actions
   logCalories: (amount: number) => void;
   addWaterLog: (log: HydrationLog) => void;
+  removeWaterLog: (id: string) => void;
   logWeight: (kg: number) => void;
   addWeightLog: (log: WeightLog) => void;
   setWeightUnit: (unit: WeightUnit) => void;
@@ -164,6 +165,18 @@ export const useTrackingStore = create<TrackingState>()(
           return {
             todayWater: state.todayWater + (isNew && isToday(log) ? log.amount_ml : 0),
             hydrationLogs: insertLog(log, state.hydrationLogs),
+          };
+        });
+      },
+
+      removeWaterLog: (id) => {
+        get().checkAndResetIfNewDay();
+        set((state) => {
+          const log = state.hydrationLogs.find((item) => item.id === id);
+          if (!log) return state;
+          return {
+            hydrationLogs: state.hydrationLogs.filter((item) => item.id !== id),
+            todayWater: isToday(log) ? Math.max(0, state.todayWater - log.amount_ml) : state.todayWater,
           };
         });
       },

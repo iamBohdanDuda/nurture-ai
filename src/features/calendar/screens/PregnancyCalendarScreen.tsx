@@ -32,6 +32,8 @@ import { ModalHeader } from '@/components/layout/ModalHeader';
 import appTheme, { type Theme, GRADIENTS, STAGE_COLORS } from '@/theme/theme';
 import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
+import { DayLogs } from '../components/DayLogs';
+import { useMonthLogs } from '../hooks/useMonthLogs';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { getMultipleWeekNote, getWeekInfo } from '@/utils/pregnancy';
 import { formatTrimesterLabel, toISODateKey } from '@/utils/date';
@@ -158,12 +160,14 @@ export function PregnancyCalendarScreen() {
   // Tracking data for calendar activity dots
   const { hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs } =
     useTrackingStore();
-  const activeDays = useMemo(() => {
-    const logs = [hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs];
-    return new Set(logs.flatMap((list) => list.map((log) => toISODateKey(log.logged_at))));
-  }, [hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs]);
-
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
+  const { data: monthLogs } = useMonthLogs(currentMonth);
+  const activeDays = useMemo(() => {
+    const onPhone = [hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs];
+    const logs = [...onPhone, ...Object.values(monthLogs ?? {})] as { logged_at: string }[][];
+    return new Set(logs.flatMap((list) => list.map((log) => toISODateKey(log.logged_at))));
+  }, [monthLogs, hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs]);
+
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
   // Authoritative Day 0 honoring OB-Lock / ultrasound dating
@@ -181,7 +185,8 @@ export function PregnancyCalendarScreen() {
   // Clinical W+D gestational calculation (0-based completed weeks + days 0–6) matching HomeScreen
   const getGestationalInfoForDate = (date: Date) => {
     const totalDays = differenceInDays(startOfDay(date), startOfDay(startDate));
-    if (totalDays < 0) {
+    // After a loss the calendar is a plain log history: no weeks, stages or due date.
+    if (totalDays < 0 || isPausedLoss) {
       return {
         isBefore: true,
         isAfter: false,
@@ -219,7 +224,7 @@ export function PregnancyCalendarScreen() {
   // Selected date info
   const selectedInfo = useMemo(() => {
     return getGestationalInfoForDate(selectedDate);
-  }, [selectedDate, startDate, calculatedDueDate]);
+  }, [selectedDate, startDate, calculatedDueDate, isPausedLoss]);
 
   const selectedWeekInfo = useMemo(() => {
     const w = selectedInfo.week || currentWeek || 4;
@@ -266,8 +271,8 @@ export function PregnancyCalendarScreen() {
   return (
     <Box flex={1} backgroundColor="mainBackground">
       <ModalHeader
-        title="Pregnancy Calendar"
-        subtitle="Your Journey, Milestones & Waiting Window"
+        title={isPausedLoss ? 'Calendar' : 'Pregnancy Calendar'}
+        subtitle={isPausedLoss ? 'Your logged days' : 'Your Journey, Milestones & Waiting Window'}
         icon={CalendarIcon}
         iconColor={theme.colors.primary}
         iconBackgroundColor="primaryLight"
@@ -348,114 +353,118 @@ export function PregnancyCalendarScreen() {
             </Text>
 
             {/* Progress Bar to Goal */}
-            <Box marginTop="m">
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
-                <Text variant="caption" color="textInverse" style={{ opacity: 0.85 }}>
-                  Journey Progress to Goal
-                </Text>
-                <Text variant="caption" weight="bold" color="textInverse">
-                  {Math.round(progress)}%
-                </Text>
+            {!isPausedLoss && (
+              <Box marginTop="m">
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="xs">
+                  <Text variant="caption" color="textInverse" style={{ opacity: 0.85 }}>
+                    Journey Progress to Goal
+                  </Text>
+                  <Text variant="caption" weight="bold" color="textInverse">
+                    {Math.round(progress)}%
+                  </Text>
+                </Box>
+                <Box height={8} backgroundColor="onPrimaryOverlay" borderRadius="full" overflow="hidden">
+                  <Box
+                    height="100%"
+                    backgroundColor="white"
+                    borderRadius="full"
+                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                  />
+                </Box>
               </Box>
-              <Box height={8} backgroundColor="onPrimaryOverlay" borderRadius="full" overflow="hidden">
-                <Box
-                  height="100%"
-                  backgroundColor="white"
-                  borderRadius="full"
-                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-                />
-              </Box>
-            </Box>
+            )}
           </LinearGradient>
         </Box>
 
         {/* Trimester Period Legend */}
-        <Box paddingHorizontal="m" marginTop="m">
-          <Text variant="bodySmall" weight="semibold" color="textSecondary" marginBottom="s">
-            Pregnancy Periods & Color Guide
-          </Text>
-          <Box flexDirection="row" flexWrap="wrap" gap="xs">
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="surfaceElevated"
-              paddingHorizontal="s"
-              paddingVertical="xs"
-              borderRadius="s"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[1].bg, borderWidth: 1, borderColor: STAGE_COLORS[1].border }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" weight="semibold">
-                1st Trim (W1–12)
-              </Text>
-            </Box>
+        {!isPausedLoss && (
+          <Box paddingHorizontal="m" marginTop="m">
+            <Text variant="bodySmall" weight="semibold" color="textSecondary" marginBottom="s">
+              Pregnancy Periods & Color Guide
+            </Text>
+            <Box flexDirection="row" flexWrap="wrap" gap="xs">
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="surfaceElevated"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+                borderWidth={1}
+                borderColor="border"
+              >
+                <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[1].bg, borderWidth: 1, borderColor: STAGE_COLORS[1].border }} marginRight="xs" />
+                <Text variant="caption" color="textPrimary" weight="semibold">
+                  1st Trim (W1–12)
+                </Text>
+              </Box>
 
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="surfaceElevated"
-              paddingHorizontal="s"
-              paddingVertical="xs"
-              borderRadius="s"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[2].bg, borderWidth: 1, borderColor: STAGE_COLORS[2].border }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" weight="semibold">
-                2nd Trim (W13–27)
-              </Text>
-            </Box>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="surfaceElevated"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+                borderWidth={1}
+                borderColor="border"
+              >
+                <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[2].bg, borderWidth: 1, borderColor: STAGE_COLORS[2].border }} marginRight="xs" />
+                <Text variant="caption" color="textPrimary" weight="semibold">
+                  2nd Trim (W13–27)
+                </Text>
+              </Box>
 
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="surfaceElevated"
-              paddingHorizontal="s"
-              paddingVertical="xs"
-              borderRadius="s"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[3].bg, borderWidth: 1, borderColor: STAGE_COLORS[3].border }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" weight="semibold">
-                3rd Trim (W28–40)
-              </Text>
-            </Box>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="surfaceElevated"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+                borderWidth={1}
+                borderColor="border"
+              >
+                <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS[3].bg, borderWidth: 1, borderColor: STAGE_COLORS[3].border }} marginRight="xs" />
+                <Text variant="caption" color="textPrimary" weight="semibold">
+                  3rd Trim (W28–40)
+                </Text>
+              </Box>
 
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="surfaceElevated"
-              paddingHorizontal="s"
-              paddingVertical="xs"
-              borderRadius="s"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS.waiting.bg, borderWidth: 1, borderColor: STAGE_COLORS.waiting.border }} marginRight="xs" />
-              <Text variant="caption" color="textPrimary" weight="semibold">
-                Waiting (W41–42)
-              </Text>
-            </Box>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="surfaceElevated"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+                borderWidth={1}
+                borderColor="border"
+              >
+                <Box width={10} height={10} borderRadius="full" style={{ backgroundColor: STAGE_COLORS.waiting.bg, borderWidth: 1, borderColor: STAGE_COLORS.waiting.border }} marginRight="xs" />
+                <Text variant="caption" color="textPrimary" weight="semibold">
+                  Waiting (W41–42)
+                </Text>
+              </Box>
 
-            <Box
-              flexDirection="row"
-              alignItems="center"
-              backgroundColor="surfaceElevated"
-              paddingHorizontal="s"
-              paddingVertical="xs"
-              borderRadius="s"
-              borderWidth={1}
-              borderColor="border"
-            >
-              <StarIcon size={12} color={theme.colors.premium} weight="fill" style={{ marginRight: 4 }} />
-              <Text variant="caption" color="textPrimary" weight="semibold">
-                Due Date
-              </Text>
+              <Box
+                flexDirection="row"
+                alignItems="center"
+                backgroundColor="surfaceElevated"
+                paddingHorizontal="s"
+                paddingVertical="xs"
+                borderRadius="s"
+                borderWidth={1}
+                borderColor="border"
+              >
+                <StarIcon size={12} color={theme.colors.premium} weight="fill" style={{ marginRight: 4 }} />
+                <Text variant="caption" color="textPrimary" weight="semibold">
+                  Due Date
+                </Text>
+              </Box>
             </Box>
           </Box>
-        </Box>
+        )}
 
         {/* Interactive Month Calendar Section */}
         <Box paddingHorizontal="m" marginTop="m">
@@ -542,6 +551,9 @@ export function PregnancyCalendarScreen() {
                         key={date.toISOString()}
                         onPress={() => setSelectedDate(date)}
                         activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${format(date, 'EEEE, MMMM d')}${hasActivity ? ', has logs' : ''}`}
+                        accessibilityState={{ selected: isSelected }}
                         style={[
                           styles.dayCell,
                           {
@@ -672,17 +684,21 @@ export function PregnancyCalendarScreen() {
               </Box>
             )}
 
+            {startOfDay(selectedDate) <= new Date() && <DayLogs date={selectedDate} />}
+
             {/* Distance to EDD / Calm waiting status */}
-            <Box flexDirection="row" alignItems="center" marginTop="xs" marginBottom="m">
-              <FlagIcon size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
-              <Text variant="bodySmall" color="textSecondary">
-                {differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)) > 0
-                  ? `${differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate))} days until estimated due date`
-                  : isSameDay(selectedDate, calculatedDueDate)
-                  ? 'Estimated due date (40+0)'
-                  : `${Math.abs(differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)))} days past EDD — calm waiting window`}
-              </Text>
-            </Box>
+            {!isPausedLoss && (
+              <Box flexDirection="row" alignItems="center" marginTop="xs" marginBottom="m">
+                <FlagIcon size={16} color={theme.colors.primary} style={{ marginRight: 6 }} />
+                <Text variant="bodySmall" color="textSecondary">
+                  {differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)) > 0
+                    ? `${differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate))} days until estimated due date`
+                    : isSameDay(selectedDate, calculatedDueDate)
+                    ? 'Estimated due date (40+0)'
+                    : `${Math.abs(differenceInDays(startOfDay(calculatedDueDate), startOfDay(selectedDate)))} days past EDD — calm waiting window`}
+                </Text>
+              </Box>
+            )}
 
             {/* Ask AI Action Button */}
             <TouchableOpacity
@@ -705,7 +721,7 @@ export function PregnancyCalendarScreen() {
               >
                 <SparkleIcon size={16} color={theme.colors.primary} weight="fill" style={{ marginRight: 6 }} />
                 <Text variant="bodySmall" weight="semibold" color="primaryDark">
-                  Ask NurtureAI about Week {selectedInfo.week || currentWeek}
+                  {isPausedLoss ? 'Ask NurtureAI' : `Ask NurtureAI about Week ${selectedInfo.week || currentWeek}`}
                 </Text>
               </Box>
             </TouchableOpacity>
@@ -713,94 +729,96 @@ export function PregnancyCalendarScreen() {
         </Box>
 
         {/* Milestone Roadmap & Medical Checklist (Our Added Value!) */}
-        <Box paddingHorizontal="m" marginTop="l">
-          <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
-            <Box>
-              <Text variant="h3" color="textPrimary" weight="bold">
-                Prenatal Milestones & Checkups
-              </Text>
-              <Text variant="caption" color="textMuted">
-                General prenatal checkup timeline — confirm your schedule with your provider
-              </Text>
-            </Box>
-          </Box>
-
-          {PRENATAL_MILESTONES.map((item) => {
-            const isCompleted = currentWeek > item.endWeek;
-            const isCurrent = currentWeek >= item.startWeek && currentWeek <= item.endWeek;
-
-            return (
-              <Box
-                key={item.id}
-                backgroundColor="surfaceElevated"
-                borderRadius="m"
-                padding="m"
-                marginBottom="s"
-                borderWidth={1}
-                borderColor={isCurrent ? 'primary' : 'border'}
-                style={{
-                  borderLeftWidth: 4,
-                  borderLeftColor: isCompleted
-                    ? theme.colors.success
-                    : isCurrent
-                    ? theme.colors.primary
-                    : theme.colors.border,
-                }}
-              >
-                <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="xs">
-                  <Box flexDirection="row" alignItems="center" flex={1} marginRight="s">
-                    {isCompleted ? (
-                      <CheckCircleIcon size={18} color={theme.colors.success} weight="fill" style={{ marginRight: 6 }} />
-                    ) : isCurrent ? (
-                      <ClockIcon size={18} color={theme.colors.primary} weight="bold" style={{ marginRight: 6 }} />
-                    ) : (
-                      <CircleIcon size={18} color={theme.colors.textMuted} style={{ marginRight: 6 }} />
-                    )}
-                    <Text
-                      variant="body"
-                      weight="semibold"
-                      color={isCompleted ? 'textSecondary' : 'textPrimary'}
-                      style={{ flexShrink: 1 }}
-                    >
-                      {item.title}
-                    </Text>
-                  </Box>
-
-                  <Box
-                    backgroundColor={
-                      isCompleted
-                        ? 'successSoft'
-                        : isCurrent
-                        ? 'primaryLight'
-                        : 'inputBackground'
-                    }
-                    paddingHorizontal="xs"
-                    paddingVertical="xs"
-                    borderRadius="s"
-                  >
-                    <Text
-                      variant="micro"
-                      weight="bold"
-                      style={{
-                        color: isCompleted
-                          ? theme.colors.success
-                          : isCurrent
-                          ? theme.colors.primaryDark
-                          : theme.colors.textMuted,
-                      }}
-                    >
-                      {isCompleted ? 'Completed' : isCurrent ? 'CURRENT' : item.recommendedWeek}
-                    </Text>
-                  </Box>
-                </Box>
-
-                <Text variant="caption" color="textMuted" marginLeft="l">
-                  {item.description}
+        {!isPausedLoss && (
+          <Box paddingHorizontal="m" marginTop="l">
+            <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="s">
+              <Box>
+                <Text variant="h3" color="textPrimary" weight="bold">
+                  Prenatal Milestones & Checkups
+                </Text>
+                <Text variant="caption" color="textMuted">
+                  General prenatal checkup timeline — confirm your schedule with your provider
                 </Text>
               </Box>
-            );
-          })}
-        </Box>
+            </Box>
+
+            {PRENATAL_MILESTONES.map((item) => {
+              const isCompleted = currentWeek > item.endWeek;
+              const isCurrent = currentWeek >= item.startWeek && currentWeek <= item.endWeek;
+
+              return (
+                <Box
+                  key={item.id}
+                  backgroundColor="surfaceElevated"
+                  borderRadius="m"
+                  padding="m"
+                  marginBottom="s"
+                  borderWidth={1}
+                  borderColor={isCurrent ? 'primary' : 'border'}
+                  style={{
+                    borderLeftWidth: 4,
+                    borderLeftColor: isCompleted
+                      ? theme.colors.success
+                      : isCurrent
+                      ? theme.colors.primary
+                      : theme.colors.border,
+                  }}
+                >
+                  <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom="xs">
+                    <Box flexDirection="row" alignItems="center" flex={1} marginRight="s">
+                      {isCompleted ? (
+                        <CheckCircleIcon size={18} color={theme.colors.success} weight="fill" style={{ marginRight: 6 }} />
+                      ) : isCurrent ? (
+                        <ClockIcon size={18} color={theme.colors.primary} weight="bold" style={{ marginRight: 6 }} />
+                      ) : (
+                        <CircleIcon size={18} color={theme.colors.textMuted} style={{ marginRight: 6 }} />
+                      )}
+                      <Text
+                        variant="body"
+                        weight="semibold"
+                        color={isCompleted ? 'textSecondary' : 'textPrimary'}
+                        style={{ flexShrink: 1 }}
+                      >
+                        {item.title}
+                      </Text>
+                    </Box>
+
+                    <Box
+                      backgroundColor={
+                        isCompleted
+                          ? 'successSoft'
+                          : isCurrent
+                          ? 'primaryLight'
+                          : 'inputBackground'
+                      }
+                      paddingHorizontal="xs"
+                      paddingVertical="xs"
+                      borderRadius="s"
+                    >
+                      <Text
+                        variant="micro"
+                        weight="bold"
+                        style={{
+                          color: isCompleted
+                            ? theme.colors.success
+                            : isCurrent
+                            ? theme.colors.primaryDark
+                            : theme.colors.textMuted,
+                        }}
+                      >
+                        {isCompleted ? 'Completed' : isCurrent ? 'CURRENT' : item.recommendedWeek}
+                      </Text>
+                    </Box>
+                  </Box>
+
+                  <Text variant="caption" color="textMuted" marginLeft="l">
+                    {item.description}
+                  </Text>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
       </ScrollView>
     </Box>
   );
