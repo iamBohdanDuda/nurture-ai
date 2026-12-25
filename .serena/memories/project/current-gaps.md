@@ -4,11 +4,11 @@ Audits: 2026-10-22 (security, design, AI integration), 2026-10-23 (code, cost, d
 Most findings were resolved on 2026-10-23 and 2026-12-25. What's left is listed under "Open".
 
 ## Open
-- Notifications V1 (2026-12-04): local automation is green (64 Jest notification tests, 26 Deno edge tests, 291 pgTAP assertions, iOS/Android Metro bundles, typecheck/check:edge clean). Native build/device checks, the remote migration push and the `habit-advisor` deploy are still pending — see `mem:project/notifications-test-status`.
+- Notifications V1 (2026-12-04): local automation is green (64 Jest notification tests, 26 Deno edge tests, 291 pgTAP assertions, iOS/Android Metro bundles, typecheck/check:edge clean). Native build/device checks are still pending — see `mem:project/notifications-test-status`.
 - Not yet smoke-tested with a real signed-in user: chat send and meal scan against the new `get_ai_usage()`/`increment_ai_scans()`. Deployed 2026-10-23: migrations pushed first, then chat-orchestrator + meal-scanner. Both return 401 without a JWT.
 - Removing native deps (bottom-sheet, chart-kit, nitro-modules, worklets-core, expo-sharing, view-shot) needs one new dev/release build to confirm.
 - On-device log history is capped at 500 per type (`trackingStore.ts` MAX_LOGS), so averages only see the device copy. The calendar and the doctor report read the server through `trackingService.fetchLogs`.
-- `habit-advisor` is not deployed (checked 2026-12-25), but the paywall sells a weekly AI habit review. Deploy it or take the claim off before release.
+- `habit-advisor` is deployed (v1, 2026-12-25). A real review has never been run: it needs a test account with Pro to check the Gemini reply, saved suggestions, 402 for free users and the 7-day cooldown.
 - Needs a clinician's review: the blood pressure and urgent-symptom wording, and the twins/triplets waiting text.
 - Not checked on a real device: notification delivery, camera, purchases, Android layout.
 - Chat titles are fixed at creation (first 30 chars). The local title logic in `chatService.sendMessage` never reaches the server row.

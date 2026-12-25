@@ -135,6 +135,7 @@ function makeDashboard(overrides: Partial<Awaited<ReturnType<typeof reminderServ
         avg_carbs_g: 200,
         avg_fat_g: 60,
         unsafe_meal_count: 0,
+        unchecked_meal_count: 0,
       },
       needs_weekly_ai_review: true,
     },
@@ -226,7 +227,41 @@ describe('RemindersScreen', () => {
     await waitFor(() => expect(proScreen.getByRole('button', { name: 'Run Weekly Review' })).toBeTruthy());
 
     await fireEvent.press(proScreen.getByRole('button', { name: 'Run Weekly Review' }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith('habit-advisor', expect.any(Object)));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('habit-advisor', {
+        trend_summary: expect.objectContaining({ window_days: 14 }),
+        // Without the id the advisor cannot suggest moving this reminder.
+        active_reminders: [expect.objectContaining({ id: 'rem-1', time_of_day: '08:00' })],
+        pregnancy_week: expect.any(Number),
+      })
+    );
+  });
+
+  it('does not send a pregnancy week to the review after a loss', async () => {
+    useSubscriptionStore.setState({ tier: 'premium', isPremium: true });
+    useAuthStore.setState({
+      user: { id: 'user-1', pregnancy_start_date: '2026-07-05', pregnancy_status: 'paused_loss' } as never,
+    });
+    const screen = await renderWithProviders(<RemindersScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Run Weekly Review' }));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('habit-advisor', expect.objectContaining({ pregnancy_week: null }))
+    );
+  });
+
+  it.each([
+    ['cooldown', /already had a review in the last 7 days/],
+    ['AI service unavailable', /could not be created/],
+  ])('explains a review that failed with "%s"', async (code, message) => {
+    const alert = jest.spyOn(Alert, 'alert');
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    useSubscriptionStore.setState({ tier: 'premium', isPremium: true });
+    invoke.mockRejectedValueOnce(new Error(code));
+    const screen = await renderWithProviders(<RemindersScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Run Weekly Review' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Review unavailable', expect.stringMatching(message)));
   });
 
   it('rejects out-of-range goals before saving', async () => {

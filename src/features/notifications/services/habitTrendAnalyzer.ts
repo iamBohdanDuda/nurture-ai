@@ -21,6 +21,8 @@ export interface MealLogEntry {
   carbs_g: number | null;
   fat_g: number | null;
   is_pregnancy_safe: boolean;
+  /** Null when the user added the meal by hand: nobody checked it. */
+  safety_analysis: string | null;
 }
 
 export interface ReminderEntry {
@@ -72,6 +74,7 @@ export interface HabitTrendSummary {
     avg_carbs_g: number;
     avg_fat_g: number;
     unsafe_meal_count: number;
+    unchecked_meal_count: number;
   };
   needs_weekly_ai_review: boolean;
 }
@@ -320,6 +323,7 @@ export function analyzeHabits(input: AnalyzerInput): HabitTrendSummary {
       unsafe_meal_count: input.meals.filter(
         (meal) => keys.includes(localDateKey(meal.logged_at, offset)) && !meal.is_pregnancy_safe
       ).length,
+      unchecked_meal_count: mealDays.flat().filter((meal) => meal.safety_analysis === null).length,
     },
     needs_weekly_ai_review: needsWeeklyAiReview,
   };

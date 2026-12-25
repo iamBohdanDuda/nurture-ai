@@ -416,13 +416,19 @@ function ReminderRow({
   );
 }
 
+/** Error codes of the habit-advisor function that need their own words. */
+const REVIEW_ERRORS: Record<string, string> = {
+  cooldown: 'You already had a review in the last 7 days. Come back next week for new suggestions.',
+  pro_required: 'The weekly review is part of Nurture+ Pro.',
+};
+
 export default function RemindersScreen() {
   const theme = useTheme<Theme>();
   const { width } = useWindowDimensions();
   const userId = useAuthStore((s) => s.user?.id);
   const isPremium = useSubscriptionStore((s) => s.isPremium);
   const customVitamins = useTrackingStore((s) => s.customVitamins);
-  const { currentWeek } = usePregnancyWeek();
+  const { currentWeek, isPausedLoss } = usePregnancyWeek();
 
   const [preferences, setPreferences] = useState<NotificationPreferences>(DEFAULT_PREFERENCES);
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -676,19 +682,20 @@ export default function RemindersScreen() {
         active_reminders: reminders
           .filter((reminder) => reminder.is_active)
           .map((reminder) => ({
+            id: reminder.id,
             title: reminder.title,
             reminder_type: reminder.reminder_type,
             time_of_day: reminder.time_of_day,
             days_of_week: reminder.days_of_week,
             interval_minutes: reminder.interval_minutes,
           })),
-        pregnancy_week: currentWeek,
+        pregnancy_week: isPausedLoss ? null : currentWeek,
       });
       await refresh();
       Alert.alert('Weekly review', result.summary);
     } catch (error: any) {
       console.warn('[Reminders] weekly review failed', error);
-      Alert.alert('Review unavailable', error?.message ?? 'Try again later.');
+      Alert.alert('Review unavailable', REVIEW_ERRORS[error?.message] ?? 'Your review could not be created. Try again in a moment.');
     } finally {
       setSaving(false);
     }
@@ -1077,7 +1084,7 @@ export default function RemindersScreen() {
                   <>
                     <Text variant="bodySmall" color="textSecondary" marginBottom="s">
                       {summary?.needs_weekly_ai_review
-                        ? 'Your week is ready. Your advisor receives only the compact trend summary, never raw logs.'
+                        ? 'Your week is ready. Your advisor receives a trend summary, your week and your active reminders, never raw logs.'
                         : 'You had a review in the last 7 days. Come back next week for new suggestions.'}
                     </Text>
                     <Button

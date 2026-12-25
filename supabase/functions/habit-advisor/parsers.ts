@@ -5,7 +5,9 @@ const CATEGORIES = ['hydration', 'medication', 'diet'] as const;
 const PROPOSAL_TYPES = ['create_reminder', 'adjust_time', 'habit_tip'] as const;
 const REMINDER_TYPES = ['medication', 'hydration', 'appointment'] as const;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
 const MAX_TEXT = 280;
+const MAX_REMINDERS = 20;
 
 export interface AdvisorProposal {
   category: (typeof CATEGORIES)[number];
@@ -28,7 +30,7 @@ function cleanPayload(raw: unknown): Record<string, unknown> {
   const input = raw as Record<string, unknown>;
   const payload: Record<string, unknown> = {};
 
-  if (typeof input.reminder_id === 'string' && /^[0-9a-f-]{36}$/i.test(input.reminder_id)) {
+  if (typeof input.reminder_id === 'string' && UUID_PATTERN.test(input.reminder_id)) {
     payload.reminder_id = input.reminder_id;
   }
   if (REMINDER_TYPES.includes(input.reminder_type as never)) {
@@ -55,13 +57,34 @@ function cleanPayload(raw: unknown): Record<string, unknown> {
   return payload;
 }
 
+/** The user's active reminders as sent by the app, cut to size. One without an id could never be moved, so it is left out. */
+export function boundedReminders(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MAX_REMINDERS).flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const reminder = item as Record<string, unknown>;
+    if (typeof reminder.id !== 'string' || !UUID_PATTERN.test(reminder.id)) return [];
+    return [{
+      id: reminder.id,
+      title: String(reminder.title ?? '').slice(0, 80),
+      reminder_type: String(reminder.reminder_type ?? '').slice(0, 20),
+      time_of_day: String(reminder.time_of_day ?? '').slice(0, 5),
+      days_of_week: Array.isArray(reminder.days_of_week) ? reminder.days_of_week.slice(0, 7) : null,
+      interval_minutes: Number(reminder.interval_minutes) || null,
+    }];
+  });
+}
+
 function asObject(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
 }
 
-/** Tolerates code fences and surrounding prose; returns null when the model ignored the shape. */
-export function parseAdvisorReply(text: string): AdvisorReply | null {
+/**
+ * Tolerates code fences and surrounding prose; returns null when the model ignored the shape.
+ * `reminderIds` are the user's active reminders: the only ones a suggestion may move.
+ */
+export function parseAdvisorReply(text: string, reminderIds: readonly string[]): AdvisorReply | null {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '');
   const start = trimmed.indexOf('{');
   const end = trimmed.lastIndexOf('}');
@@ -92,8 +115,8 @@ export function parseAdvisorReply(text: string): AdvisorReply | null {
     const payload = cleanPayload(item.suggested_payload);
     // A reminder suggestion without a time cannot be applied, so drop it rather than save a dead proposal.
     if (proposalType === 'create_reminder' && !payload.time_of_day) continue;
-    // An adjust_time proposal must name an existing reminder and the new time.
-    if (proposalType === 'adjust_time' && !(payload.reminder_id && payload.time_of_day)) continue;
+    // An adjust_time proposal must name an existing reminder and the new time; models invent ids.
+    if (proposalType === 'adjust_time' && !(reminderIds.includes(payload.reminder_id as string) && payload.time_of_day)) continue;
 
     proposals.push({
       category: category as AdvisorProposal['category'],

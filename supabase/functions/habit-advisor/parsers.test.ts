@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { MAX_PROPOSALS, parseAdvisorReply } from './parsers.ts';
+import { boundedReminders, MAX_PROPOSALS, parseAdvisorReply as parse } from './parsers.ts';
+
+const REMINDER_ID = '11111111-1111-4111-8111-111111111111';
+const parseAdvisorReply = (text: string) => parse(text, [REMINDER_ID]);
 
 const valid = JSON.stringify({
   summary: 'Your hydration is steady and prenatal adherence improved.',
@@ -16,7 +19,7 @@ const valid = JSON.stringify({
       proposal_type: 'adjust_time',
       title: 'Move prenatal to breakfast',
       summary: 'You usually log it at 08:30.',
-      suggested_payload: { reminder_id: '11111111-1111-4111-8111-111111111111', time_of_day: '08:30' },
+      suggested_payload: { reminder_id: REMINDER_ID, time_of_day: '08:30' },
     },
   ],
 });
@@ -75,4 +78,22 @@ Deno.test('parseAdvisorReply caps proposals and sanitizes payload fields', () =>
   assert.deepEqual(payload.days_of_week, [1, 3]);
   assert.equal(payload.target_key, 'x'.repeat(60));
   assert.equal(payload.extra, undefined);
+});
+
+Deno.test('parseAdvisorReply only moves a reminder the user has', () => {
+  assert.equal(parse(valid, [REMINDER_ID])?.proposals.length, 2);
+  assert.deepEqual(parse(valid, [])?.proposals.map((item) => item.proposal_type), ['create_reminder']);
+});
+
+Deno.test('boundedReminders keeps the id a suggestion needs, and drops rows without one', () => {
+  const [reminder, ...rest] = boundedReminders([
+    { id: REMINDER_ID, title: 'x'.repeat(200), reminder_type: 'medication', time_of_day: '08:00', extra: 'dropped' },
+    { id: 'not-an-id', title: 'Iron' },
+    null,
+  ]);
+  assert.equal(rest.length, 0);
+  assert.equal(reminder.id, REMINDER_ID);
+  assert.equal(reminder.title.length, 80);
+  assert.equal('extra' in reminder, false);
+  assert.deepEqual(boundedReminders('nonsense'), []);
 });

@@ -251,10 +251,8 @@ export const reminderService = {
 
     if (proposal.proposal_type !== 'habit_tip') {
       if (proposal.proposal_type === 'adjust_time' && reminderId && validTime(payload.time_of_day)) {
-        await this.updateReminder(reminderId, {
-          time_of_day: validTime(payload.time_of_day),
-          schedule_kind: 'daily',
-        });
+        // Only the time: a pill taken on Mondays must not start ringing every day.
+        await this.updateReminder(reminderId, { time_of_day: validTime(payload.time_of_day) });
       } else {
         const row = payloadToReminder(userId, payload);
         await this.createReminder(userId, {
@@ -308,7 +306,7 @@ export const reminderService = {
         .gte('logged_at', since),
       supabase
         .from('meal_logs')
-        .select('calories, protein_g, carbs_g, fat_g, is_pregnancy_safe, logged_at')
+        .select('calories, protein_g, carbs_g, fat_g, is_pregnancy_safe, safety_analysis, logged_at')
         .eq('user_id', userId)
         .gte('logged_at', since),
     ]);

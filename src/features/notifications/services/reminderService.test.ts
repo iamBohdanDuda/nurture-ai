@@ -189,7 +189,7 @@ describe('proposal resolution', () => {
     expect(lastEq).toHaveBeenCalledWith('user_id', 'user-1');
   });
 
-  it('moves an existing reminder for an adjust_time proposal', async () => {
+  it('moves only the time of an existing reminder, so its days stay as the user set them', async () => {
     const updateReminder = jest.spyOn(reminderService, 'updateReminder').mockResolvedValue({} as Reminder);
     mockProposalStatusUpdate();
 
@@ -204,10 +204,7 @@ describe('proposal resolution', () => {
       })
     );
 
-    expect(updateReminder).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111', {
-      time_of_day: '08:30',
-      schedule_kind: 'daily',
-    });
+    expect(updateReminder).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111', { time_of_day: '08:30' });
   });
 
   it('accepts a habit_tip without touching reminders', async () => {

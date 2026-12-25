@@ -165,9 +165,9 @@ describe('habitTrendAnalyzer', () => {
       hydration: [],
       vitamins: [],
       meals: [
-        { logged_at: daysAgo(0, 12), calories: 500, protein_g: 20, carbs_g: 40, fat_g: 10, is_pregnancy_safe: true },
-        { logged_at: daysAgo(0, 18), calories: 700, protein_g: 30, carbs_g: 60, fat_g: 20, is_pregnancy_safe: false },
-        { logged_at: daysAgo(1, 12), calories: 600, protein_g: 25, carbs_g: 50, fat_g: 15, is_pregnancy_safe: true },
+        { logged_at: daysAgo(0, 12), calories: 500, protein_g: 20, carbs_g: 40, fat_g: 10, is_pregnancy_safe: true, safety_analysis: 'Fine.' },
+        { logged_at: daysAgo(0, 18), calories: 700, protein_g: 30, carbs_g: 60, fat_g: 20, is_pregnancy_safe: false, safety_analysis: 'Raw fish.' },
+        { logged_at: daysAgo(1, 12), calories: 600, protein_g: 25, carbs_g: 50, fat_g: 15, is_pregnancy_safe: true, safety_analysis: null },
       ],
       reminders: [],
       isPro: true,
@@ -179,6 +179,7 @@ describe('habitTrendAnalyzer', () => {
       avg_calories: 900,
       avg_protein_g: 38,
       unsafe_meal_count: 1,
+      unchecked_meal_count: 1,
     });
     expect(summary.needs_weekly_ai_review).toBe(false);
 

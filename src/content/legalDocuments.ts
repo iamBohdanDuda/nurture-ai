@@ -1,6 +1,6 @@
 export type LegalDocumentKey = 'terms' | 'privacy' | 'disclaimer' | 'licenses';
 
-export const LEGAL_POLICY_VERSION = '2026-12-25.1';
+export const LEGAL_POLICY_VERSION = '2026-12-25.2';
 
 export interface LegalSection {
   heading: string;
@@ -66,7 +66,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         heading: '3. Third-Party Sub-Processors',
-        body: 'To operate NurtureAI, data is transmitted securely over TLS to:\n• Supabase (database, authentication, and server-side edge functions).\n• Google Gemini API and/or Groq (AI chat, chat image analysis, meal photo analysis, and the optional weekly habit review, which receives a compact trend summary rather than raw logs).\n• RevenueCat (subscription entitlement verification using your account ID).\n• Apple App Store / Google Play (in-app purchase billing).',
+        body: 'To operate NurtureAI, data is transmitted securely over TLS to:\n• Supabase (database, authentication, and server-side edge functions).\n• Google Gemini API and/or Groq (AI chat, chat image analysis, meal photo analysis, and the optional weekly habit review, which receives a compact trend summary, your pregnancy week and your active reminders rather than raw logs).\n• RevenueCat (subscription entitlement verification using your account ID).\n• Apple App Store / Google Play (in-app purchase billing).',
       },
       {
         heading: '4. Your Privacy Rights (GDPR, UK GDPR & US State Laws)',

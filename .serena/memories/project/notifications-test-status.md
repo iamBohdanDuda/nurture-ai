@@ -24,13 +24,13 @@
 7. `expo-notifications` is a new native dependency: needs a fresh dev/release build; Expo Go cannot validate the production plugin config.
 
 ## Requires remote deploy / credentials
-1. Migration `20261204141608_notifications_habit_trends.sql` is not pushed to the linked Supabase project. Run `supabase db push --dry-run` first; local pgTAP proves SQL/RLS only.
-2. `habit-advisor` is not deployed. Needs `GEMINI_API_KEY` and a Pro account to verify 402/free, 7-day cooldown, Gemini JSON output and `habit_proposals` inserts.
-3. `chat-orchestrator` `get_habit_trends` / `propose_reminder` need a deployed function, live model and Pro account.
+1. Migration `20261204141608_notifications_habit_trends.sql` is live (tables and policies checked 2026-12-25).
+2. `habit-advisor` is deployed (v1, 2026-12-25). A real review has never been run: it needs a test account with Pro to check the Gemini reply, saved suggestions, 402 for free users and the 7-day cooldown.
+3. `chat-orchestrator` is deployed (v22), but `get_habit_trends` / `propose_reminder` still need a check with a live model and a Pro account.
 4. Remote RLS + data export + delete-account with a signed-in user (export includes `reminders`, `notification_preferences`, `habit_proposals`).
 5. Weekly AI Review end-to-end against the deployed function.
 
 ## Not covered by tests
-- `habit-advisor/index.ts` request/response integration (only parsers are unit-tested).
+- `habit-advisor/index.ts` request/response integration (only `parsers.ts` is unit-tested).
 - Native `expo-notifications` plugin config (icon/color) rendering.
 - Signed-in remote data export round-trip (the local payload shape is covered in `settings.test.tsx`).
