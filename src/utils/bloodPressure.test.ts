@@ -10,6 +10,11 @@ describe('bloodPressure utilities', () => {
     expect(classifyBloodPressure(138, 112)).toBe('urgent_seek_care');
   });
 
+  it('never calls a reading normal when a warning symptom is ticked', () => {
+    expect(classifyBloodPressure(138, 88, ['Severe headache'])).toBe('high_call_provider');
+    expect(classifyBloodPressure(112, 70, ['Vision changes'])).toBe('high_call_provider');
+  });
+
   it('returns notices only for elevated clinical follow-up levels', () => {
     expect(getBloodPressureNotice('normal')).toBeNull();
     expect(getBloodPressureNotice('elevated')).toBeNull();

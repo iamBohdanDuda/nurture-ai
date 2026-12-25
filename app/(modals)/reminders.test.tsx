@@ -12,7 +12,6 @@ import {
   DEFAULT_PREFERENCES,
   reminderService,
 } from '@/features/notifications/services/reminderService';
-import { syncScheduledNotifications } from '@/features/notifications/services/notificationScheduler';
 import { type HabitProposal, type Reminder } from '@/types/database';
 
 jest.mock('expo-router', () => ({
@@ -185,7 +184,7 @@ describe('RemindersScreen', () => {
       'user-1',
       expect.objectContaining({ notifications_enabled: true })
     );
-    expect(syncScheduledNotifications).toHaveBeenCalled();
+    expect(syncForUser).toHaveBeenCalledWith('user-1');
   });
 
   it('creates a hydration reminder and applies/dismisses proposals', async () => {
@@ -282,7 +281,7 @@ describe('RemindersScreen', () => {
         expect.objectContaining({ pills_enabled: false })
       )
     );
-    expect(syncScheduledNotifications).toHaveBeenCalled();
+    expect(syncForUser).toHaveBeenCalledWith('user-1');
   });
 
   it('saves a reminder time and deletes after confirmation', async () => {

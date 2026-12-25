@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,14 +27,11 @@ export function KickCounter() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { currentWeek, babyLabels, isMultiple } = usePregnancyWeek();
-  const { kickLogs, addKickLog } = useTrackingStore();
-
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const { kickLogs, addKickLog, kickSession, setKickSession } = useTrackingStore();
+  const counts = kickSession?.counts ?? {};
   const [selectedBaby, setSelectedBaby] = useState<string>(babyLabels[0] ?? 'Baby');
-  const [isActive, setIsActive] = useState(false);
-  const [seconds, setSeconds] = useState(0);
+  const [nowMs, setNowMs] = useState(Date.now());
   const [isSaving, setIsSaving] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!babyLabels.includes(selectedBaby)) {
@@ -42,53 +39,62 @@ export function KickCounter() {
     }
   }, [babyLabels, selectedBaby]);
 
+  const isRunning = kickSession !== null && kickSession.endedAt === null;
   useEffect(() => {
-    if (isActive) {
-      timerRef.current = setInterval(() => {
-        setSeconds((s) => s + 1);
-      }, 1000);
-    } else if (timerRef.current) {
-      clearInterval(timerRef.current);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isActive]);
+    if (!isRunning) return;
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isRunning]);
+
+  // Measured from the clock: counting ticks stops while the phone is locked.
+  const secondsUntil = (endMs: number) =>
+    kickSession ? Math.max(0, Math.floor((endMs - Date.parse(kickSession.startedAt)) / 1000)) : 0;
+  const seconds = secondsUntil(kickSession?.endedAt ? Date.parse(kickSession.endedAt) : nowMs);
 
   const activeBaby = isMultiple ? selectedBaby : babyLabels[0] ?? 'Baby';
   const activeCount = counts[activeBaby] ?? 0;
   const totalCount = babyLabels.reduce((sum, label) => sum + (counts[label] ?? 0), 0);
 
   const handleTapKick = (babyLabel: string) => {
-    if (!isActive) {
-      setIsActive(true);
-    }
-    setCounts((prev) => ({
-      ...prev,
-      [babyLabel]: (prev[babyLabel] ?? 0) + 1,
-    }));
+    const session = useTrackingStore.getState().kickSession ?? {
+      id: createSessionId(),
+      startedAt: new Date().toISOString(),
+      endedAt: null,
+      counts: {},
+    };
+    setNowMs(Date.now());
+    setKickSession({
+      ...session,
+      endedAt: null,
+      counts: { ...session.counts, [babyLabel]: (session.counts[babyLabel] ?? 0) + 1 },
+    });
   };
 
   const handleFinishSession = async () => {
-    if (totalCount === 0 || isSaving) return;
-    setIsActive(false);
-    if (timerRef.current) clearInterval(timerRef.current);
+    if (!kickSession || totalCount === 0 || isSaving) return;
+    const endedAt = kickSession.endedAt ?? new Date().toISOString();
+    const duration = secondsUntil(Date.parse(endedAt));
+    let unsaved = { ...kickSession, endedAt };
+    setKickSession(unsaved);
 
     if (user?.id) {
       setIsSaving(true);
       try {
-        const sessionId = isMultiple ? createSessionId() : null;
+        const sessionId = isMultiple ? kickSession.id : null;
         const entries = babyLabels.filter((label) => (counts[label] ?? 0) > 0);
         for (const label of entries) {
           const log = await trackingService.logKickSession(
             user.id,
             counts[label] ?? 0,
-            seconds,
+            duration,
             currentWeek,
             undefined,
             { babyLabel: label, sessionId }
           );
           addKickLog(log);
+          // Saved babies leave the session, so a retry after a failure can't save them twice.
+          unsaved = { ...unsaved, counts: { ...unsaved.counts, [label]: 0 } };
+          setKickSession(unsaved);
         }
       } catch (err) {
         // Keep counts on screen so Save Session can be tapped again
@@ -101,16 +107,10 @@ export function KickCounter() {
       }
     }
 
-    setCounts({});
-    setSeconds(0);
+    setKickSession(null);
   };
 
-  const handleResetSession = () => {
-    setIsActive(false);
-    if (timerRef.current) clearInterval(timerRef.current);
-    setCounts({});
-    setSeconds(0);
-  };
+  const handleResetSession = () => setKickSession(null);
 
   const formatTimer = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);

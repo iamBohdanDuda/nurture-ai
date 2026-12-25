@@ -34,7 +34,6 @@ import {
 import {
   type HabitTrendSummary,
 } from '@/features/notifications/services/habitTrendAnalyzer';
-import { syncScheduledNotifications } from '@/features/notifications/services/notificationScheduler';
 import {
   type HabitProposal,
   type NotificationPreferences,
@@ -498,9 +497,7 @@ export default function RemindersScreen() {
     try {
       const next = await reminderService.updatePreferences(userId, { ...preferences, ...patch });
       applyPreferences(next);
-      await syncScheduledNotifications(reminders, next, {
-        utcOffsetMinutes: -new Date().getTimezoneOffset(),
-      });
+      await reminderService.syncNotificationsForUser(userId);
     } catch (error) {
       console.warn('[Reminders] save failed', error);
       Alert.alert('Not saved', 'Could not save your reminder preferences. Try again.');

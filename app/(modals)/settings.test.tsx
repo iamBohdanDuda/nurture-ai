@@ -1,10 +1,11 @@
 import React from 'react';
-import { Share } from 'react-native';
+import { Alert, Share } from 'react-native';
 import SettingsScreen from './settings';
 import { supabase } from '@/config/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { authService } from '@/features/auth/services/authService';
+import { trackingService } from '@/features/tracking/services/trackingService';
 import { biometricAuthService } from '@/features/auth/services/biometricAuthService';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { fireEvent, renderWithProviders, waitFor } from '../../test/testUtils';
@@ -237,6 +238,94 @@ describe('SettingsScreen biometric security toggle', () => {
         ultrasound_ga_days: 86,
         ob_lock_enabled: true,
       })
+    );
+  });
+});
+
+describe('SettingsScreen pregnancy changes', () => {
+  const pausedUser = { ...testUser, pregnancy_status: 'paused_loss' as const, baby_count: 2, baby_labels: ['Mia', 'Leo'] };
+  const archive = { id: 'arch-1', label: 'Pregnancy (Jan 2026)', status: 'paused_loss', pregnancy_start_date: '2026-01-01', ended_at: '2026-03-01T00:00:00.000Z' };
+  const calls: string[] = [];
+
+  beforeEach(() => {
+    calls.length = 0;
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
+    useAuthStore.setState({ user: pausedUser, isAuthenticated: true });
+    (useAuth as jest.Mock).mockReturnValue({ signOut: jest.fn(), deleteAccount: jest.fn() });
+    biometrics.getBiometricStatus.mockResolvedValue({ supported: false, enrolled: false, available: false, label: 'Biometrics', kind: 'biometrics' });
+    biometrics.hasStoredCredentials.mockResolvedValue(false);
+    jest.spyOn(trackingService, 'listArchivedPregnancies').mockResolvedValue([archive] as never);
+    jest.spyOn(trackingService, 'buildPregnancySnapshot').mockResolvedValue({ kick_logs: [] });
+    jest.spyOn(trackingService, 'updateArchivedSnapshot').mockImplementation(async () => {
+      calls.push('archive');
+      return archive as never;
+    });
+    jest.spyOn(trackingService, 'deleteActivePregnancyLogs').mockImplementation(async () => {
+      calls.push('delete');
+    });
+    mockAuthService.updateUserProfile.mockReset();
+    mockAuthService.updateUserProfile.mockImplementation(async () => {
+      calls.push('profile');
+      return testUser as never;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  async function startFresh() {
+    const screen = await renderWithProviders(<SettingsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start a New Journey' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Ultrasound dating method' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Fresh' }));
+    return screen;
+  }
+
+  it('refreshes the saved copy, updates the profile, and deletes the old logs last', async () => {
+    await startFresh();
+
+    await waitFor(() => expect(calls).toEqual(['archive', 'profile', 'delete']));
+    expect(mockAuthService.updateUserProfile).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        pregnancy_status: 'active',
+        dating_source: 'ultrasound',
+        baby_count: 1,
+        baby_labels: ['Baby'],
+        multiples_type: null,
+      })
+    );
+  });
+
+  it('deletes nothing when the saved copy cannot be refreshed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    jest.spyOn(trackingService, 'buildPregnancySnapshot').mockRejectedValue(new Error('offline'));
+
+    await startFresh();
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not start new journey', 'offline'));
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps the typed baby names when the same number of babies is tapped again', async () => {
+    const screen = await renderWithProviders(<SettingsScreen />);
+    await fireEvent.press(screen.getByText('Twins'));
+    expect(mockAuthService.updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('saves the baseline weight in the chosen unit and never clears it on a typo', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    useTrackingStore.setState({ weightUnit: 'lbs' });
+    const screen = await renderWithProviders(<SettingsScreen />);
+    const weight = screen.getAllByPlaceholderText('Optional')[0];
+
+    await fireEvent.changeText(weight, '6');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Baseline' }));
+    expect(alert).toHaveBeenCalledWith('Check your measurements', expect.stringContaining('lbs'));
+    expect(mockAuthService.updateUserProfile).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(weight, '143,3');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Baseline' }));
+    await waitFor(() =>
+      expect(mockAuthService.updateUserProfile).toHaveBeenCalledWith('user-1', { pre_pregnancy_weight_kg: 65, height_cm: null })
     );
   });
 });

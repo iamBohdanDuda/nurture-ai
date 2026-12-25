@@ -34,7 +34,7 @@ import { FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { getMultipleWeekNote, getWeekInfo } from '@/utils/pregnancy';
-import { formatTrimesterLabel } from '@/utils/date';
+import { formatTrimesterLabel, toISODateKey } from '@/utils/date';
 import { PREGNANCY_TOTAL_WEEKS } from '@/core/constants';
 
 // Medical and clinical prenatal milestones
@@ -156,9 +156,12 @@ export function PregnancyCalendarScreen() {
   } = usePregnancyWeek();
 
   // Tracking data for calendar activity dots
-  const hydrationLogs = useTrackingStore((s) => s.hydrationLogs);
-  const symptomLogs = useTrackingStore((s) => s.symptomLogs);
-  const kickLogs = useTrackingStore((s) => s.kickLogs);
+  const { hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs } =
+    useTrackingStore();
+  const activeDays = useMemo(() => {
+    const logs = [hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs];
+    return new Set(logs.flatMap((list) => list.map((log) => toISODateKey(log.logged_at))));
+  }, [hydrationLogs, symptomLogs, kickLogs, mealLogs, weightLogs, glucoseLogs, bloodPressureLogs]);
 
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -211,15 +214,6 @@ export function PregnancyCalendarScreen() {
       isDueDate: isDue,
       totalDays,
     };
-  };
-
-  // Activity check for any date
-  const hasActivityOnDate = (date: Date) => {
-    const dateStr = format(date, 'yyyy-MM-dd');
-    const hasWater = hydrationLogs.some((h) => h.logged_at?.startsWith(dateStr));
-    const hasSymptoms = symptomLogs.some((s) => s.logged_at?.startsWith(dateStr));
-    const hasKicks = kickLogs.some((k) => k.logged_at?.startsWith(dateStr));
-    return hasWater || hasSymptoms || hasKicks;
   };
 
   // Selected date info
@@ -528,7 +522,7 @@ export function PregnancyCalendarScreen() {
                     const isSelected = isSameDay(date, selectedDate);
                     const isToday = isSameDay(date, new Date());
                     const gest = getGestationalInfoForDate(date);
-                    const hasActivity = hasActivityOnDate(date);
+                    const hasActivity = activeDays.has(toISODateKey(date));
 
                     // Determine period style
                     let cellBg = theme.colors.mainBackground;

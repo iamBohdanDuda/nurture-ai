@@ -1,5 +1,5 @@
 import React from 'react';
-import { format } from 'date-fns';
+import { format, startOfDay, subDays } from 'date-fns';
 import { useTheme } from '@shopify/restyle';
 import { ChartBarIcon } from 'phosphor-react-native';
 import { Card, Box, Text } from '@/theme/restyleComponents';
@@ -15,7 +15,7 @@ export function WeeklyAveragesWidget() {
   // Compute 7-day metrics based on stored logs
   const calculateAverages = () => {
     const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = startOfDay(subDays(now, 6));
     const todayStr = format(now, 'yyyy-MM-dd');
 
     // 1. Calories: group by date (YYYY-MM-DD)

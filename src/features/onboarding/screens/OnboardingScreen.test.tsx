@@ -137,6 +137,26 @@ describe('OnboardingScreen', () => {
     expect(router.replace).toHaveBeenCalledWith('/(tabs)/home');
   });
 
+  it('reads a decimal comma, and does not finish with a measurement it cannot read', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    const screen = await renderWithProviders(<OnboardingScreen />);
+    const [weight, height] = screen.getAllByPlaceholderText('Optional');
+
+    await fireEvent.changeText(weight, '655');
+    await fireEvent.press(screen.getByText("Let's Go!"));
+    expect(alert).toHaveBeenCalledWith('Check your measurements', expect.any(String));
+    expect(createUserProfile).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(weight, '65,5');
+    await fireEvent.changeText(height, '168');
+    await fireEvent.press(screen.getByText("Let's Go!"));
+    await waitFor(() =>
+      expect(createUserProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ pre_pregnancy_weight_kg: 65.5, height_cm: 168 })
+      )
+    );
+  });
+
   it('saves OB-Lock ultrasound dating fields when completing onboarding', async () => {
     useOnboardingStore.setState({
       data: {

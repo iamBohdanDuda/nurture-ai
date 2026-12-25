@@ -37,7 +37,7 @@ describe('HomeScreen vitamin card', () => {
     useAuthStore.setState({
       user: { id: 'user-1', first_name: 'Alex', pregnancy_start_date: '2026-01-01' } as never,
     });
-    logWater.mockResolvedValue({ id: 'water-1' });
+    logWater.mockImplementation(async () => ({ id: 'water-1', amount_ml: 250, logged_at: new Date().toISOString() }));
     logVitamin.mockResolvedValue({ id: 'vitamin-1' });
     afterWaterLogged.mockResolvedValue(0);
     afterVitaminLogged.mockResolvedValue(0);
@@ -89,6 +89,7 @@ describe('HomeScreen vitamin card', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Add 250 ml water' }));
 
     await waitFor(() => expect(logWater).toHaveBeenCalledWith('user-1', 250, 2000));
+    await waitFor(() => expect(useTrackingStore.getState().todayWater).toBe(250));
   });
 
   it('reflects renamed and hidden default vitamins in the home shortcut', async () => {

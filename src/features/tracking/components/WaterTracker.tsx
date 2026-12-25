@@ -19,7 +19,7 @@ const WATER_GLASS_SIZE = 250; // ml
 export function WaterTracker() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
-  const { todayWater, logWater } = useTrackingStore();
+  const { todayWater, addWaterLog } = useTrackingStore();
   const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
 
   const progress = Math.min((todayWater / waterGoal) * 100, 100);
@@ -28,8 +28,7 @@ export function WaterTracker() {
   const handleAddWater = async () => {
     if (!user?.id) return;
     try {
-      await trackingService.logWater(user.id, WATER_GLASS_SIZE, waterGoal);
-      logWater(WATER_GLASS_SIZE, undefined, waterGoal);
+      addWaterLog(await trackingService.logWater(user.id, WATER_GLASS_SIZE, waterGoal));
       reminderService
         .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
         .catch((error) => console.warn('Failed to update hydration nudges', error));

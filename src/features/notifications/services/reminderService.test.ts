@@ -6,8 +6,9 @@ jest.mock('./notificationScheduler', () => ({
 
 import { supabase } from '@/config/supabase';
 import { type HabitProposal, type Reminder } from '@/types/database';
-import { suppressNotificationsToday } from './notificationScheduler';
-import { payloadToReminder, reminderService } from './reminderService';
+import { suppressNotificationsToday, syncScheduledNotifications } from './notificationScheduler';
+import { useTrackingStore } from '@/stores/trackingStore';
+import { DEFAULT_PREFERENCES, payloadToReminder, reminderService } from './reminderService';
 
 const from = supabase.from as jest.Mock;
 const suppress = suppressNotificationsToday as jest.Mock;
@@ -94,6 +95,44 @@ describe('payloadToReminder', () => {
       expect(row.schedule_kind).toBe('daily');
       expect(row.interval_minutes).toBeNull();
     }
+  });
+});
+
+describe('syncNotificationsForUser', () => {
+  beforeEach(() => {
+    useTrackingStore.setState(useTrackingStore.getInitialState(), true);
+    jest.spyOn(reminderService, 'getPreferences').mockResolvedValue({ ...DEFAULT_PREFERENCES, user_id: 'user-1' } as never);
+    jest.spyOn(reminderService, 'listReminders').mockResolvedValue([]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("passes today's progress, so a pill already taken is not scheduled again", async () => {
+    const loggedAt = new Date().toISOString();
+    useTrackingStore.setState({
+      vitaminsTaken: ['prenatal'],
+      todayWater: 2000,
+      hydrationLogs: [{ id: 'w', user_id: 'user-1', amount_ml: 2000, daily_target_ml: 2000, logged_at: loggedAt }],
+    });
+
+    await reminderService.syncNotificationsForUser('user-1');
+
+    expect(syncScheduledNotifications).toHaveBeenLastCalledWith(
+      [],
+      expect.anything(),
+      expect.objectContaining({ vitaminsTaken: ['prenatal'], hydrationMet: true, lastHydrationAt: loggedAt })
+    );
+  });
+
+  it("does not hold back today's pill because of yesterday's tick", async () => {
+    useTrackingStore.setState({ vitaminsTaken: ['prenatal'], todayWater: 2000, lastResetDate: '2020-01-01' });
+
+    await reminderService.syncNotificationsForUser('user-1');
+
+    expect(syncScheduledNotifications).toHaveBeenLastCalledWith(
+      [],
+      expect.anything(),
+      expect.objectContaining({ vitaminsTaken: [], hydrationMet: false, lastHydrationAt: null })
+    );
   });
 });
 

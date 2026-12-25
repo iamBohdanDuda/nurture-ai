@@ -3,6 +3,9 @@ import { type GlucoseContext, type GlucoseUnit, type Json } from '@/types/databa
 
 const MGDL_PER_MMOL = 18.0182;
 
+/** Targets outside this range are ignored on read, so they must be rejected on save. */
+export const GLUCOSE_TARGET_RANGE_MGDL = { min: 40, max: 300 };
+
 export interface GlucoseTargetsMgdl {
   fasting_max_mgdl: number;
   post_1h_max_mgdl: number;
@@ -59,7 +62,7 @@ export function resolveGlucoseTargets(raw?: Json | null): GlucoseTargetsMgdl {
   const obj = raw as Record<string, unknown>;
   const num = (key: keyof GlucoseTargetsMgdl) => {
     const v = Number(obj[key]);
-    return Number.isFinite(v) && v >= 40 && v <= 300 ? v : DEFAULT_GLUCOSE_TARGETS_MGDL[key];
+    return v >= GLUCOSE_TARGET_RANGE_MGDL.min && v <= GLUCOSE_TARGET_RANGE_MGDL.max ? v : DEFAULT_GLUCOSE_TARGETS_MGDL[key];
   };
   return {
     fasting_max_mgdl: num('fasting_max_mgdl'),
@@ -82,15 +85,19 @@ export function getUpperReferenceForContext(
 
 /**
  * Classifies a glucose reading against general educational defaults or user-entered clinician targets.
+ * Compares the rounded values the user sees: 5.3 mmol/L is stored as 95.5 mg/dL, so comparing raw mg/dL
+ * would flag a reading exactly at the 95 mg/dL (5.3 mmol/L) limit.
  * Not a medical diagnosis or dosing decision.
  */
 export function classifyGlucoseReading(
   mgdl: number,
   context: GlucoseContext,
-  targets: GlucoseTargetsMgdl = DEFAULT_GLUCOSE_TARGETS_MGDL
+  targets: GlucoseTargetsMgdl = DEFAULT_GLUCOSE_TARGETS_MGDL,
+  unit: GlucoseUnit = 'mg/dL'
 ): GlucoseClassification {
-  if (mgdl < targets.low_mgdl) return 'below_reference';
+  const shown = fromMgdl(mgdl, unit);
+  if (shown < fromMgdl(targets.low_mgdl, unit)) return 'below_reference';
   const upper = getUpperReferenceForContext(context, targets);
-  if (upper !== null && mgdl > upper) return 'above_reference';
+  if (upper !== null && shown > fromMgdl(upper, unit)) return 'above_reference';
   return 'within_reference';
 }

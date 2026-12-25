@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Keyboard, TextInput } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@shopify/restyle';
@@ -29,7 +29,7 @@ export function BloodPressureLogger() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { currentWeek } = usePregnancyWeek();
-  const { bloodPressureLogs, addBloodPressureLog, removeBloodPressureLog, setBloodPressureLogs } = useTrackingStore();
+  const { bloodPressureLogs, addBloodPressureLog, removeBloodPressureLog } = useTrackingStore();
 
   const [systolicInput, setSystolicInput] = useState('');
   const [diastolicInput, setDiastolicInput] = useState('');
@@ -37,20 +37,6 @@ export function BloodPressureLogger() {
   const [position, setPosition] = useState<BloodPressurePosition>('seated');
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    trackingService
-      .listBloodPressureLogs(user.id)
-      .then((logs) => {
-        if (active && logs.length > 0) setBloodPressureLogs(logs);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user?.id, setBloodPressureLogs]);
 
   const toggleSymptom = (item: string) => {
     setSymptoms((prev) => (prev.includes(item) ? prev.filter((s) => s !== item) : [...prev, item]));

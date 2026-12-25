@@ -1,5 +1,6 @@
 import { supabase } from '@/config/supabase';
 import { useAuthStore } from '@/stores/authStore';
+import { useTrackingStore } from '@/stores/trackingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import {
   DEFAULT_DAILY_CALORIE_GOAL,
@@ -341,7 +342,13 @@ export const reminderService = {
     const preferences = await this.getPreferences(userId);
     setAppSettings(preferences);
     const reminders = await this.listReminders(userId);
+    // The schedule is rebuilt from scratch, so without today's progress a pill already taken would ring again.
+    useTrackingStore.getState().checkAndResetIfNewDay();
+    const { vitaminsTaken, todayWater, hydrationLogs } = useTrackingStore.getState();
     return syncScheduledNotifications(reminders, preferences, {
+      vitaminsTaken,
+      hydrationMet: todayWater >= preferences.daily_water_goal_ml,
+      lastHydrationAt: todayWater > 0 ? hydrationLogs[0]?.logged_at : null,
       ...options,
       now: new Date(),
       utcOffsetMinutes: -new Date().getTimezoneOffset(),

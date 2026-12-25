@@ -33,6 +33,8 @@ export interface ScheduleOptions {
   utcOffsetMinutes?: number;
   hydrationMet?: boolean;
   lastHydrationAt?: string | null;
+  /** Vitamin ids already ticked today: their reminders must not come back (double-dose risk). */
+  vitaminsTaken?: string[];
   pregnancyStatus?: 'active' | 'paused_loss' | 'completed';
 }
 
@@ -166,7 +168,12 @@ function planReminder(
     const dayDate = atLocalTime(now, day, start);
     const dateKey = localDateKey(dayDate, offset);
     const isToday = dateKey === todayKey;
-    const hydrationDone = reminder.reminder_type === 'hydration' && isToday && !!options.hydrationMet;
+    const doneToday =
+      isToday &&
+      ((reminder.reminder_type === 'hydration' && !!options.hydrationMet) ||
+        (reminder.reminder_type === 'medication' &&
+          !!reminder.target_key &&
+          !!options.vitaminsTaken?.includes(reminder.target_key)));
 
     if (reminder.schedule_kind === 'one_time' && day > 0) continue;
     if (reminder.schedule_kind === 'weekdays') {
@@ -178,7 +185,7 @@ function planReminder(
       const step = Math.min(720, Math.max(15, reminder.interval_minutes ?? 120));
       const windowEnd = quietStart > start ? quietStart : start + 12 * 60;
       for (let minutes = start; minutes < windowEnd; minutes += step) {
-        if (hydrationDone) continue;
+        if (doneToday) continue;
         // Logging water pushes the next nudge back by one interval instead of firing immediately.
         if (isToday && lastHydrationMinutes !== null && minutes < lastHydrationMinutes + step) continue;
         candidates.push(atLocalTime(now, day, minutes));
@@ -186,13 +193,18 @@ function planReminder(
       continue;
     }
 
-    if (hydrationDone) continue;
+    if (doneToday) continue;
     candidates.push(dayDate);
   }
 
   return candidates
     .filter((date) => date.getTime() > now.getTime())
-    .filter((date) => !isWithinQuietHours(date.getHours() * 60 + date.getMinutes(), quietStart, quietEnd))
+    .filter((date) => {
+      const minutes = date.getHours() * 60 + date.getMinutes();
+      // A pill or check at a time the user picked must ring; quiet hours only hold back water and repeats.
+      if (reminder.reminder_type !== 'hydration' && minutes === start) return true;
+      return !isWithinQuietHours(minutes, quietStart, quietEnd);
+    })
     .map((date) => {
       const dateKey = localDateKey(date, offset);
       const hhmm = formatTimeOfDay(date.getHours() * 60 + date.getMinutes());

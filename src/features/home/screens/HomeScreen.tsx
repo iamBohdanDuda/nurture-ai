@@ -75,7 +75,7 @@ export function HomeScreen() {
     customVitamins,
     hiddenDefaultVitamins,
     renamedDefaultVitamins,
-    logWater,
+    addWaterLog,
     toggleVitamin,
   } = useTrackingStore();
   const waterGoal = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
@@ -140,8 +140,7 @@ export function HomeScreen() {
   const addWater = async () => {
     if (!user?.id) return;
     try {
-      await trackingService.logWater(user.id, 250, waterGoal);
-      logWater(250, undefined, waterGoal);
+      addWaterLog(await trackingService.logWater(user.id, 250, waterGoal));
       reminderService
         .afterWaterLogged(user.id, useTrackingStore.getState().todayWater, waterGoal)
         .catch((error) => console.warn('Failed to update hydration nudges', error));

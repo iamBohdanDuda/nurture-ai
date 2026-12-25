@@ -65,11 +65,19 @@ export default function PregnancyCardScreen() {
     ? `NURTURE-PASS-${user.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}-2026`
     : 'NURTURE-PASS-8849-2026';
 
-  const [bloodType, setBloodType] = useState(user?.blood_type ?? 'O+');
+  const [bloodType, setBloodType] = useState(user?.blood_type ?? '');
   const [emergencyPhone, setEmergencyPhone] = useState(user?.emergency_contact ?? '');
   const [medicalNotes, setMedicalNotes] = useState(user?.medical_notes ?? '');
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  const openEditor = () => {
+    // Start from what is saved, not from edits abandoned last time.
+    setBloodType(user?.blood_type ?? '');
+    setEmergencyPhone(user?.emergency_contact ?? '');
+    setMedicalNotes(user?.medical_notes ?? '');
+    setIsEditing(true);
+  };
 
   const handleSaveHealthInfo = async () => {
     if (!user?.id) return;
@@ -311,7 +319,7 @@ export default function PregnancyCardScreen() {
             <FirstAidIcon size={18} color={theme.colors.primary} weight="fill" />
             <Text variant="h3" marginLeft="s">Medical & Emergency Info</Text>
           </Box>
-          <Touchable onPress={() => setIsEditing(true)}>
+          <Touchable onPress={openEditor}>
             <Text variant="caption" color="primary" weight="semibold">
               Edit
             </Text>
@@ -383,7 +391,11 @@ export default function PregnancyCardScreen() {
                   {['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-'].map((bt) => {
                     const isSelected = bloodType === bt;
                     return (
-                      <Touchable key={bt} onPress={() => setBloodType(bt)}>
+                      <Touchable
+                        key={bt}
+                        onPress={() => setBloodType(isSelected ? '' : bt)}
+                        accessibilityState={{ selected: isSelected }}
+                      >
                         <Box
                           backgroundColor={isSelected ? 'primary' : 'inputBackground'}
                           borderRadius="s"

@@ -19,6 +19,7 @@ const baseInput: DoctorReportInput = {
   babyCount: 2,
   babyLabels: ['Baby A', 'Baby B'],
   healthConditions: ['Gestational diabetes', 'High blood pressure'],
+  medicalNotes: 'Penicillin allergy',
   glucoseUnit: 'mg/dL',
   glucoseTargets: { ...DEFAULT_GLUCOSE_TARGETS_MGDL },
   weightUnit: 'kg',
@@ -119,5 +120,27 @@ describe('doctorReport utilities', () => {
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('146/92 mmHg');
     expect(html).toContain('Oats &amp; berries');
+  });
+
+  it('includes allergies and notes, escaped in the PDF', () => {
+    const input = { ...baseInput, medicalNotes: 'Penicillin <severe>' };
+    expect(buildDoctorReportText(input)).toContain('Allergies & medical notes: Penicillin <severe>');
+    expect(buildDoctorReportHtml(input)).toContain('Penicillin &lt;severe&gt;');
+    expect(buildDoctorReportText({ ...baseInput, medicalNotes: null })).not.toContain('Allergies');
+  });
+
+  it('lists every reading in the text version', () => {
+    const glucoseLogs = Array.from({ length: 60 }, (_, index) => ({ ...baseInput.glucoseLogs[0], id: `g-${index}` }));
+    const text = buildDoctorReportText({ ...baseInput, glucoseLogs });
+    expect(text.match(/\| Fasting \|/g)).toHaveLength(60);
+  });
+
+  it('writes local dates in the CSV', () => {
+    const late = new Date(2026, 11, 21, 23, 30);
+    const csv = buildDoctorReportCsv({
+      ...baseInput,
+      weightLogs: [{ ...baseInput.weightLogs[0], logged_at: late.toISOString() }],
+    });
+    expect(csv).toContain('2026-12-21 23:30,weight');
   });
 });

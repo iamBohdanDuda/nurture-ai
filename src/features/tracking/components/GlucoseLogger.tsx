@@ -29,10 +29,12 @@ import {
   fromMgdl,
   getGlucoseContextLabel,
   GLUCOSE_CONTEXT_OPTIONS,
+  GLUCOSE_TARGET_RANGE_MGDL,
   resolveGlucoseTargets,
   toMgdl,
 } from '@/utils/glucose';
-import { formatLogTimestamp } from '@/utils/date';
+import { formatLogTimestamp, toISODateKey } from '@/utils/date';
+import { parseDecimal } from '@/utils/number';
 import { type GlucoseContext, type GlucoseLog, type GlucoseUnit } from '@/types/database';
 import { type Theme } from '@/theme/theme';
 import { FEATURES } from '@/theme/features';
@@ -56,7 +58,6 @@ export function GlucoseLogger() {
     activePostMealTimer,
     addGlucoseLog,
     removeGlucoseLog,
-    setGlucoseLogs,
     setActivePostMealTimer,
   } = useTrackingStore();
 
@@ -76,28 +77,14 @@ export function GlucoseLogger() {
   const [isSavingTargets, setIsSavingTargets] = useState(false);
 
   useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    trackingService
-      .listGlucoseLogs(user.id)
-      .then((logs) => {
-        if (active && logs.length > 0) setGlucoseLogs(logs);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user?.id, setGlucoseLogs]);
-
-  useEffect(() => {
     if (!activePostMealTimer) return;
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(interval);
   }, [activePostMealTimer]);
 
   const todayMeals = useMemo(() => {
-    const todayPrefix = new Date().toISOString().slice(0, 10);
-    return mealLogs.filter((m) => m.logged_at?.slice(0, 10) === todayPrefix).slice(0, 6);
+    const today = toISODateKey(new Date());
+    return mealLogs.filter((m) => toISODateKey(m.logged_at) === today).slice(0, 6);
   }, [mealLogs]);
 
   const handleUnitSwitch = async (nextUnit: GlucoseUnit) => {
@@ -137,17 +124,18 @@ export function GlucoseLogger() {
   };
 
   const handleSave = async () => {
-    const numeric = parseFloat(valueInput.replace(',', '.'));
-    if (!Number.isFinite(numeric) || numeric <= 0) return;
-
-    const valueMgdl = toMgdl(numeric, unit);
-    if (valueMgdl < 20 || valueMgdl > 700) {
+    const numeric = parseDecimal(valueInput);
+    const valueMgdl = numeric === null ? null : toMgdl(numeric, unit);
+    if (valueMgdl === null || valueMgdl < 20 || valueMgdl > 700) {
       Alert.alert('Check value', `Please enter a valid glucose reading in ${unit}.`);
       return;
     }
 
-    const parsedCarbs = parseFloat(carbsInput);
-    const carbsG = Number.isFinite(parsedCarbs) && parsedCarbs >= 0 && parsedCarbs <= 500 ? parsedCarbs : null;
+    const carbsG = parseDecimal(carbsInput, 0, 500);
+    if (carbsInput.trim() && carbsG === null) {
+      Alert.alert('Check carbs', 'Enter carbs between 0 and 500 g, or leave the field empty.');
+      return;
+    }
 
     setIsSaving(true);
     Keyboard.dismiss();
@@ -166,7 +154,7 @@ export function GlucoseLogger() {
         setActivePostMealTimer(null);
       }
 
-      const status = classifyGlucoseReading(valueMgdl, context, targets);
+      const status = classifyGlucoseReading(valueMgdl, context, targets, unit);
       if (status === 'below_reference') {
         Alert.alert(
           'Low reading noted',
@@ -213,11 +201,14 @@ export function GlucoseLogger() {
 
   const handleSaveTargets = async () => {
     if (!user?.id) return;
-    const f = parseFloat(fastingMaxDraft.replace(',', '.'));
-    const h1 = parseFloat(post1hMaxDraft.replace(',', '.'));
-    const h2 = parseFloat(post2hMaxDraft.replace(',', '.'));
-    if (!Number.isFinite(f) || !Number.isFinite(h1) || !Number.isFinite(h2)) {
-      Alert.alert('Check targets', 'Please enter valid numbers for all target fields.');
+    const { min, max } = GLUCOSE_TARGET_RANGE_MGDL;
+    const [fasting, post1h, post2h] = [fastingMaxDraft, post1hMaxDraft, post2hMaxDraft].map((draft) => {
+      const typed = parseDecimal(draft);
+      const mgdl = typed === null ? null : toMgdl(typed, unit);
+      return mgdl !== null && mgdl >= min && mgdl <= max ? mgdl : null;
+    });
+    if (fasting === null || post1h === null || post2h === null) {
+      Alert.alert('Check targets', `Enter each target between ${formatGlucose(min, unit)} and ${formatGlucose(max, unit)}.`);
       return;
     }
 
@@ -225,9 +216,9 @@ export function GlucoseLogger() {
       setIsSavingTargets(true);
       const updated = await authService.updateUserProfile(user.id, {
         glucose_targets: {
-          fasting_max_mgdl: toMgdl(f, unit),
-          post_1h_max_mgdl: toMgdl(h1, unit),
-          post_2h_max_mgdl: toMgdl(h2, unit),
+          fasting_max_mgdl: fasting,
+          post_1h_max_mgdl: post1h,
+          post_2h_max_mgdl: post2h,
           low_mgdl: targets.low_mgdl,
         },
       });
@@ -490,7 +481,7 @@ export function GlucoseLogger() {
             Recent Glucose Readings
           </Text>
           {glucoseLogs.slice(0, 6).map((row) => {
-            const cls = classifyGlucoseReading(Number(row.value_mgdl), row.measurement_context, targets);
+            const cls = classifyGlucoseReading(Number(row.value_mgdl), row.measurement_context, targets, unit);
             const badgeColor =
               cls === 'above_reference' ? theme.colors.error : cls === 'below_reference' ? theme.colors.warning : theme.colors.success;
             const badgeLabel =

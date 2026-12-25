@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { format } from 'date-fns';
 import {
   Alert,
   FlatList,
@@ -30,6 +31,8 @@ import {
   hasHypertensionCondition,
 } from '@/utils/pregnancy';
 import { defaultBabyLabels, resolveBabyLabels } from '@/utils/date';
+import { parseDecimal } from '@/utils/number';
+import { HEIGHT_RANGE_CM, WEIGHT_RANGE_KG } from '@/utils/weight';
 import { type MultiplesType } from '@/types/database';
 import { type Theme, GRADIENTS } from '@/theme/theme';
 import {
@@ -133,7 +136,7 @@ export function OnboardingScreen() {
       if (!session?.user) return;
 
       const resolvedDating = datingPayload ?? {
-        pregnancy_start_date: new Date().toISOString().slice(0, 10),
+        pregnancy_start_date: format(new Date(), 'yyyy-MM-dd'),
         dating_source: 'lmp' as const,
         locked_due_date: null,
         ultrasound_date: null,
@@ -145,12 +148,15 @@ export function OnboardingScreen() {
       const multiplesType = babyCount > 1 ? data.multiplesType ?? 'unknown' : null;
       const healthConditions = data.healthConditions.filter((c) => c !== 'None of the above');
       const dietaryPreferences = data.dietaryPreferences;
-      const parsedWeight = parseFloat(prePregWeightInput);
-      const prePregnancyWeightKg =
-        Number.isFinite(parsedWeight) && parsedWeight >= 25 && parsedWeight <= 350 ? parsedWeight : data.prePregnancyWeightKg ?? null;
-      const parsedHeight = parseFloat(heightInput);
-      const heightCm =
-        Number.isFinite(parsedHeight) && parsedHeight >= 100 && parsedHeight <= 230 ? parsedHeight : data.heightCm ?? null;
+      const prePregnancyWeightKg = parseDecimal(prePregWeightInput, WEIGHT_RANGE_KG.min, WEIGHT_RANGE_KG.max);
+      const heightCm = parseDecimal(heightInput, HEIGHT_RANGE_CM.min, HEIGHT_RANGE_CM.max);
+      if ((prePregWeightInput.trim() && prePregnancyWeightKg === null) || (heightInput.trim() && heightCm === null)) {
+        Alert.alert(
+          'Check your measurements',
+          `Enter a weight between ${WEIGHT_RANGE_KG.min} and ${WEIGHT_RANGE_KG.max} kg and a height between ${HEIGHT_RANGE_CM.min} and ${HEIGHT_RANGE_CM.max} cm, or leave them empty.`
+        );
+        return;
+      }
 
       const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
       const profile = await authService.createUserProfile({

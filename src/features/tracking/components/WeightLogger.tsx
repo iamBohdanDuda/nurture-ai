@@ -21,14 +21,16 @@ import {
   getExpectedGainAtWeek,
   getWeightGainTargetRange,
   toKg,
+  WEIGHT_RANGE_KG,
 } from '@/utils/weight';
+import { parseDecimal } from '@/utils/number';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 
 export function WeightLogger() {
   const theme = useTheme<Theme>();
   const user = useAuthStore((s) => s.user);
   const { currentWeek, babyCount, isMultiple } = usePregnancyWeek();
-  const { todayWeight, weightLogs, weightUnit, addWeightLog, setWeightLogs } = useTrackingStore();
+  const { todayWeight, weightLogs, weightUnit, addWeightLog } = useTrackingStore();
   const [weightInput, setWeightInput] = useState(
     todayWeight !== null ? String(Number(fromKg(todayWeight, weightUnit).toFixed(1))) : ''
   );
@@ -40,25 +42,16 @@ export function WeightLogger() {
     }
   }, [todayWeight, weightUnit]);
 
-  useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    trackingService
-      .listWeightLogs(user.id)
-      .then((logs) => {
-        if (active && logs.length > 0) setWeightLogs(logs);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user?.id, setWeightLogs]);
-
   const handleSave = async () => {
-    const w = parseFloat(weightInput);
-    if (isNaN(w) || w <= 0) return;
-
-    const kg = toKg(w, weightUnit);
+    const typed = parseDecimal(weightInput);
+    const kg = typed === null ? null : toKg(typed, weightUnit);
+    if (kg === null || kg < WEIGHT_RANGE_KG.min || kg > WEIGHT_RANGE_KG.max) {
+      Alert.alert(
+        'Check your weight',
+        `Enter a weight between ${formatWeight(WEIGHT_RANGE_KG.min, weightUnit)} and ${formatWeight(WEIGHT_RANGE_KG.max, weightUnit)}.`
+      );
+      return;
+    }
     setIsSaving(true);
     Keyboard.dismiss();
 
@@ -193,7 +186,7 @@ export function WeightLogger() {
             }}
             placeholder={weightUnit === 'lbs' ? 'e.g. 150' : 'e.g. 68.5'}
             placeholderTextColor={theme.colors.textMuted}
-            keyboardType="numeric"
+            keyboardType="decimal-pad"
             value={weightInput}
             onChangeText={setWeightInput}
             maxLength={5}

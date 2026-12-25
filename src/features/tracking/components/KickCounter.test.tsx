@@ -95,6 +95,40 @@ describe('KickCounter', () => {
     expect(saveKick.mock.calls[0][5].sessionId).toBe(saveKick.mock.calls[1][5].sessionId);
   });
 
+  it('keeps counting time and kicks after the screen is left', async () => {
+    const first = await renderWithProviders(<KickCounter />);
+    await fireEvent.press(first.getByText('TAP TO COUNT'));
+    await first.unmount();
+    // Nothing ticks while the phone is locked or another tab is open; only the clock moves on.
+    jest.setSystemTime(new Date('2026-11-29T12:20:00.000Z'));
+
+    const second = await renderWithProviders(<KickCounter />);
+    expect(second.getByText('20:00')).toBeTruthy();
+    await fireEvent.press(second.getByRole('button', { name: 'Save Session' }));
+    await waitFor(() => expect(saveKick).toHaveBeenCalledWith('user-1', 1, 1200, 21, undefined, expect.anything()));
+    expect(useTrackingStore.getState().kickSession).toBeNull();
+  });
+
+  it('does not save the first twin again when the second one fails', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    useAuthStore.setState({
+      user: { id: 'user-1', pregnancy_start_date: '2026-07-05', baby_count: 2, baby_labels: ['Baby A', 'Baby B'] } as never,
+    });
+    saveKick.mockReset();
+    saveKick.mockResolvedValueOnce(savedKick).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(savedKick);
+    const screen = await renderWithProviders(<KickCounter />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Record kick for Baby A' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Select Baby B/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Record kick for Baby B' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Session' }));
+    await waitFor(() => expect(saveKick).toHaveBeenCalledTimes(2));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save Session' }));
+
+    await waitFor(() => expect(saveKick).toHaveBeenCalledTimes(3));
+    expect(saveKick.mock.calls.map((call) => call[5].babyLabel)).toEqual(['Baby A', 'Baby B', 'Baby B']);
+  });
+
   it('retains the session for retry when persistence fails', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
     saveKick.mockRejectedValue(new Error('offline'));

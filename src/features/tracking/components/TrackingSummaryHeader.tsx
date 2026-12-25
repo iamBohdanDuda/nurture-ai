@@ -2,7 +2,7 @@ import React from 'react';
 import { useTheme } from '@shopify/restyle';
 import { Card, Box, Text } from '@/theme/restyleComponents';
 import { ProgressRing } from '@/components/ui/ProgressRing';
-import { useTrackingStore } from '@/stores/trackingStore';
+import { getAllVitamins, useTrackingStore } from '@/stores/trackingStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { fromKg } from '@/utils/weight';
 import { type Theme } from '@/theme/theme';
@@ -10,12 +10,15 @@ import { FEATURES } from '@/theme/features';
 
 export function TrackingSummaryHeader() {
   const theme = useTheme<Theme>();
-  const { todayWater, todayCalories, todaySymptoms, vitaminsTaken, todayWeight, weightUnit } = useTrackingStore();
+  const tracking = useTrackingStore();
+  const { todayWater, todayCalories, vitaminsTaken, todayWeight, weightUnit } = tracking;
   const waterTarget = useNotificationPreferencesStore((s) => s.daily_water_goal_ml);
   const caloriesTarget = useNotificationPreferencesStore((s) => s.daily_calorie_goal);
 
   const waterPercent = Math.min(100, Math.round((todayWater / waterTarget) * 100));
-  const vitaminsPercent = vitaminsTaken.length > 0 ? 100 : 0;
+  const vitamins = getAllVitamins(tracking);
+  const vitaminsDone = vitamins.filter((vitamin) => vitaminsTaken.includes(vitamin.id)).length;
+  const vitaminsPercent = vitamins.length ? Math.round((vitaminsDone / vitamins.length) * 100) : 0;
   const caloriesPercent = Math.min(100, Math.round((todayCalories / caloriesTarget) * 100));
 
   const metrics = [
@@ -28,7 +31,7 @@ export function TrackingSummaryHeader() {
     },
     {
       label: 'VITAMINS',
-      value: vitaminsTaken.length > 0 ? 'Done' : 'Pending',
+      value: vitamins.length ? `${vitaminsDone}/${vitamins.length}` : '—',
       unit: '',
       percent: vitaminsPercent,
       feature: FEATURES.vitamins,

@@ -3,6 +3,9 @@ export type BmiCategory = 'underweight' | 'normal' | 'overweight' | 'obese';
 
 const KG_PER_LB = 0.45359237;
 
+export const WEIGHT_RANGE_KG = { min: 25, max: 350 };
+export const HEIGHT_RANGE_CM = { min: 100, max: 230 };
+
 export function toKg(value: number, unit: WeightUnit): number {
   if (unit !== 'lbs') return value;
   return Math.round(value * KG_PER_LB * 100) / 100;

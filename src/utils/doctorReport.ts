@@ -38,6 +38,8 @@ export interface DoctorReportInput {
   babyCount: 1 | 2 | 3;
   babyLabels: string[];
   healthConditions: string[];
+  /** Allergies and medical notes from the pregnancy card. */
+  medicalNotes: string | null;
   glucoseUnit: GlucoseUnit;
   glucoseTargets: GlucoseTargetsMgdl;
   weightUnit: WeightUnit;
@@ -81,6 +83,9 @@ const csvCell = (raw: string | number | null | undefined) => {
   return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 };
 
+// Local time, like the PDF and text versions: UTC puts a late-evening reading on the next day.
+const csvDate = (iso: string) => format(new Date(iso), 'yyyy-MM-dd HH:mm');
+
 export function filterLogsByDays<T extends { logged_at: string }>(
   logs: T[],
   days: number,
@@ -107,7 +112,7 @@ export function computeDoctorReportStats(input: DoctorReportInput): DoctorReport
   const post1hVals = glucose.filter((g) => g.measurement_context === 'post_1h').map((g) => Number(g.value_mgdl));
   const post2hVals = glucose.filter((g) => g.measurement_context === 'post_2h').map((g) => Number(g.value_mgdl));
   const glucoseAboveRefCount = glucose.filter(
-    (g) => classifyGlucoseReading(Number(g.value_mgdl), g.measurement_context, input.glucoseTargets) === 'above_reference'
+    (g) => classifyGlucoseReading(Number(g.value_mgdl), g.measurement_context, input.glucoseTargets, input.glucoseUnit) === 'above_reference'
   ).length;
 
   let peakBp: DoctorReportStats['peakBp'] = null;
@@ -181,6 +186,9 @@ export function buildDoctorReportText(input: DoctorReportInput): string {
   if (input.healthConditions.length > 0) {
     lines.push(`Conditions noted: ${input.healthConditions.join(', ')}`);
   }
+  if (input.medicalNotes?.trim()) {
+    lines.push(`Allergies & medical notes: ${input.medicalNotes.trim()}`);
+  }
 
   if (input.sections.glucose) {
     const rows = filterLogsByDays(input.glucoseLogs, input.rangeDays, now);
@@ -189,7 +197,7 @@ export function buildDoctorReportText(input: DoctorReportInput): string {
     if (stats.avgPost1hMgdl !== null) lines.push(`Avg 1h Post-meal: ${formatGlucose(stats.avgPost1hMgdl, input.glucoseUnit)}`);
     if (stats.avgPost2hMgdl !== null) lines.push(`Avg 2h Post-meal: ${formatGlucose(stats.avgPost2hMgdl, input.glucoseUnit)}`);
     lines.push(`Above reference target: ${stats.glucoseAboveRefCount}`);
-    for (const row of rows.slice(0, 40)) {
+    for (const row of rows) {
       const meal = row.meal_log_id ? meals.get(row.meal_log_id) : undefined;
       lines.push(
         `• ${format(new Date(row.logged_at), 'MMM d HH:mm')} | ${getGlucoseContextLabel(row.measurement_context)} | ${formatGlucose(Number(row.value_mgdl), input.glucoseUnit)}${meal ? ` | Meal: ${meal}` : ''}${row.carbs_g != null ? ` (${row.carbs_g}g carbs)` : ''}`
@@ -206,8 +214,8 @@ export function buildDoctorReportText(input: DoctorReportInput): string {
     if (stats.peakBp) {
       lines.push(`Peak: ${stats.peakBp.systolic}/${stats.peakBp.diastolic} mmHg (${format(new Date(stats.peakBp.loggedAt), 'MMM d')})`);
     }
-    lines.push(`Flagged >=140/90: ${stats.bpFlaggedCount}`);
-    for (const row of rows.slice(0, 40)) {
+    lines.push(`Flagged (>=140/90 or warning symptoms): ${stats.bpFlaggedCount}`);
+    for (const row of rows) {
       const sym = row.symptoms?.length ? ` | Symptoms: ${row.symptoms.join(', ')}` : '';
       lines.push(
         `• ${format(new Date(row.logged_at), 'MMM d HH:mm')} | ${row.systolic_mmhg}/${row.diastolic_mmhg} mmHg${row.pulse_bpm ? ` | Pulse ${row.pulse_bpm}` : ''}${sym}`
@@ -222,7 +230,7 @@ export function buildDoctorReportText(input: DoctorReportInput): string {
       const sign = stats.weightDeltaKg >= 0 ? '+' : '';
       lines.push(`Change in period: ${sign}${formatWeight(stats.weightDeltaKg, input.weightUnit)}`);
     }
-    for (const row of rows.slice(0, 30)) {
+    for (const row of rows) {
       lines.push(`• ${format(new Date(row.logged_at), 'MMM d')} (W${row.pregnancy_week}): ${formatWeight(row.weight_kg, input.weightUnit)}`);
     }
   }
@@ -233,7 +241,7 @@ export function buildDoctorReportText(input: DoctorReportInput): string {
     for (const [baby, info] of Object.entries(stats.kickCountByBaby)) {
       lines.push(`${baby}: ${info.sessions} sessions, ${info.totalKicks} total kicks`);
     }
-    for (const row of rows.slice(0, 30)) {
+    for (const row of rows) {
       lines.push(
         `• ${format(new Date(row.logged_at), 'MMM d HH:mm')} | ${row.baby_label || 'Baby'}: ${row.kick_count} kicks in ${Math.round(row.duration_seconds / 60)} min`
       );
@@ -262,7 +270,7 @@ export function buildDoctorReportCsv(input: DoctorReportInput): string {
       const meal = g.meal_log_id ? meals.get(g.meal_log_id) ?? '' : '';
       rows.push(
         [
-          g.logged_at,
+          csvDate(g.logged_at),
           'glucose',
           g.measurement_context,
           formatGlucose(Number(g.value_mgdl), input.glucoseUnit).split(' ')[0],
@@ -278,7 +286,7 @@ export function buildDoctorReportCsv(input: DoctorReportInput): string {
     for (const b of filterLogsByDays(input.bloodPressureLogs, input.rangeDays, now)) {
       rows.push(
         [
-          b.logged_at,
+          csvDate(b.logged_at),
           'blood_pressure',
           b.position ?? '',
           `${b.systolic_mmhg}/${b.diastolic_mmhg}`,
@@ -293,7 +301,7 @@ export function buildDoctorReportCsv(input: DoctorReportInput): string {
   if (input.sections.weight) {
     for (const w of filterLogsByDays(input.weightLogs, input.rangeDays, now)) {
       rows.push(
-        [w.logged_at, 'weight', `W${w.pregnancy_week}`, formatWeight(w.weight_kg, input.weightUnit).split(' ')[0], input.weightUnit, '', w.notes ?? '']
+        [csvDate(w.logged_at), 'weight', `W${w.pregnancy_week}`, formatWeight(w.weight_kg, input.weightUnit).split(' ')[0], input.weightUnit, '', w.notes ?? '']
           .map(csvCell)
           .join(',')
       );
@@ -303,7 +311,7 @@ export function buildDoctorReportCsv(input: DoctorReportInput): string {
   if (input.sections.kicks) {
     for (const k of filterLogsByDays(input.kickLogs, input.rangeDays, now)) {
       rows.push(
-        [k.logged_at, 'kick_session', k.baby_label || 'Baby', k.kick_count, 'kicks', `${Math.round(k.duration_seconds / 60)} min`, k.notes ?? '']
+        [csvDate(k.logged_at), 'kick_session', k.baby_label || 'Baby', k.kick_count, 'kicks', `${Math.round(k.duration_seconds / 60)} min`, k.notes ?? '']
           .map(csvCell)
           .join(',')
       );
@@ -313,7 +321,7 @@ export function buildDoctorReportCsv(input: DoctorReportInput): string {
   if (input.sections.symptoms) {
     for (const s of filterLogsByDays(input.symptomLogs, input.rangeDays, now)) {
       rows.push(
-        [s.logged_at, 'symptom', s.symptom_name, s.severity, 'of 5', `W${s.pregnancy_week}`, s.notes ?? '']
+        [csvDate(s.logged_at), 'symptom', s.symptom_name, s.severity, 'of 5', `W${s.pregnancy_week}`, s.notes ?? '']
           .map(csvCell)
           .join(',')
       );
@@ -334,7 +342,7 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
         const body = rows.length
           ? rows
               .map((g) => {
-                const status = classifyGlucoseReading(Number(g.value_mgdl), g.measurement_context, input.glucoseTargets);
+                const status = classifyGlucoseReading(Number(g.value_mgdl), g.measurement_context, input.glucoseTargets, input.glucoseUnit);
                 const badge =
                   status === 'above_reference'
                     ? 'Above ref'
@@ -386,7 +394,7 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
           <p class="stats">
             Average: <strong>${stats.avgSystolic !== null && stats.avgDiastolic !== null ? `${Math.round(stats.avgSystolic)}/${Math.round(stats.avgDiastolic)} mmHg` : '—'}</strong> ·
             Peak: <strong>${stats.peakBp ? `${stats.peakBp.systolic}/${stats.peakBp.diastolic} mmHg` : '—'}</strong> ·
-            Flagged ≥140/90: <strong>${stats.bpFlaggedCount}</strong>
+            Flagged (≥140/90 or warning symptoms): <strong>${stats.bpFlaggedCount}</strong>
           </p>
           <table><thead><tr><th>Date</th><th>Reading</th><th>Pulse</th><th>Position</th><th>Symptoms</th></tr></thead><tbody>${body}</tbody></table>
         </section>`;
@@ -491,6 +499,7 @@ export function buildDoctorReportHtml(input: DoctorReportInput): string {
     <p><strong>Gestational Age:</strong> Week ${escapeHtml(input.gestationalLabel)} · <strong>Due Date:</strong> ${escapeHtml(input.dueDateLabel)} (${escapeHtml(input.datingLabel)})</p>
     <p><strong>Babies:</strong> ${input.babyCount} (${escapeHtml(input.babyLabels.join(', '))})</p>
     ${input.healthConditions.length ? `<p><strong>Conditions Noted:</strong> ${escapeHtml(input.healthConditions.join(', '))}</p>` : ''}
+    ${input.medicalNotes?.trim() ? `<p><strong>Allergies &amp; Medical Notes:</strong> ${escapeHtml(input.medicalNotes.trim())}</p>` : ''}
   </div>
   ${glucoseSection}
   ${bpSection}

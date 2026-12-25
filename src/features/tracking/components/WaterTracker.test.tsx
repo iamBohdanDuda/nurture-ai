@@ -17,11 +17,11 @@ describe('WaterTracker', () => {
     useAuthStore.setState(useAuthStore.getInitialState(), true);
     useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useAuthStore.setState({ user: { id: 'user-1' } as never });
-    logWater.mockResolvedValue({ id: 'water-1' });
+    logWater.mockResolvedValue({ id: 'water-1', amount_ml: 250, logged_at: new Date().toISOString() });
   });
 
   it('updates local hydration only after the server save succeeds', async () => {
-    let finishSave: (value: { id: string }) => void = () => {};
+    let finishSave: (value: { id: string; amount_ml: number; logged_at: string }) => void = () => {};
     logWater.mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
     const screen = await renderWithProviders(<WaterTracker />);
     expect(screen.getByText('0 / 2000 ml · 0 glasses')).toBeTruthy();
@@ -30,7 +30,7 @@ describe('WaterTracker', () => {
     expect(useTrackingStore.getState().todayWater).toBe(0);
     expect(useTrackingStore.getState().hydrationLogs).toHaveLength(0);
 
-    finishSave({ id: 'water-1' });
+    finishSave({ id: 'water-1', amount_ml: 250, logged_at: new Date().toISOString() });
     await pressed;
 
     await waitFor(() => expect(screen.getByText('250 / 2000 ml · 1 glasses')).toBeTruthy());

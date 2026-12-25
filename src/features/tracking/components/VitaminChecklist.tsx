@@ -48,23 +48,33 @@ export function VitaminChecklist() {
     renamedDefaultVitamins,
   });
 
-  const handleToggle = (vitaminId: string, vitaminName: string) => {
-    toggleVitamin(vitaminId);
-    const isAdding = !vitaminsTaken.includes(vitaminId);
+  const handleToggle = async (vitaminId: string, vitaminName: string) => {
+    if (!user?.id) return;
+    const isTaken = () => useTrackingStore.getState().vitaminsTaken.includes(vitaminId);
+    const isAdding = !isTaken();
 
-    if (user?.id && isAdding) {
-      trackingService
-        .logVitamin(user.id, vitaminName)
-        .then(() =>
-          reminderService
-            .afterVitaminLogged(vitaminId)
-            .catch((error) => console.warn('Failed to update pill reminders', error))
-        )
-        .catch((err) => {
-          console.warn('Failed to sync vitamin log', err);
-          toggleVitamin(vitaminId); // undo the tick, it wasn't saved
-          Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
-        });
+    try {
+      if (isAdding) {
+        toggleVitamin(vitaminId);
+        await trackingService.logVitamin(user.id, vitaminName);
+      } else {
+        // Server first: a log sync running right now would otherwise tick it again.
+        await trackingService.deleteVitaminToday(user.id, vitaminName);
+        if (isTaken()) toggleVitamin(vitaminId);
+      }
+    } catch (err) {
+      console.warn('Failed to sync vitamin log', err);
+      if (isAdding && isTaken()) toggleVitamin(vitaminId); // undo the tick, it wasn't saved
+      Alert.alert('Not saved', 'Could not save this vitamin. Check your connection and try again.');
+      return;
+    }
+
+    try {
+      // Un-ticking brings today's reminder back.
+      if (isAdding) await reminderService.afterVitaminLogged(vitaminId);
+      else await reminderService.syncNotificationsForUser(user.id);
+    } catch (error) {
+      console.warn('Failed to update pill reminders', error);
     }
   };
 

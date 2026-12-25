@@ -7,11 +7,10 @@ import { useTrackingStore } from '@/stores/trackingStore';
 import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
 
 jest.mock('../services/trackingService', () => ({
-  trackingService: { logWeight: jest.fn(), listWeightLogs: jest.fn() },
+  trackingService: { logWeight: jest.fn() },
 }));
 
 const logWeight = trackingService.logWeight as jest.Mock;
-const listWeightLogs = trackingService.listWeightLogs as jest.Mock;
 
 describe('WeightLogger', () => {
   beforeEach(() => {
@@ -24,8 +23,6 @@ describe('WeightLogger', () => {
       user: { id: 'user-1', pregnancy_start_date: '2026-07-05' } as never,
     });
     logWeight.mockReset();
-    listWeightLogs.mockReset();
-    listWeightLogs.mockResolvedValue([]);
     logWeight.mockImplementation(async (_u: string, kg: number, week: number) => ({
       id: 'weight-1',
       user_id: 'user-1',
@@ -71,12 +68,23 @@ describe('WeightLogger', () => {
     expect(useTrackingStore.getState().todayWeight).toBeNull();
   });
 
-  it('ignores an invalid weight', async () => {
+  it('reads a decimal comma', async () => {
     const screen = await renderWithProviders(<WeightLogger />);
-    await fireEvent.changeText(screen.getByPlaceholderText('e.g. 68.5'), 'abc');
+    await fireEvent.changeText(screen.getByPlaceholderText('e.g. 68.5'), '65,5');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
+    await waitFor(() => expect(logWeight).toHaveBeenCalledWith('user-1', 65.5, 21));
+  });
+
+  it.each(['abc', '655'])('explains why it cannot save "%s"', async (typed) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    const screen = await renderWithProviders(<WeightLogger />);
+    await fireEvent.changeText(screen.getByPlaceholderText('e.g. 68.5'), typed);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(alert).toHaveBeenCalledWith('Check your weight', expect.stringContaining('25 kg'));
     expect(logWeight).not.toHaveBeenCalled();
     expect(useTrackingStore.getState().todayWeight).toBeNull();
   });

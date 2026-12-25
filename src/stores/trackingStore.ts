@@ -11,6 +11,7 @@ import {
   type WeightLog,
   type GlucoseLog,
   type BloodPressureLog,
+  type VitaminLog,
 } from '@/types/database';
 import { type WeightUnit } from '@/utils/weight';
 
@@ -26,6 +27,27 @@ export interface ActivePostMealTimer {
   startedAtIso: string;
   dueAtIso: string;
   notificationId?: string | null;
+}
+
+/** One kick-counting session. Lives in the store so leaving the screen or the app doesn't lose it. */
+export interface KickSession {
+  id: string;
+  startedAt: string;
+  /** Set when the user taps Save, so a retry after a failed save keeps the measured time. */
+  endedAt: string | null;
+  counts: Record<string, number>;
+}
+
+/** Saved rows from the server, newest first. */
+export interface TrackingLogs {
+  hydration: HydrationLog[];
+  symptoms: SymptomLog[];
+  meals: MealLog[];
+  vitamins: VitaminLog[];
+  weight: WeightLog[];
+  kicks: KickLog[];
+  glucose: GlucoseLog[];
+  bloodPressure: BloodPressureLog[];
 }
 
 interface TrackingState {
@@ -49,13 +71,13 @@ interface TrackingState {
   glucoseLogs: GlucoseLog[];
   bloodPressureLogs: BloodPressureLog[];
   activePostMealTimer: ActivePostMealTimer | null;
+  kickSession: KickSession | null;
 
   // Actions
   logCalories: (amount: number) => void;
-  logWater: (ml: number, timestampIso?: string, dailyTargetMl?: number) => void;
+  addWaterLog: (log: HydrationLog) => void;
   logWeight: (kg: number) => void;
   addWeightLog: (log: WeightLog) => void;
-  setWeightLogs: (logs: WeightLog[]) => void;
   setWeightUnit: (unit: WeightUnit) => void;
   toggleSymptom: (symptom: string) => void;
   toggleVitamin: (vitamin: string) => void;
@@ -69,11 +91,11 @@ interface TrackingState {
   addKickLog: (log: KickLog) => void;
   addGlucoseLog: (log: GlucoseLog) => void;
   removeGlucoseLog: (id: string) => void;
-  setGlucoseLogs: (logs: GlucoseLog[]) => void;
   addBloodPressureLog: (log: BloodPressureLog) => void;
   removeBloodPressureLog: (id: string) => void;
-  setBloodPressureLogs: (logs: BloodPressureLog[]) => void;
   setActivePostMealTimer: (timer: ActivePostMealTimer | null) => void;
+  setKickSession: (session: KickSession | null) => void;
+  hydrateLogs: (logs: TrackingLogs) => void;
   clearActivePregnancyLogs: () => void;
   resetDaily: () => void;
   checkAndResetIfNewDay: () => void;
@@ -92,11 +114,17 @@ export function getAllVitamins(
 
 // Local calendar day, so daily totals reset at the user's midnight rather than UTC's
 const getToday = () => format(new Date(), 'yyyy-MM-dd');
+const isToday = (log: { logged_at: string }) =>
+  Boolean(log.logged_at) && format(new Date(log.logged_at), 'yyyy-MM-dd') === getToday();
 
 // ponytail: on-device history is capped (the whole store is persisted and re-rendered);
 // the server keeps everything. Load history from Supabase if older days must show here.
-const MAX_LOGS = 500;
-const prepend = <T>(log: T, logs: T[]) => [log, ...logs].slice(0, MAX_LOGS);
+export const MAX_LOGS = 500;
+/** Newest first by reading time: a backdated reading must not become "the latest". Re-adding a row replaces it. */
+const insertLog = <T extends { id: string; logged_at: string }>(log: T, logs: T[]) =>
+  [log, ...logs.filter((item) => item.id !== log.id)]
+    .sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at))
+    .slice(0, MAX_LOGS);
 
 export const useTrackingStore = create<TrackingState>()(
   persist(
@@ -120,53 +148,58 @@ export const useTrackingStore = create<TrackingState>()(
       glucoseLogs: [],
       bloodPressureLogs: [],
       activePostMealTimer: null,
+      kickSession: null,
 
-      logCalories: (amount) =>
-        set((state) => ({ todayCalories: state.todayCalories + amount })),
+      // Every action that changes a daily total first rolls the day over. Otherwise the first entry of the
+      // day is added to yesterday's total, then wiped by the next reset.
+      logCalories: (amount) => {
+        get().checkAndResetIfNewDay();
+        set((state) => ({ todayCalories: state.todayCalories + amount }));
+      },
 
-      logWater: (ml, timestampIso, dailyTargetMl = 2000) => {
-        const loggedAt = timestampIso || new Date().toISOString();
-        const newLog: HydrationLog = {
-          id: `hyd-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          user_id: 'current-user',
-          amount_ml: ml,
-          daily_target_ml: dailyTargetMl,
-          logged_at: loggedAt,
-        };
+      addWaterLog: (log) => {
+        get().checkAndResetIfNewDay();
+        set((state) => {
+          const isNew = !state.hydrationLogs.some((item) => item.id === log.id);
+          return {
+            todayWater: state.todayWater + (isNew && isToday(log) ? log.amount_ml : 0),
+            hydrationLogs: insertLog(log, state.hydrationLogs),
+          };
+        });
+      },
+
+      logWeight: (kg) => {
+        get().checkAndResetIfNewDay();
+        set({ todayWeight: kg });
+      },
+
+      addWeightLog: (log) => {
+        get().checkAndResetIfNewDay();
         set((state) => ({
-          todayWater: state.todayWater + ml,
-          hydrationLogs: prepend(newLog, state.hydrationLogs),
+          todayWeight: log.weight_kg,
+          weightLogs: insertLog(log, state.weightLogs),
         }));
       },
 
-      logWeight: (kg) => set({ todayWeight: kg }),
-
-      addWeightLog: (log) =>
-        set((state) => ({
-          todayWeight: log.weight_kg,
-          weightLogs: prepend(log, state.weightLogs.filter((w) => w.id !== log.id)),
-        })),
-
-      setWeightLogs: (logs) =>
-        set({
-          weightLogs: logs.slice(0, MAX_LOGS),
-        }),
-
       setWeightUnit: (weightUnit) => set({ weightUnit }),
 
-      toggleSymptom: (symptom) =>
+      toggleSymptom: (symptom) => {
+        get().checkAndResetIfNewDay();
         set((state) => ({
           todaySymptoms: state.todaySymptoms.includes(symptom)
             ? state.todaySymptoms.filter((s) => s !== symptom)
             : [...state.todaySymptoms, symptom],
-        })),
+        }));
+      },
 
-      toggleVitamin: (vitamin) =>
+      toggleVitamin: (vitamin) => {
+        get().checkAndResetIfNewDay();
         set((state) => ({
           vitaminsTaken: state.vitaminsTaken.includes(vitamin)
             ? state.vitaminsTaken.filter((v) => v !== vitamin)
             : [...state.vitaminsTaken, vitamin],
-        })),
+        }));
+      },
 
       addCustomVitamin: (name) => {
         const state = get();
@@ -227,37 +260,45 @@ export const useTrackingStore = create<TrackingState>()(
           vitaminsTaken: state.vitaminsTaken.filter((v) => v !== id),
         })),
 
-      addSymptomLog: (log) =>
+      addSymptomLog: (log) => {
+        get().checkAndResetIfNewDay();
         set((state) => ({
-          symptomLogs: prepend(log, state.symptomLogs),
+          symptomLogs: insertLog(log, state.symptomLogs),
           todaySymptoms: Array.from(new Set([log.symptom_name, ...state.todaySymptoms])),
-        })),
+        }));
+      },
 
-      addMealLog: (log) =>
-        set((state) => ({
-          mealLogs: prepend(log, state.mealLogs),
-          todayCalories: state.todayCalories + log.calories,
-        })),
+      addMealLog: (log) => {
+        get().checkAndResetIfNewDay();
+        set((state) => {
+          const isNew = !state.mealLogs.some((item) => item.id === log.id);
+          return {
+            mealLogs: insertLog(log, state.mealLogs),
+            todayCalories: state.todayCalories + (isNew ? log.calories : 0),
+          };
+        });
+      },
 
-      removeMealLog: (id) =>
+      removeMealLog: (id) => {
+        get().checkAndResetIfNewDay();
         set((state) => {
           const meal = state.mealLogs.find((log) => log.id === id);
           if (!meal) return state;
-          const loggedToday = Boolean(meal.logged_at) && format(new Date(meal.logged_at), 'yyyy-MM-dd') === getToday();
           return {
             mealLogs: state.mealLogs.filter((log) => log.id !== id),
-            todayCalories: loggedToday ? Math.max(0, state.todayCalories - meal.calories) : state.todayCalories,
+            todayCalories: isToday(meal) ? Math.max(0, state.todayCalories - meal.calories) : state.todayCalories,
           };
-        }),
+        });
+      },
 
       addKickLog: (log) =>
         set((state) => ({
-          kickLogs: prepend(log, state.kickLogs),
+          kickLogs: insertLog(log, state.kickLogs),
         })),
 
       addGlucoseLog: (log) =>
         set((state) => ({
-          glucoseLogs: prepend(log, state.glucoseLogs.filter((g) => g.id !== log.id)),
+          glucoseLogs: insertLog(log, state.glucoseLogs),
         })),
 
       removeGlucoseLog: (id) =>
@@ -265,14 +306,9 @@ export const useTrackingStore = create<TrackingState>()(
           glucoseLogs: state.glucoseLogs.filter((g) => g.id !== id),
         })),
 
-      setGlucoseLogs: (logs) =>
-        set({
-          glucoseLogs: logs.slice(0, MAX_LOGS),
-        }),
-
       addBloodPressureLog: (log) =>
         set((state) => ({
-          bloodPressureLogs: prepend(log, state.bloodPressureLogs.filter((b) => b.id !== log.id)),
+          bloodPressureLogs: insertLog(log, state.bloodPressureLogs),
         })),
 
       removeBloodPressureLog: (id) =>
@@ -280,12 +316,33 @@ export const useTrackingStore = create<TrackingState>()(
           bloodPressureLogs: state.bloodPressureLogs.filter((b) => b.id !== id),
         })),
 
-      setBloodPressureLogs: (logs) =>
-        set({
-          bloodPressureLogs: logs.slice(0, MAX_LOGS),
-        }),
-
       setActivePostMealTimer: (activePostMealTimer) => set({ activePostMealTimer }),
+
+      setKickSession: (kickSession) => set({ kickSession }),
+
+      hydrateLogs: (logs) => {
+        get().checkAndResetIfNewDay();
+        set((state) => {
+          const takenNames = new Set(logs.vitamins.filter(isToday).map((log) => log.vitamin_name));
+          const takenIds = getAllVitamins(state).filter((v) => takenNames.has(v.name)).map((v) => v.id);
+          return {
+            hydrationLogs: logs.hydration,
+            symptomLogs: logs.symptoms,
+            mealLogs: logs.meals,
+            weightLogs: logs.weight,
+            kickLogs: logs.kicks,
+            glucoseLogs: logs.glucose,
+            bloodPressureLogs: logs.bloodPressure,
+            todayWater: logs.hydration.filter(isToday).reduce((sum, log) => sum + log.amount_ml, 0),
+            todayCalories: logs.meals.filter(isToday).reduce((sum, log) => sum + log.calories, 0),
+            todayWeight: logs.weight.find(isToday)?.weight_kg ?? null,
+            todaySymptoms: Array.from(new Set(logs.symptoms.filter(isToday).map((log) => log.symptom_name))),
+            // Added to, never cleared: a pill renamed after ticking has no matching row, and un-ticking
+            // it here would bring its reminder back.
+            vitaminsTaken: Array.from(new Set([...state.vitaminsTaken, ...takenIds])),
+          };
+        });
+      },
 
       clearActivePregnancyLogs: () =>
         set({
@@ -302,6 +359,7 @@ export const useTrackingStore = create<TrackingState>()(
           glucoseLogs: [],
           bloodPressureLogs: [],
           activePostMealTimer: null,
+          kickSession: null,
           lastResetDate: getToday(),
         }),
 
@@ -336,6 +394,7 @@ export const useTrackingStore = create<TrackingState>()(
           state.hydrationLogs = (state.hydrationLogs || []).filter(
             (h) => !h.id.includes('yesterday')
           );
+          state.checkAndResetIfNewDay();
         }
       },
     }

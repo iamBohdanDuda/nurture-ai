@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { supabase, invokeFunction } from '@/config/supabase';
-import { useTrackingStore } from '@/stores/trackingStore';
+import { MAX_LOGS, useTrackingStore, type TrackingLogs } from '@/stores/trackingStore';
 import { useAuthStore } from '@/stores/authStore';
 import { resolvePregnancyTimeline } from '@/utils/date';
 import {
@@ -29,8 +29,89 @@ const MealAnalysisSchema = z.object({
 });
 export type MealAnalysis = z.infer<typeof MealAnalysisSchema>;
 
+type LogTable =
+  | 'hydration_logs'
+  | 'symptom_logs'
+  | 'meal_logs'
+  | 'vitamin_logs'
+  | 'weight_logs'
+  | 'kick_logs'
+  | 'glucose_logs'
+  | 'blood_pressure_logs';
+
+/** `from` is inclusive, `to` exclusive (ISO timestamps); `limit` keeps the newest rows of each kind. */
+interface LogRange {
+  from?: string;
+  to?: string;
+  limit?: number;
+}
+
+// The API returns at most 1000 rows per request (max_rows in supabase/config.toml) without saying so.
+const PAGE_SIZE = 1000;
+
+async function fetchTable<T>(table: LogTable, userId: string, range: LogRange): Promise<T[]> {
+  const limit = range.limit ?? Infinity;
+  const size = Math.min(PAGE_SIZE, limit);
+  const rows: T[] = [];
+  for (;;) {
+    let query = supabase.from(table).select('*').eq('user_id', userId);
+    if (range.from) query = query.gte('logged_at', range.from);
+    if (range.to) query = query.lt('logged_at', range.to);
+    const { data, error } = await query
+      .order('logged_at', { ascending: false })
+      .order('id')
+      .range(rows.length, rows.length + size - 1);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as T[];
+    rows.push(...page);
+    if (page.length < size || rows.length >= limit) return rows;
+  }
+}
+
+const SYNCED_KEYS = [
+  'hydrationLogs',
+  'symptomLogs',
+  'mealLogs',
+  'weightLogs',
+  'kickLogs',
+  'glucoseLogs',
+  'bloodPressureLogs',
+  'vitaminsTaken',
+] as const;
+
 // Log methods throw on failure: a log that only lives on the device looks saved, then vanishes at sign-out.
 export const trackingService = {
+  /** Every saved log in the range, newest first. Throws if any table fails: a partial history looks complete. */
+  async fetchLogs(userId: string, range: LogRange = {}): Promise<TrackingLogs> {
+    const [hydration, symptoms, meals, vitamins, weight, kicks, glucose, bloodPressure] = await Promise.all([
+      fetchTable<HydrationLog>('hydration_logs', userId, range),
+      fetchTable<SymptomLog>('symptom_logs', userId, range),
+      fetchTable<MealLog>('meal_logs', userId, range),
+      fetchTable<VitaminLog>('vitamin_logs', userId, range),
+      fetchTable<WeightLog>('weight_logs', userId, range),
+      fetchTable<KickLog>('kick_logs', userId, range),
+      fetchTable<GlucoseLog>('glucose_logs', userId, range),
+      fetchTable<BloodPressureLog>('blood_pressure_logs', userId, range),
+    ]);
+    return { hydration, symptoms, meals, vitamins, weight, kicks, glucose, bloodPressure };
+  },
+
+  /** Fills the on-device history from the server, so a new phone or a fresh sign-in doesn't look empty. */
+  async syncLogs(userId: string): Promise<void> {
+    // Without a session the database answers with zero rows instead of an error, which would blank the screens.
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user.id !== userId) return;
+
+    const before = useTrackingStore.getState();
+    const logs = await this.fetchLogs(userId, { limit: MAX_LOGS });
+    if (useAuthStore.getState().user?.id !== userId) return;
+
+    const after = useTrackingStore.getState();
+    // Something was logged while this was loading, so the copy may miss it: load again.
+    if (SYNCED_KEYS.some((key) => after[key] !== before[key])) return this.syncLogs(userId);
+    after.hydrateLogs(logs);
+  },
+
   /**
    * Log Symptom with Severity (1-5), Week & ISO Timestamp
    */
@@ -135,7 +216,7 @@ export const trackingService = {
   async logVitamin(
     userId: string,
     vitaminName: string,
-    notes?: string
+    options?: { notes?: string; loggedAt?: string }
   ): Promise<VitaminLog> {
     console.log(`[DB: trackingService] INSERT into vitamin_logs (user: ${userId}, vitamin: ${vitaminName})`);
     const { data, error } = await supabase
@@ -143,14 +224,25 @@ export const trackingService = {
       .insert({
         user_id: userId,
         vitamin_name: vitaminName,
-        notes: notes ?? null,
-        logged_at: new Date().toISOString(),
+        notes: options?.notes ?? null,
+        logged_at: options?.loggedAt ?? new Date().toISOString(),
       })
       .select()
       .single();
 
     if (error) throw error;
     return data;
+  },
+
+  /** Un-ticking a vitamin: removes today's record so it doesn't come back with the next sync. */
+  async deleteVitaminToday(userId: string, vitaminName: string): Promise<void> {
+    const { error } = await supabase
+      .from('vitamin_logs')
+      .delete()
+      .eq('user_id', userId)
+      .eq('vitamin_name', vitaminName)
+      .gte('logged_at', startOfDay(new Date()).toISOString());
+    if (error) throw error;
   },
 
   /**
@@ -210,17 +302,6 @@ export const trackingService = {
     return data;
   },
 
-  async listWeightLogs(userId: string, limit = 100): Promise<WeightLog[]> {
-    const { data, error } = await supabase
-      .from('weight_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .order('logged_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data ?? [];
-  },
-
   async logGlucose(
     userId: string,
     valueMgdl: number,
@@ -244,17 +325,6 @@ export const trackingService = {
       .single();
     if (error) throw error;
     return data;
-  },
-
-  async listGlucoseLogs(userId: string, limit = 150): Promise<GlucoseLog[]> {
-    const { data, error } = await supabase
-      .from('glucose_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .order('logged_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data ?? [];
   },
 
   async deleteGlucose(userId: string, id: string): Promise<void> {
@@ -296,17 +366,6 @@ export const trackingService = {
       .single();
     if (error) throw error;
     return data;
-  },
-
-  async listBloodPressureLogs(userId: string, limit = 150): Promise<BloodPressureLog[]> {
-    const { data, error } = await supabase
-      .from('blood_pressure_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .order('logged_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data ?? [];
   },
 
   async deleteBloodPressure(userId: string, id: string): Promise<void> {
@@ -376,9 +435,21 @@ export const trackingService = {
     if (error) throw error;
   },
 
-  /** Removes tracking logs for the current pregnancy without deleting the user account. */
-  async deleteActivePregnancyLogs(userId: string): Promise<void> {
-    const tables = [
+  async updateArchivedSnapshot(userId: string, archiveId: string, snapshot: Json): Promise<ArchivedPregnancy> {
+    const { data, error } = await supabase
+      .from('archived_pregnancies')
+      .update({ snapshot })
+      .eq('id', archiveId)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  /** Removes the logs of the previous pregnancy, up to `before`, without touching the account or newer logs. */
+  async deleteActivePregnancyLogs(userId: string, before: string): Promise<void> {
+    const tables: LogTable[] = [
       'hydration_logs',
       'symptom_logs',
       'meal_logs',
@@ -387,35 +458,26 @@ export const trackingService = {
       'kick_logs',
       'glucose_logs',
       'blood_pressure_logs',
-    ] as const;
+    ];
     const results = await Promise.all(
-      tables.map((table) => supabase.from(table).delete().eq('user_id', userId))
+      tables.map((table) => supabase.from(table).delete().eq('user_id', userId).lte('logged_at', before))
     );
     const failed = results.find((res) => res.error);
     if (failed?.error) throw failed.error;
   },
 
   async buildPregnancySnapshot(userId: string): Promise<Json> {
-    const [hydration, symptoms, meals, vitamins, weight, kicks, glucose, bp] = await Promise.all([
-      supabase.from('hydration_logs').select('*').eq('user_id', userId),
-      supabase.from('symptom_logs').select('*').eq('user_id', userId),
-      supabase.from('meal_logs').select('*').eq('user_id', userId),
-      supabase.from('vitamin_logs').select('*').eq('user_id', userId),
-      supabase.from('weight_logs').select('*').eq('user_id', userId),
-      supabase.from('kick_logs').select('*').eq('user_id', userId),
-      supabase.from('glucose_logs').select('*').eq('user_id', userId),
-      supabase.from('blood_pressure_logs').select('*').eq('user_id', userId),
-    ]);
+    const logs = await this.fetchLogs(userId);
     return {
       archived_at: new Date().toISOString(),
-      hydration_logs: hydration.data ?? [],
-      symptom_logs: symptoms.data ?? [],
-      meal_logs: meals.data ?? [],
-      vitamin_logs: vitamins.data ?? [],
-      weight_logs: weight.data ?? [],
-      kick_logs: kicks.data ?? [],
-      glucose_logs: glucose.data ?? [],
-      blood_pressure_logs: bp.data ?? [],
+      hydration_logs: logs.hydration,
+      symptom_logs: logs.symptoms,
+      meal_logs: logs.meals,
+      vitamin_logs: logs.vitamins,
+      weight_logs: logs.weight,
+      kick_logs: logs.kicks,
+      glucose_logs: logs.glucose,
+      blood_pressure_logs: logs.bloodPressure,
     } as unknown as Json;
   },
 
@@ -454,10 +516,10 @@ export const trackingService = {
     console.log(`[DB: trackingService] SELECT aggregate context for 7 days (user: ${userId})`);
     try {
       const [symptoms, meals, hydration, vitamins, weight, kicks, glucose, bp] = await Promise.all([
-        supabase.from('symptom_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo),
-        supabase.from('meal_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo),
+        supabase.from('symptom_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo).order('logged_at', { ascending: false }).limit(15),
+        supabase.from('meal_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo).order('logged_at', { ascending: false }).limit(12),
         supabase.from('hydration_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo),
-        supabase.from('vitamin_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo),
+        supabase.from('vitamin_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo).order('logged_at', { ascending: false }).limit(20),
         supabase.from('weight_logs').select('*').eq('user_id', userId).order('logged_at', { ascending: false }).limit(3),
         supabase.from('kick_logs').select('*').eq('user_id', userId).order('logged_at', { ascending: false }).limit(6),
         supabase.from('glucose_logs').select('*').eq('user_id', userId).gte('logged_at', sevenDaysAgo).order('logged_at', { ascending: false }).limit(20),
@@ -489,6 +551,20 @@ export const trackingService = {
 
       return {
         ...base,
+        // The chat function cuts this JSON at 8000 characters, so the clinical readings go first.
+        recent_glucose_logs: glucose.data?.map((g) => ({
+          value_mgdl: Number(g.value_mgdl),
+          context: g.measurement_context,
+          carbs_g: g.carbs_g,
+          logged_at: g.logged_at,
+        })) ?? [],
+        recent_blood_pressure_logs: bp.data?.map((b) => ({
+          systolic_mmhg: b.systolic_mmhg,
+          diastolic_mmhg: b.diastolic_mmhg,
+          pulse_bpm: b.pulse_bpm,
+          symptoms: b.symptoms,
+          logged_at: b.logged_at,
+        })) ?? [],
         hydration_by_date: hydrationByDate,
         today_hydration_ml: hydrationByDate[todayStr]?.total_ml ?? localTracking.todayWater ?? 0,
         yesterday_hydration_ml: hydrationByDate[yesterdayStr]?.total_ml ?? 0,
@@ -520,19 +596,6 @@ export const trackingService = {
           kicks: k.kick_count,
           duration_mins: Math.round(k.duration_seconds / 60),
           logged_at: k.logged_at,
-        })) ?? [],
-        recent_glucose_logs: glucose.data?.map((g) => ({
-          value_mgdl: Number(g.value_mgdl),
-          context: g.measurement_context,
-          carbs_g: g.carbs_g,
-          logged_at: g.logged_at,
-        })) ?? [],
-        recent_blood_pressure_logs: bp.data?.map((b) => ({
-          systolic_mmhg: b.systolic_mmhg,
-          diastolic_mmhg: b.diastolic_mmhg,
-          pulse_bpm: b.pulse_bpm,
-          symptoms: b.symptoms,
-          logged_at: b.logged_at,
         })) ?? [],
       };
     } catch (err) {

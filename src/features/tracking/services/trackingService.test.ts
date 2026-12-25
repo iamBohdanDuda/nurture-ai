@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 
 jest.mock('@/config/supabase', () => ({
-  supabase: { from: jest.fn(), rpc: jest.fn() },
+  supabase: { from: jest.fn(), rpc: jest.fn(), auth: { getSession: jest.fn() } },
   invokeFunction: jest.fn(),
 }));
 
@@ -17,7 +17,7 @@ function table(result: { data?: unknown; error?: unknown }) {
   const chain: Record<string, unknown> = {};
   chain.then = (onFulfilled: unknown, onRejected: unknown) =>
     Promise.resolve(result).then(onFulfilled as never, onRejected as never);
-  for (const method of ['select', 'eq', 'gte', 'order', 'limit', 'insert', 'delete', 'single']) {
+  for (const method of ['select', 'eq', 'gte', 'lt', 'lte', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'single']) {
     chain[method] = jest.fn(() => chain);
   }
   return chain;
@@ -113,6 +113,106 @@ describe('trackingService', () => {
     expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
   });
 
+  it("deletes only today's records of an unticked vitamin", async () => {
+    const query = table({ data: null, error: null });
+    from.mockImplementation(() => query);
+
+    await trackingService.deleteVitaminToday('user-1', 'Iron Supplement');
+
+    expect(from).toHaveBeenCalledWith('vitamin_logs');
+    expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(query.eq).toHaveBeenCalledWith('vitamin_name', 'Iron Supplement');
+    expect(query.gte).toHaveBeenCalledWith('logged_at', new Date(2026, 10, 29).toISOString());
+  });
+
+  describe('fetchLogs', () => {
+    const rows = (count: number, prefix = 'h') =>
+      Array.from({ length: count }, (_, index) => ({ id: `${prefix}-${index}`, amount_ml: 250, logged_at: NOW.toISOString() }));
+
+    it('reads past the 1000 rows the server returns per request', async () => {
+      const pages = [rows(1000), rows(40, 'older')];
+      const hydration = table({ data: [], error: null });
+      hydration.then = (ok: never, fail: never) =>
+        Promise.resolve({ data: pages.shift() ?? [], error: null }).then(ok, fail);
+      from.mockImplementation((name: string) => (name === 'hydration_logs' ? hydration : table({ data: [], error: null })));
+
+      const logs = await trackingService.fetchLogs('user-1');
+
+      expect(logs.hydration).toHaveLength(1040);
+      expect((hydration.range as jest.Mock).mock.calls).toEqual([[0, 999], [1000, 1999]]);
+    });
+
+    it('fails as a whole when one table fails, instead of looking complete', async () => {
+      from.mockImplementation((name: string) =>
+        table(name === 'kick_logs' ? { data: null, error: new Error('offline') } : { data: [], error: null })
+      );
+
+      await expect(trackingService.fetchLogs('user-1')).rejects.toThrow('offline');
+      await expect(trackingService.buildPregnancySnapshot('user-1')).rejects.toThrow('offline');
+    });
+  });
+
+  describe('syncLogs', () => {
+    const getSession = supabase.auth.getSession as jest.Mock;
+    const saved = { id: 'h-1', amount_ml: 250, logged_at: NOW.toISOString() };
+
+    beforeEach(() => {
+      useAuthStore.setState({ user: { id: 'user-1' } as never });
+      getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
+      from.mockImplementation((name: string) =>
+        table({ data: name === 'hydration_logs' ? [saved] : [], error: null })
+      );
+    });
+
+    it('fills an empty phone with the saved history', async () => {
+      await trackingService.syncLogs('user-1');
+      expect(useTrackingStore.getState().hydrationLogs).toEqual([saved]);
+      expect(useTrackingStore.getState().todayWater).toBe(250);
+    });
+
+    it('leaves the device history alone when there is no session', async () => {
+      getSession.mockResolvedValue({ data: { session: null } });
+      useTrackingStore.setState({ hydrationLogs: [saved as never] });
+      from.mockImplementation(() => table({ data: [], error: null }));
+
+      await trackingService.syncLogs('user-1');
+      expect(useTrackingStore.getState().hydrationLogs).toEqual([saved]);
+    });
+
+    it('does not write health data back after a sign-out', async () => {
+      const pending = trackingService.syncLogs('user-1');
+      useAuthStore.setState({ user: null });
+      await pending;
+      expect(useTrackingStore.getState().hydrationLogs).toEqual([]);
+    });
+
+    it('loads again when something was logged meanwhile', async () => {
+      const late = { id: 'h-2', amount_ml: 250, logged_at: NOW.toISOString() };
+      const answers = [[saved], [late, saved]];
+      from.mockImplementation((name: string) =>
+        table({ data: name === 'hydration_logs' ? answers.shift() : [], error: null })
+      );
+      const pending = trackingService.syncLogs('user-1');
+      await Promise.resolve();
+      await Promise.resolve();
+      useTrackingStore.getState().addWaterLog(late as never);
+      await pending;
+      expect(useTrackingStore.getState().hydrationLogs.map((log) => log.id)).toEqual(['h-2', 'h-1']);
+      expect(useTrackingStore.getState().todayWater).toBe(500);
+    });
+  });
+
+  it('clears only the logs of the previous pregnancy', async () => {
+    const query = table({ data: null, error: null });
+    from.mockImplementation(() => query);
+
+    await trackingService.deleteActivePregnancyLogs('user-1', NOW.toISOString());
+
+    expect(from).toHaveBeenCalledTimes(8);
+    expect(query.lte).toHaveBeenCalledTimes(8);
+    expect(query.lte).toHaveBeenCalledWith('logged_at', NOW.toISOString());
+  });
+
   it('throws instead of returning a fake row when the insert fails', async () => {
     from.mockImplementation(() => table({ data: null, error: { message: 'insert failed' } }));
 
@@ -177,6 +277,14 @@ describe('trackingService', () => {
         latest_weight_kg: 68.5,
         latest_kick_session: { kicks: 10, duration_mins: 11, logged_at: NOW.toISOString() },
       });
+    });
+
+    it('puts glucose and blood pressure first, because the server cuts long context', async () => {
+      from.mockImplementation(() => table({ data: [], error: null }));
+      const keys = Object.keys(await trackingService.getAggregatedAIContext('user-1'));
+      const clinical = Math.max(keys.indexOf('recent_glucose_logs'), keys.indexOf('recent_blood_pressure_logs'));
+      expect(clinical).toBeLessThan(keys.indexOf('hydration_by_date'));
+      expect(clinical).toBeLessThan(keys.indexOf('recent_meals'));
     });
 
     it('falls back to the local counters when the queries fail', async () => {

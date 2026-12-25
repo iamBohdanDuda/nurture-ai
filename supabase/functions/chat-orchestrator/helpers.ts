@@ -234,24 +234,36 @@ export function addFact(notes: string, section: string, rawFact: string, rawRepl
 // is the safe failure here; swap for an LLM classifier if false positives annoy users.
 const RED_FLAGS = [
   /bleed/,
-  /blurr(y|ed) vision|vision (change|problem)|seeing (spots|stars|flashes)/,
-  /severe headache|worst headache/,
-  /(baby|she|he)('s| is)? (not|isn'?t|stopped|hasn'?t been) (moving|kicking)|(less|fewer|reduced|no|decreased) (fetal )?(movement|kicks)/,
-  /water (broke|has broken)|leaking (fluid|water)|gush of fluid/,
+  /blurr(y|ed) vision|vision (change|problem)|seeing (spots|stars|flashes)|(spots|stars|flashes) in (my|the) (vision|eyes?)/,
+  /(severe|worst|really bad|very bad|terrible|intense|splitting|pounding) headache/,
+  /(baby|babies|twins?|baby [abc]|she|he)('s| is| are| has| have)? (not|isn'?t|aren'?t|stopped|hasn'?t|haven'?t|barely|hardly)( been| really)? (mov|kick)/,
+  /(not|can'?t|cannot|don'?t|didn'?t|haven'?t|stopped|barely|hardly)( really| been)? (feel|felt)(ing)?( (the|my|our|any|much|baby|babies|twins?|him|her|it|them|little|one|a|lot|of)){0,5} (mov|kick)/,
+  /(less|fewer|reduced|no|decreased) (fetal |baby )?(movements?|kicks)|(moving|kicking) (a lot |much )?less/,
+  /waters? (just )?(broke|gone|(has|have) (just )?(broken|gone))|leaking (fluid|water)|gush of fluid/,
   /fever|high temperature/,
   /severe (abdominal|stomach|belly|pelvic) pain|severe pain/,
   /chest pain|can'?t breathe|short(ness)? of breath|trouble breathing/,
   /faint(ed|ing)?|passed out|seizure/,
   /sudden swelling|swollen (face|hands)/,
-  /upper[- ]right (pain|belly|abdomen)|160\s*\/\s*110|severe high blood pressure/,
+  /upper[- ]right (pain|belly|abdomen)|severe high blood pressure/,
   /very low blood sugar|hypoglycemi|ketones/,
   /no heartbeat|miscarriage/,
-  /suicid|kill myself|hurt myself|self[- ]harm|end my life|harm (my|the) baby/,
+  /suicid|kill myself|hurt myself|self[- ]harm|end my life|harm (my|the) baby|want to die|(don'?t|do not) want to (live|be alive)/,
 ];
 
+/** "170/115" or "170 over 115". Same limits as BP_THRESHOLDS in src/core/constants.ts. */
+function hasUrgentBloodPressure(text: string): boolean {
+  return [...text.matchAll(/\b(\d{2,3})\s*(?:\/|over)\s*(\d{2,3})\b/g)].some(([, top, bottom]) => {
+    const systolic = Number(top);
+    const diastolic = Number(bottom);
+    return systolic > diastolic && systolic <= 280 && diastolic >= 30 && (systolic >= 160 || diastolic >= 110);
+  });
+}
+
 export function isUrgent(text: string): boolean {
-  const t = text.toLowerCase();
-  return RED_FLAGS.some((re) => re.test(t));
+  // iPhone keyboards type a curly apostrophe, which would miss "can't" and "isn't".
+  const t = text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ');
+  return hasUrgentBloodPressure(t) || RED_FLAGS.some((re) => re.test(t));
 }
 
 export const URGENT_NOTICE =

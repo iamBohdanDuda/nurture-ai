@@ -79,9 +79,37 @@ Deno.test('isUrgent flags warning signs', () => {
   assert.ok(isUrgent('Sometimes I feel like I would kill myself'));
 });
 
+Deno.test('isUrgent flags the ways people really write warning signs', () => {
+  for (const text of [
+    "I haven't felt the baby move today",
+    "Baby hasn't moved since yesterday",
+    'My baby has not moved since yesterday',
+    "I can't feel my baby kicking",
+    'not feeling any kicks',
+    'he is kicking a lot less today',
+    'My waters broke',
+    'I think my waters have just gone',
+    'really bad headache and spots in my vision',
+    'I want to die',
+    "I don't want to live anymore",
+    'I can\u2019t breathe',
+    'the baby isn\u2019t moving',
+    'My BP is 170/115',
+    'blood pressure was 165 over 95',
+    'it says 150/112',
+  ]) {
+    assert.ok(isUrgent(text), text);
+  }
+});
+
 Deno.test('isUrgent leaves ordinary questions alone', () => {
   assert.ok(!isUrgent('What fruit is good for the second trimester?'));
   assert.ok(!isUrgent('I feel a bit tired this morning'));
+  assert.ok(!isUrgent('When will I feel the baby move?'));
+  assert.ok(!isUrgent("I don't feel like moving much today"));
+  assert.ok(!isUrgent('Is 118/76 a good reading?'));
+  assert.ok(!isUrgent('My appointment is on 24/12'));
+  assert.ok(!isUrgent('How much water should I drink?'));
 });
 
 Deno.test('parseReply reads JSON, fenced JSON, prose-wrapped JSON and plain text', () => {

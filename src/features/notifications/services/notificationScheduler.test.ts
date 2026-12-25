@@ -63,9 +63,25 @@ describe('notificationScheduler', () => {
     expect(new Set(result.map((item) => item.identifier)).size).toBe(7);
   });
 
-  it('skips candidate times inside quiet hours', () => {
-    expect(plan([reminder({ time_of_day: '23:00' })])).toEqual([]);
-    expect(plan([reminder({ time_of_day: '06:00' })])).toEqual([]);
+  it('rings at the time the user picked, even inside quiet hours', () => {
+    expect(plan([reminder({ time_of_day: '23:00' })])).toHaveLength(7);
+    // 06:00 has already passed today.
+    expect(plan([reminder({ time_of_day: '06:00' })])).toHaveLength(6);
+    expect(plan([reminder({ reminder_type: 'glucose', time_of_day: '07:00' })])).toHaveLength(6);
+  });
+
+  it('keeps water nudges and repeats out of quiet hours', () => {
+    expect(plan([reminder({ reminder_type: 'hydration', time_of_day: '23:00' })])).toEqual([]);
+    const repeats = plan([reminder({ schedule_kind: 'interval', time_of_day: '23:00', interval_minutes: 120 })]);
+    expect(repeats.map((item) => item.date.getHours())).toEqual(expect.not.arrayContaining([1, 3, 5, 7]));
+  });
+
+  it('does not schedule a pill again on the day it was taken', () => {
+    const today = localDateKey(NOW, OFFSET);
+    const result = plan([reminder({}), reminder({ id: 'iron', target_key: 'iron' })], { vitaminsTaken: ['prenatal'] });
+    expect(result.filter((item) => item.dateKey === today).map((item) => item.reminder.id)).toEqual(['iron']);
+    // Tomorrow's dose is still planned.
+    expect(result.filter((item) => item.reminder.target_key === 'prenatal')).toHaveLength(6);
   });
 
   it('schedules interval nudges from the start time until quiet hours begin', () => {

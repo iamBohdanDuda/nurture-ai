@@ -37,7 +37,9 @@ import { authService } from '@/features/auth/services/authService';
 import { biometricAuthService, type BiometricStatus } from '@/features/auth/services/biometricAuthService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { cancelAllScheduledNotifications } from '@/config/notifications';
-import { defaultBabyLabels, formatDate, formatGaDays, resolveBabyLabels, toLocalCalendarDate } from '@/utils/date';
+import { defaultBabyLabels, formatDate, formatGaDays, resolveBabyLabels, toISODateKey, toLocalCalendarDate } from '@/utils/date';
+import { parseDecimal } from '@/utils/number';
+import { formatWeight, fromKg, HEIGHT_RANGE_CM, toKg, WEIGHT_RANGE_KG } from '@/utils/weight';
 import { HEALTH_CONDITIONS } from '@/utils/pregnancy';
 import { type ArchivedPregnancy, type GlucoseUnit, type MultiplesType, type SizeDisplayMode } from '@/types/database';
 import appTheme, { type Theme } from '@/theme/theme';
@@ -67,9 +69,7 @@ export default function SettingsScreen() {
   const { signOut, deleteAccount } = useAuth();
   const [archivedPregnancies, setArchivedPregnancies] = useState<ArchivedPregnancy[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [preWeightDraft, setPreWeightDraft] = useState(
-    user?.pre_pregnancy_weight_kg ? String(user.pre_pregnancy_weight_kg) : ''
-  );
+  const [preWeightDraft, setPreWeightDraft] = useState('');
   const [heightDraft, setHeightDraft] = useState(user?.height_cm ? String(user.height_cm) : '');
   const [isSavingBaseline, setIsSavingBaseline] = useState(false);
 
@@ -78,6 +78,11 @@ export default function SettingsScreen() {
   const [isSavingName, setIsSavingName] = useState(false);
   const [babyLabelsDraft, setBabyLabelsDraft] = useState<string[]>(babyLabels);
   const [isSavingBabyLabels, setIsSavingBabyLabels] = useState(false);
+
+  useEffect(() => {
+    const kg = user?.pre_pregnancy_weight_kg;
+    setPreWeightDraft(kg ? String(Number(fromKg(kg, weightUnit).toFixed(2))) : '');
+  }, [user?.pre_pregnancy_weight_kg, weightUnit]);
 
   useEffect(() => {
     setBabyLabelsDraft(babyLabels);
@@ -97,7 +102,7 @@ export default function SettingsScreen() {
   };
 
   // OB-Lock & dating picker state
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [datingSheet, setDatingSheet] = useState<'edit' | 'new_journey' | null>(null);
   const [datingDraft, setDatingDraft] = useState<DatingMethodValue>(buildDatingValueFromUser);
   const [isSavingDate, setIsSavingDate] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -154,6 +159,7 @@ export default function SettingsScreen() {
   };
 
   const handleSetBabyCount = async (count: 1 | 2 | 3) => {
+    if (count === babyCount) return; // would replace the names the user typed
     const nextType: MultiplesType | null =
       count === 1 ? null : count === 3 ? 'triplets_unspecified' : multiplesType ?? 'unknown';
     const nextLabels = defaultBabyLabels(count);
@@ -185,13 +191,19 @@ export default function SettingsScreen() {
   };
 
   const handleSaveBaseline = async () => {
-    const w = parseFloat(preWeightDraft);
-    const h = parseFloat(heightDraft);
+    const typedWeight = parseDecimal(preWeightDraft);
+    const weightKg = typedWeight === null ? null : toKg(typedWeight, weightUnit);
+    const heightCm = parseDecimal(heightDraft, HEIGHT_RANGE_CM.min, HEIGHT_RANGE_CM.max);
+    const weightOk = weightKg !== null && weightKg >= WEIGHT_RANGE_KG.min && weightKg <= WEIGHT_RANGE_KG.max;
+    if ((preWeightDraft.trim() && !weightOk) || (heightDraft.trim() && heightCm === null)) {
+      Alert.alert(
+        'Check your measurements',
+        `Enter a weight between ${formatWeight(WEIGHT_RANGE_KG.min, weightUnit)} and ${formatWeight(WEIGHT_RANGE_KG.max, weightUnit)} and a height between ${HEIGHT_RANGE_CM.min} and ${HEIGHT_RANGE_CM.max} cm, or leave them empty.`
+      );
+      return;
+    }
     setIsSavingBaseline(true);
-    await handleUpdateProfileField({
-      pre_pregnancy_weight_kg: Number.isFinite(w) && w >= 25 && w <= 350 ? w : null,
-      height_cm: Number.isFinite(h) && h >= 100 && h <= 230 ? h : null,
-    });
+    await handleUpdateProfileField({ pre_pregnancy_weight_kg: weightKg, height_cm: heightCm });
     setIsSavingBaseline(false);
   };
 
@@ -212,7 +224,7 @@ export default function SettingsScreen() {
                 label: `Pregnancy (${formatDate(user.pregnancy_start_date, 'MMM yyyy')})`,
                 status: 'paused_loss',
                 pregnancy_start_date: user.pregnancy_start_date,
-                due_date: user.locked_due_date ?? (dueDate ? dueDate.toISOString().slice(0, 10) : null),
+                due_date: user.locked_due_date ?? toISODateKey(dueDate),
                 baby_count: babyCount,
                 baby_labels: user.baby_labels ?? defaultBabyLabels(babyCount),
                 multiples_type: multiplesType,
@@ -238,42 +250,74 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleStartNewPregnancy = () => {
+  const openNewJourney = () => {
+    setDatingDraft({
+      datingSource: 'lmp',
+      obLockEnabled: false,
+      pregnancyStartDate: null,
+      dueDate: null,
+      ultrasoundDate: null,
+      ultrasoundGaWeeks: 8,
+      ultrasoundGaDays: 0,
+    });
+    setDatingSheet('new_journey');
+  };
+
+  const clearPreviousLogs = async (userId: string, before: string) => {
+    try {
+      await trackingService.deleteActivePregnancyLogs(userId, before);
+      clearActivePregnancyLogs();
+    } catch (err) {
+      console.warn('Failed to clear previous pregnancy logs', err);
+      Alert.alert(
+        'Old logs are still here',
+        'Your new journey has started, but the previous logs could not be cleared. Check your connection and try again.',
+        [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Try Again', onPress: () => clearPreviousLogs(userId, before) },
+        ]
+      );
+    }
+  };
+
+  const handleStartNewPregnancy = async () => {
     if (!user?.id) return;
-    Alert.alert(
-      'Start a new pregnancy',
-      'This will reset active tracking logs for a fresh timeline. Your archived pregnancies stay in your history below.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Start Fresh',
-          onPress: async () => {
-            try {
-              setIsUpdatingStatus(true);
-              await trackingService.deleteActivePregnancyLogs(user.id);
-              clearActivePregnancyLogs();
-              const today = new Date().toISOString().slice(0, 10);
-              const updated = await authService.updateUserProfile(user.id, {
-                pregnancy_status: 'active',
-                pregnancy_status_changed_at: new Date().toISOString(),
-                pregnancy_start_date: today,
-                dating_source: 'lmp',
-                locked_due_date: null,
-                ultrasound_date: null,
-                ultrasound_ga_days: null,
-                ob_lock_enabled: false,
-                still_waiting_confirmed_at: null,
-              });
-              setUser(updated);
-            } catch (err: any) {
-              Alert.alert('Could not start new journey', err?.message ?? 'Please try again.');
-            } finally {
-              setIsUpdatingStatus(false);
-            }
-          },
-        },
-      ]
-    );
+    const dating = buildDatingPayload(datingDraft);
+    if (!dating) {
+      Alert.alert('Select a date', 'Please choose a valid date before starting.');
+      return;
+    }
+    try {
+      setIsUpdatingStatus(true);
+      // Logs may have been added since the pause, so the saved copy is refreshed before anything is deleted.
+      // No copy means the user deleted it, so none is made again.
+      const before = new Date().toISOString();
+      const archives = await trackingService.listArchivedPregnancies(user.id);
+      const previous = archives.find(
+        (row) => row.status === 'paused_loss' && row.pregnancy_start_date === user.pregnancy_start_date
+      );
+      if (previous) {
+        const snapshot = await trackingService.buildPregnancySnapshot(user.id);
+        const refreshed = await trackingService.updateArchivedSnapshot(user.id, previous.id, snapshot);
+        setArchivedPregnancies(archives.map((row) => (row.id === refreshed.id ? refreshed : row)));
+      }
+      const updated = await authService.updateUserProfile(user.id, {
+        ...dating,
+        pregnancy_status: 'active',
+        pregnancy_status_changed_at: new Date().toISOString(),
+        still_waiting_confirmed_at: null,
+        baby_count: 1,
+        baby_labels: defaultBabyLabels(1),
+        multiples_type: null,
+      });
+      setUser(updated);
+      setDatingSheet(null);
+      await clearPreviousLogs(user.id, before);
+    } catch (err: any) {
+      Alert.alert('Could not start new journey', err?.message ?? 'Please try again.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   const handleExportArchive = async (item: ArchivedPregnancy) => {
@@ -494,7 +538,7 @@ export default function SettingsScreen() {
 
   const handleOpenDatePicker = () => {
     setDatingDraft(buildDatingValueFromUser());
-    setShowDatePicker(true);
+    setDatingSheet('edit');
   };
 
   const handleSaveStartDate = async () => {
@@ -508,7 +552,7 @@ export default function SettingsScreen() {
       setIsSavingDate(true);
       const updated = await authService.updateUserProfile(user.id, payload);
       setUser(updated);
-      setShowDatePicker(false);
+      setDatingSheet(null);
       Alert.alert(
         'Saved',
         payload.ob_lock_enabled
@@ -822,7 +866,7 @@ export default function SettingsScreen() {
           <Box flexDirection="row" gap="s" marginBottom="s">
             <Box flex={1}>
               <Input
-                label="Pre-preg. weight (kg)"
+                label={`Pre-preg. weight (${weightUnit})`}
                 placeholder="Optional"
                 value={preWeightDraft}
                 onChangeText={setPreWeightDraft}
@@ -871,7 +915,7 @@ export default function SettingsScreen() {
             ) : (
               <Button
                 title="Start a New Journey"
-                onPress={handleStartNewPregnancy}
+                onPress={openNewJourney}
                 loading={isUpdatingStatus}
                 variant="primary"
                 size="sm"
@@ -1315,16 +1359,16 @@ export default function SettingsScreen() {
 
       {/* Date Picker Modal */}
       <Modal
-        visible={showDatePicker}
+        visible={datingSheet !== null}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowDatePicker(false)}
+        onRequestClose={() => setDatingSheet(null)}
       >
         <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
-            onPress={() => setShowDatePicker(false)}
+            onPress={() => setDatingSheet(null)}
           />
 
           <Box
@@ -1342,16 +1386,29 @@ export default function SettingsScreen() {
 
             <Box flexDirection="row" justifyContent="space-between" alignItems="center" marginBottom="m">
               <Box>
-                <Text variant="h3" color="textPrimary">Due Date & OB-Lock</Text>
-                <Text variant="caption" color="textMuted">Lock a doctor-confirmed date or ultrasound scan</Text>
+                <Text variant="h3" color="textPrimary">
+                  {datingSheet === 'new_journey' ? 'Start a New Journey' : 'Due Date & OB-Lock'}
+                </Text>
+                <Text variant="caption" color="textMuted">
+                  {datingSheet === 'new_journey'
+                    ? 'Choose the dates for this pregnancy'
+                    : 'Lock a doctor-confirmed date or ultrasound scan'}
+                </Text>
               </Box>
               <CloseButton
-                onPress={() => setShowDatePicker(false)}
+                onPress={() => setDatingSheet(null)}
                 accessibilityLabel="Close due date and OB-Lock picker"
               />
             </Box>
 
             <ScrollView showsVerticalScrollIndicator={false}>
+              {datingSheet === 'new_journey' && (
+                <Text variant="bodySmall" color="textSecondary" marginBottom="m">
+                  {archivedPregnancies.some((row) => row.pregnancy_start_date === user?.pregnancy_start_date)
+                    ? 'Your current logs will be cleared. A copy stays under Previous Pregnancies, where you can export or delete it.'
+                    : 'Your current logs will be permanently deleted. There is no saved copy under Previous Pregnancies.'}
+                </Text>
+              )}
               <DatingMethodSelector
                 value={datingDraft}
                 onChange={setDatingDraft}
@@ -1361,15 +1418,15 @@ export default function SettingsScreen() {
                 <Box flex={1}>
                   <Button
                     title="Cancel"
-                    onPress={() => setShowDatePicker(false)}
+                    onPress={() => setDatingSheet(null)}
                     variant="ghost"
                   />
                 </Box>
                 <Box flex={1}>
                   <Button
-                    title="Save"
-                    onPress={handleSaveStartDate}
-                    loading={isSavingDate}
+                    title={datingSheet === 'new_journey' ? 'Start Fresh' : 'Save'}
+                    onPress={datingSheet === 'new_journey' ? handleStartNewPregnancy : handleSaveStartDate}
+                    loading={isSavingDate || isUpdatingStatus}
                     variant="primary"
                   />
                 </Box>

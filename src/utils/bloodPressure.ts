@@ -37,6 +37,10 @@ export function classifyBloodPressure(
   ) {
     return symptoms.length > 0 ? 'urgent_seek_care' : 'high_call_provider';
   }
+  // Preeclampsia warning signs matter at any reading, so they are never shown as "normal".
+  if (symptoms.length > 0) {
+    return 'high_call_provider';
+  }
   if (systolic >= BP_THRESHOLDS.elevatedSystolic) {
     return 'elevated';
   }
@@ -55,8 +59,8 @@ export function getBloodPressureNotice(level: BloodPressureLevel): {
   }
   if (level === 'high_call_provider') {
     return {
-      title: 'Elevated reading — contact your provider',
-      body: 'General pregnancy guidelines flag readings of 140/90 mmHg or higher for follow-up with your OB-GYN or midwife. Rest quietly for 5 minutes and recheck if advised by your care team.',
+      title: 'Contact your provider about this reading',
+      body: 'General pregnancy guidelines advise contacting your OB-GYN or midwife for readings of 140/90 mmHg or higher, and for severe headache, vision changes, upper-right abdominal pain, shortness of breath, or sudden swelling at any reading. If symptoms are severe or getting worse, seek urgent care.',
     };
   }
   return null;

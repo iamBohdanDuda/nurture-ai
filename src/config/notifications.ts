@@ -48,7 +48,7 @@ export async function prepareNotifications(): Promise<void> {
     await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORIES.medication, [
       {
         identifier: 'PRENATAL_TAKEN',
-        buttonTitle: 'Mark prenatal taken',
+        buttonTitle: 'Mark as taken',
         options: { opensAppToForeground: true },
       },
     ]);

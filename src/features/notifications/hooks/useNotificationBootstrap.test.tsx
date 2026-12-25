@@ -18,7 +18,7 @@ jest.mock('@/config/notifications', () => ({
 }));
 
 jest.mock('@/features/tracking/services/trackingService', () => ({
-  trackingService: { logWater: jest.fn(), logVitamin: jest.fn() },
+  trackingService: { logWater: jest.fn(), logVitamin: jest.fn(), syncLogs: jest.fn(async () => undefined) },
 }));
 
 jest.mock('../services/reminderService', () => ({
@@ -35,6 +35,7 @@ jest.mock('../services/notificationScheduler', () => ({
 
 const logWater = trackingService.logWater as jest.Mock;
 const logVitamin = trackingService.logVitamin as jest.Mock;
+const syncLogs = trackingService.syncLogs as jest.Mock;
 const sync = reminderService.syncNotificationsForUser as jest.Mock;
 const afterWaterLogged = reminderService.afterWaterLogged as jest.Mock;
 const afterVitaminLogged = reminderService.afterVitaminLogged as jest.Mock;
@@ -51,7 +52,11 @@ describe('useNotificationBootstrap', () => {
     useAuthStore.setState(useAuthStore.getInitialState(), true);
     useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useNotificationPreferencesStore.setState(useNotificationPreferencesStore.getInitialState(), true);
-    logWater.mockResolvedValue({});
+    logWater.mockImplementation(async () => ({ id: 'water-1', amount_ml: 250, logged_at: new Date().toISOString() }));
+    syncLogs.mockReset();
+    syncLogs.mockResolvedValue(undefined);
+    logVitamin.mockClear();
+    afterVitaminLogged.mockClear();
     logVitamin.mockResolvedValue({});
   });
 
@@ -83,12 +88,74 @@ describe('useNotificationBootstrap', () => {
     await waitFor(() => expect(subscribeToNotificationResponses).toHaveBeenCalled());
 
     await act(async () => {
-      await capturedHandler()('PRENATAL_TAKEN', {});
+      await capturedHandler()('PRENATAL_TAKEN', { targetKey: 'prenatal' });
     });
 
     expect(logVitamin).toHaveBeenCalledWith('user-1', 'Prenatal Multivitamin');
     expect(useTrackingStore.getState().vitaminsTaken).toContain('prenatal');
     expect(afterVitaminLogged).toHaveBeenCalledWith('prenatal');
+  });
+
+  it('logs the pill the reminder was for, not the prenatal', async () => {
+    useAuthStore.setState({ user: { id: 'user-1' } as never });
+    useTrackingStore.setState({ renamedDefaultVitamins: { iron: 'Iron 65 mg' } });
+    renderHook(() => useNotificationBootstrap());
+    await waitFor(() => expect(subscribeToNotificationResponses).toHaveBeenCalled());
+
+    await act(async () => {
+      await capturedHandler()('PRENATAL_TAKEN', { targetKey: 'iron' });
+    });
+
+    expect(logVitamin).toHaveBeenCalledTimes(1);
+    expect(logVitamin).toHaveBeenCalledWith('user-1', 'Iron 65 mg');
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual(['iron']);
+    expect(afterVitaminLogged).toHaveBeenCalledWith('iron');
+  });
+
+  it('opens Track instead of guessing when the reminder is not linked to a vitamin', async () => {
+    useAuthStore.setState({ user: { id: 'user-1' } as never });
+    renderHook(() => useNotificationBootstrap());
+    await waitFor(() => expect(subscribeToNotificationResponses).toHaveBeenCalled());
+
+    await act(async () => {
+      await capturedHandler()('PRENATAL_TAKEN', { targetKey: null });
+    });
+
+    expect(logVitamin).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/track');
+  });
+
+  it("records last night's pill on its own day and leaves today's dose open", async () => {
+    useAuthStore.setState({ user: { id: 'user-1' } as never });
+    renderHook(() => useNotificationBootstrap());
+    await waitFor(() => expect(subscribeToNotificationResponses).toHaveBeenCalled());
+
+    await act(async () => {
+      await capturedHandler()('PRENATAL_TAKEN', { targetKey: 'prenatal', dateKey: '2026-01-05' });
+    });
+
+    expect(logVitamin).toHaveBeenCalledWith('user-1', 'Prenatal Multivitamin', {
+      loggedAt: new Date(2026, 0, 5, 23, 59).toISOString(),
+    });
+    expect(useTrackingStore.getState().vitaminsTaken).toEqual([]);
+    expect(afterVitaminLogged).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the logs before planning reminders, and still plans them when that fails', async () => {
+    const order: string[] = [];
+    syncLogs.mockImplementation(async () => {
+      order.push('logs');
+      throw new Error('offline');
+    });
+    sync.mockImplementation(async () => {
+      order.push('reminders');
+      return 0;
+    });
+    useAuthStore.setState({ user: { id: 'user-1' } as never });
+
+    renderHook(() => useNotificationBootstrap());
+
+    await waitFor(() => expect(order).toEqual(['logs', 'reminders']));
   });
 
   it('routes a cold-start notification tap after the session is available', async () => {

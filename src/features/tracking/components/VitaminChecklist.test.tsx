@@ -3,6 +3,7 @@ import { Alert, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { VitaminChecklist } from './VitaminChecklist';
 import { trackingService } from '../services/trackingService';
+import { reminderService } from '@/features/notifications/services/reminderService';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
@@ -12,7 +13,11 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('../services/trackingService', () => ({
-  trackingService: { logVitamin: jest.fn() },
+  trackingService: { logVitamin: jest.fn(), deleteVitaminToday: jest.fn() },
+}));
+
+jest.mock('@/features/notifications/services/reminderService', () => ({
+  reminderService: { afterVitaminLogged: jest.fn(async () => 0), syncNotificationsForUser: jest.fn(async () => 0) },
 }));
 
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
@@ -47,6 +52,8 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
 });
 
 const logVitamin = trackingService.logVitamin as jest.Mock;
+const deleteVitaminToday = trackingService.deleteVitaminToday as jest.Mock;
+const syncReminders = reminderService.syncNotificationsForUser as jest.Mock;
 
 describe('VitaminChecklist', () => {
   beforeEach(() => {
@@ -55,6 +62,8 @@ describe('VitaminChecklist', () => {
     useAuthStore.setState({ user: { id: 'user-1' } as never });
     logVitamin.mockReset();
     logVitamin.mockResolvedValue({ id: 'vitamin-1' });
+    deleteVitaminToday.mockReset();
+    deleteVitaminToday.mockResolvedValue(undefined);
   });
 
   it('syncs a ticked vitamin to the server and marks it as taken', async () => {
@@ -87,14 +96,28 @@ describe('VitaminChecklist', () => {
     expect(StyleSheet.flatten(row?.props.style).backgroundColor).toBe('#FFFFFF');
   });
 
-  it('does not sync a vitamin that is being unticked', async () => {
+  it('deletes the record of an unticked vitamin and brings its reminder back', async () => {
     useTrackingStore.setState({ vitaminsTaken: ['prenatal'] });
     const screen = await renderWithProviders(<VitaminChecklist />);
 
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Prenatal Multivitamin' }));
 
+    await waitFor(() => expect(deleteVitaminToday).toHaveBeenCalledWith('user-1', 'Prenatal Multivitamin'));
     expect(logVitamin).not.toHaveBeenCalled();
     expect(useTrackingStore.getState().vitaminsTaken).not.toContain('prenatal');
+    await waitFor(() => expect(syncReminders).toHaveBeenCalledWith('user-1'));
+  });
+
+  it('keeps the tick when its record cannot be deleted', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    deleteVitaminToday.mockRejectedValue(new Error('offline'));
+    useTrackingStore.setState({ vitaminsTaken: ['prenatal'] });
+    const screen = await renderWithProviders(<VitaminChecklist />);
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Prenatal Multivitamin' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Not saved', expect.any(String)));
+    expect(useTrackingStore.getState().vitaminsTaken).toContain('prenatal');
   });
 
   it('adds, edits, and removes a custom vitamin via swipe actions', async () => {

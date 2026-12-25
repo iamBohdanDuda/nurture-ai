@@ -3,6 +3,8 @@ import { Alert, ScrollView, Share } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
+import { useQuery } from '@tanstack/react-query';
+import { subDays } from 'date-fns';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { CheckIcon, FilePdfIcon, FileTextIcon } from 'phosphor-react-native';
@@ -13,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
+import { trackingService } from '@/features/tracking/services/trackingService';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
 import {
   buildDoctorReportCsv,
@@ -28,6 +31,7 @@ import { formatWeight } from '@/utils/weight';
 import { type Theme } from '@/theme/theme';
 
 const RANGE_OPTIONS: Array<7 | 14 | 30> = [7, 14, 30];
+const MAX_RANGE_DAYS = 30;
 
 export default function DoctorReportScreen() {
   const theme = useTheme<Theme>();
@@ -41,15 +45,16 @@ export default function DoctorReportScreen() {
     babyCount,
     babyLabels,
   } = usePregnancyWeek();
-  const {
-    glucoseLogs,
-    bloodPressureLogs,
-    weightLogs,
-    kickLogs,
-    symptomLogs,
-    mealLogs,
-    weightUnit,
-  } = useTrackingStore();
+  const weightUnit = useTrackingStore((s) => s.weightUnit);
+  const userId = user?.id;
+  // Read from the server, not the device: a doctor must never be told "nothing logged" because a phone is new.
+  const { data: logs, isFetching, refetch } = useQuery({
+    queryKey: ['doctor-report', userId],
+    queryFn: () => trackingService.fetchLogs(userId!, { from: subDays(new Date(), MAX_RANGE_DAYS + 1).toISOString() }),
+    enabled: Boolean(userId),
+    staleTime: 0,
+    gcTime: 0,
+  });
 
   const [rangeDays, setRangeDays] = useState<7 | 14 | 30>(14);
   const [sections, setSections] = useState<DoctorReportSections>({
@@ -86,16 +91,17 @@ export default function DoctorReportScreen() {
       babyCount,
       babyLabels,
       healthConditions: user?.health_conditions ?? [],
+      medicalNotes: user?.medical_notes ?? null,
       glucoseUnit,
       glucoseTargets,
       weightUnit,
       sections,
-      glucoseLogs,
-      mealLogs,
-      bloodPressureLogs,
-      weightLogs,
-      kickLogs,
-      symptomLogs,
+      glucoseLogs: logs?.glucose ?? [],
+      mealLogs: logs?.meals ?? [],
+      bloodPressureLogs: logs?.bloodPressure ?? [],
+      weightLogs: logs?.weight ?? [],
+      kickLogs: logs?.kicks ?? [],
+      symptomLogs: logs?.symptoms ?? [],
     }),
     [
       rangeDays,
@@ -109,12 +115,7 @@ export default function DoctorReportScreen() {
       glucoseTargets,
       weightUnit,
       sections,
-      glucoseLogs,
-      mealLogs,
-      bloodPressureLogs,
-      weightLogs,
-      kickLogs,
-      symptomLogs,
+      logs,
     ]
   );
 
@@ -248,7 +249,19 @@ export default function DoctorReportScreen() {
           </Box>
         </Card>
 
+        {!logs && (
+          <Card variant="elevated" padding="m" style={{ borderRadius: 20 }}>
+            <Text variant="bodySmall" color="textSecondary" marginBottom={isFetching ? undefined : 'm'}>
+              {isFetching
+                ? 'Loading your logs…'
+                : 'Your logs could not be loaded, so no report can be made yet. Check your connection and try again.'}
+            </Text>
+            {!isFetching && <Button title="Try Again" onPress={() => refetch()} variant="outline" size="sm" />}
+          </Card>
+        )}
+
         {/* Live Preview Summary */}
+        {logs && (
         <Card variant="elevated" padding="m" style={{ borderRadius: 20 }}>
           <Box flexDirection="row" alignItems="center" gap="xs" marginBottom="s">
             <FileTextIcon size={18} color={theme.colors.primary} weight="fill" />
@@ -273,7 +286,7 @@ export default function DoctorReportScreen() {
                   Blood Pressure ({stats.bpCount} readings)
                 </Text>
                 <Text variant="caption" color="textSecondary" marginTop="xs">
-                  Peak: {stats.peakBp ? `${stats.peakBp.systolic}/${stats.peakBp.diastolic} mmHg` : '—'} · Flagged ≥140/90: {stats.bpFlaggedCount}
+                  Peak: {stats.peakBp ? `${stats.peakBp.systolic}/${stats.peakBp.diastolic} mmHg` : '—'} · Flagged: {stats.bpFlaggedCount}
                 </Text>
               </Box>
             )}
@@ -301,17 +314,19 @@ export default function DoctorReportScreen() {
             )}
           </Box>
         </Card>
+        )}
 
         <Box gap="s">
           <Button
             title="Export Printable PDF"
             onPress={handleExportPdf}
             loading={isExportingPdf}
+            disabled={!logs}
             variant="primary"
             size="lg"
           />
-          <Button title="Share Text Summary" onPress={handleShareText} variant="outline" size="sm" />
-          <Button title="Share CSV Data" onPress={handleShareCsv} variant="ghost" size="sm" />
+          <Button title="Share Text Summary" onPress={handleShareText} disabled={!logs} variant="outline" size="sm" />
+          <Button title="Share CSV Data" onPress={handleShareCsv} disabled={!logs} variant="ghost" size="sm" />
         </Box>
 
         <Text variant="micro" color="textMuted" textAlign="center">
