@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.script }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # test:db exits 2 when it skips itself; any non-zero exit fails the job, so a skip never looks green.
+        script: [typecheck, test, 'test:edge', 'check:edge', 'test:db']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # Also installs the Deno and Supabase CLIs at their locked versions, so neither needs a setup action.
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
