@@ -10,7 +10,6 @@ export function useAuth() {
     setUser,
     setSession,
     setOnboardingComplete,
-    setLoading,
     signOut: clearStore,
   } = useAuthStore();
   const [error, setError] = useState<string | null>(null);

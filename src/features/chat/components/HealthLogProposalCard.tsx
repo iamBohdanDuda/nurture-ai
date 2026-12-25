@@ -133,6 +133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
+    minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
   },

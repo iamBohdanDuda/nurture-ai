@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
-import { FREE_MESSAGE_LIMIT } from '@/core/constants';
 import { WarningCircleIcon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { type Theme } from '@/theme/theme';

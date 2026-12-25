@@ -5,8 +5,6 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { useTheme } from '@shopify/restyle';
-import { type Theme } from '@/theme/theme';
 import { Box, type BoxProps } from '@/theme/restyleComponents';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -71,6 +69,7 @@ export function Touchable({
       onPressOut={handlePressOut}
       disabled={disabled}
       hitSlop={hitSlop}
+      accessibilityRole="button"
       {...a11yProps}
       style={[animatedStyle, { opacity: disabled ? 0.5 : 1 }, style]}
     >

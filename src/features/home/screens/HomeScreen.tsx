@@ -672,12 +672,14 @@ export function HomeScreen() {
 
             {/* 3. Nutrition Card */}
             <Touchable
+              style={{ flex: 1 }}
               flex={1}
               onPress={() => router.push('/(tabs)/track?tab=meals')}
               activeScale={0.96}
             >
               <Card
                 variant="elevated"
+                flex={1}
                 padding="m"
                 style={{
                   borderRadius: 22,

@@ -142,15 +142,6 @@ export const COMMON_SYMPTOMS = [
   'Breast tenderness',
 ] as const;
 
-export const PRENATAL_VITAMINS = [
-  'Folic Acid',
-  'Iron',
-  'Calcium',
-  'Vitamin D',
-  'DHA/Omega-3',
-  'Prenatal Multi',
-] as const;
-
 export const DIETARY_PREFERENCES = [
   'Omnivore',
   'Vegetarian',

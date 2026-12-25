@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BellIcon, FileTextIcon } from 'phosphor-react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -60,6 +60,16 @@ export function TrackScreen() {
   const trackersYRef = useRef<number | null>(null);
   const weightYRef = useRef<number | null>(null);
   const pendingScrollRef = useRef<ScrollTarget | null>(null);
+  const filtersRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const filterXRef = useRef<Partial<Record<TrackTab, number>>>({});
+
+  // A shortcut can open a filter that sits off screen, as if nothing were selected.
+  const showFilter = useCallback((tab: TrackTab) => {
+    const x = filterXRef.current[tab];
+    if (x !== undefined) filtersRef.current?.scrollTo({ x: Math.max(0, x - 40), animated: true });
+  }, []);
+
+  useEffect(() => showFilter(selectedTab), [selectedTab, showFilter]);
 
   const tryScroll = useCallback((target: ScrollTarget) => {
     if (!scrollRef.current) return;
@@ -126,6 +136,7 @@ export function TrackScreen() {
               <Touchable
                 onPress={() => router.push('/(modals)/doctor-report' as any)}
                 activeScale={0.9}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel="Doctor report export"
               >
@@ -145,6 +156,7 @@ export function TrackScreen() {
               <Touchable
                 onPress={() => router.push('/(modals)/reminders')}
                 activeScale={0.9}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel="Reminders and insights"
               >
@@ -221,6 +233,7 @@ export function TrackScreen() {
           }}
         >
           <ScrollView
+            ref={filtersRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, paddingRight: 32 }}
@@ -230,35 +243,48 @@ export function TrackScreen() {
               {TABS.map((tab) => {
                 const isSelected = selectedTab === tab.id;
                 return (
-                  <Touchable key={tab.id} onPress={() => setSelectedTab(tab.id)} activeScale={0.96}>
-                    <Box
-                      paddingVertical="s"
-                      paddingHorizontal="m"
-                      borderRadius="full"
-                      backgroundColor={isSelected ? 'surfaceElevated' : 'warmSurfaceSoft'}
-                      borderWidth={1}
-                      borderColor={isSelected ? 'border' : 'border'}
-                      style={
-                        isSelected
-                          ? {
-                              shadowColor: theme.colors.shadow,
-                              shadowOpacity: 0.05,
-                              shadowOffset: { width: 0, height: 2 },
-                              shadowRadius: 6,
-                              elevation: 2,
-                            }
-                          : undefined
-                      }
+                  <View
+                    key={tab.id}
+                    onLayout={(event) => {
+                      filterXRef.current[tab.id] = event.nativeEvent.layout.x;
+                      if (isSelected) showFilter(tab.id);
+                    }}
+                  >
+                    <Touchable
+                      onPress={() => setSelectedTab(tab.id)}
+                      activeScale={0.96}
+                      hitSlop={6}
+                      accessibilityState={{ selected: isSelected }}
                     >
-                      <Text
-                        variant="caption"
-                        weight={isSelected ? 'bold' : 'medium'}
-                        color={isSelected ? 'primary' : 'textSecondary'}
+                      <Box
+                        paddingVertical="s"
+                        paddingHorizontal="m"
+                        borderRadius="full"
+                        backgroundColor={isSelected ? 'surfaceElevated' : 'warmSurfaceSoft'}
+                        borderWidth={1}
+                        borderColor={isSelected ? 'primary' : 'border'}
+                        style={
+                          isSelected
+                            ? {
+                                shadowColor: theme.colors.shadow,
+                                shadowOpacity: 0.05,
+                                shadowOffset: { width: 0, height: 2 },
+                                shadowRadius: 6,
+                                elevation: 2,
+                              }
+                            : undefined
+                        }
                       >
-                        {tab.label}
-                      </Text>
-                    </Box>
-                  </Touchable>
+                        <Text
+                          variant="caption"
+                          weight={isSelected ? 'bold' : 'medium'}
+                          color={isSelected ? 'primary' : 'textSecondary'}
+                        >
+                          {tab.label}
+                        </Text>
+                      </Box>
+                    </Touchable>
+                  </View>
                 );
               })}
             </Box>

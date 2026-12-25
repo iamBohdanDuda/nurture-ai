@@ -1,27 +1,31 @@
 # Current Project Gaps & Known Issues
 
-Audits: 2026-10-22 (security, design, AI integration) and 2026-10-23 (code, cost, data safety, lean).
-Most findings were resolved on 2026-10-23. What's left is listed under "Open".
+Audits: 2026-10-22 (security, design, AI integration), 2026-10-23 (code, cost, data safety, lean) and 2026-12-24 (colours, health safety, honesty; branch `improve/colors-and-fixes`).
+Most findings were resolved on 2026-10-23 and 2026-12-25. What's left is listed under "Open".
 
 ## Open
 - Notifications V1 (2026-12-04): local automation is green (64 Jest notification tests, 26 Deno edge tests, 291 pgTAP assertions, iOS/Android Metro bundles, typecheck/check:edge clean). Native build/device checks, the remote migration push and the `habit-advisor` deploy are still pending — see `mem:project/notifications-test-status`.
 - Not yet smoke-tested with a real signed-in user: chat send and meal scan against the new `get_ai_usage()`/`increment_ai_scans()`. Deployed 2026-10-23: migrations pushed first, then chat-orchestrator + meal-scanner. Both return 401 without a JWT.
 - Removing native deps (bottom-sheet, chart-kit, nitro-modules, worklets-core, expo-sharing, view-shot) needs one new dev/release build to confirm.
-- Paywall copy promises features that don't exist: "OB-GYN Reviewed", "doctor-vetted advice", "export charts for your OB-GYN", contraction logs. This is a product/legal call.
-- Calendar dots (`PregnancyCalendarScreen.tsx` `logged_at?.startsWith(dateStr)`) compare a UTC ISO string to a local date, so late-evening logs land on the next day.
-- On-device log history is capped at 500 per type (`trackingStore.ts` MAX_LOGS). The calendar and averages only see the device copy, never server history.
+- On-device log history is capped at 500 per type (`trackingStore.ts` MAX_LOGS), so averages only see the device copy. The calendar and the doctor report read the server through `trackingService.fetchLogs`.
+- Not live until the user approves it: migration `20261225001517_add_ai_response_reports.sql` (reporting an AI reply fails without it) and the `chat-orchestrator` deploy (wider urgent-symptom triage, "not checked" meals).
+- Needs a clinician's review: the blood pressure and urgent-symptom wording, and the twins/triplets waiting text.
+- Not checked on a real device: notification delivery, camera, purchases, Android layout.
 - Chat titles are fixed at creation (first 30 chars). The local title logic in `chatService.sendMessage` never reaches the server row.
-- Test suites exist now (added 2026-11-29 on branch `test/robust-coverage`): Jest for app/store/service code, Deno for edge functions, pgTAP for the local database (`npm run test:db` needs Docker). Screen-level UI coverage is still thin: the chat, home, calendar, paywall and settings screens have no tests; the auth screens (login, register, forgot/reset password) and onboarding are covered. The pgTAP database suite runs green (259 assertions across two files, verified against the local Postgres-only stack with no GoTrue container); it needs Docker, and a developer must re-run it after touching the migrations or the RLS policies.
+- Test suites: Jest for app, store, service and most screens, Deno for edge functions, pgTAP for the local database (`npm run test:db` needs Docker). GitHub Actions runs all of them (`.github/workflows/ci.yml`; unproven until its first run). Re-run pgTAP after touching migrations or RLS policies.
 
 ## Kept on purpose (decisions)
 - `reminders`/`domain_knowledge` tables, `src/config/notifications.ts`, `expo-notifications`: unused but kept for a planned reminders/RAG feature (user decision 2026-10-23).
-- Chat is text-only. The attach button was removed because the model never received images. Meal photos go through the Meal Scanner, which has its own limit.
+- Chat images are sent to the model once and never stored; only a placeholder stays in the history. Meal photos go through the Meal Scanner, which has its own limit.
 - Free limits are check-then-increment: count only after the model answered (chat: 10 messages/week, scans: 5/week incl. non-food photos). Parallel requests can overshoot by 1.
 - RevenueCat fail-open (server) and keep-last-tier on SDK error (client). The server re-checks, so a stale client "premium" unlocks nothing.
 - Ponytail-marked: UTC-offset day boundary in the date tool, SecureStore session chunking, append-only memory.
 - Accepted risks (user confirmed 2026-10-23):
   - Red-flag triage is a keyword heuristic, so negations trigger it too. A false alarm is safer than a missed warning sign.
   - The cached profile (blood type, emergency contact) stays in plain AsyncStorage like all other caches. If encryption is needed later, encrypt all caches together, not just the profile.
+
+## Resolved 2026-12-25
+One colour per tracker (`docs/COLORS.md`), reminders after a pill was taken, UTC/local dates, silent data loss on a new journey, screens after a loss, sign-out offline, invented prices and Pro claims on the paywall, meals by hand, undo a glass, calendar day details. See the commits on `improve/colors-and-fixes`.
 
 ## Resolved 2026-10-23
 1. Meal scans metered server-side (`ai_usage.scans`, `increment_ai_scans`). The client shows an upgrade alert on `free_limit_reached`.

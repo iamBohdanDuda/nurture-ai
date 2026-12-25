@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { TrackScreen } from './TrackScreen';
-import { renderWithProviders, waitFor } from '../../../../test/testUtils';
+import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -75,6 +75,18 @@ describe('TrackScreen redirects', () => {
     expect(screen.getByText('MealScannerMock')).toBeTruthy();
     expect(screen.queryByText('SymptomLoggerMock')).toBeNull();
     expect(screen.queryByText('KickCounterMock')).toBeNull();
+  });
+
+  it('brings the selected filter into view and announces it', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(jest.fn());
+    useLocalSearchParamsMock.mockReturnValue({ tab: 'weight', focus: '5' });
+    const screen = await renderWithProviders(<TrackScreen />);
+
+    const weight = screen.getByRole('button', { name: 'Weight', selected: true });
+    expect(screen.getAllByRole('button', { selected: true })).toHaveLength(1);
+    await fireEvent(weight.parent!, 'layout', { nativeEvent: { layout: { x: 420, y: 0, width: 90, height: 36 } } });
+    expect(scrollTo).toHaveBeenCalledWith({ x: 380, animated: true });
+    scrollTo.mockRestore();
   });
 
   it('shows kicks and weight in separate tabs', async () => {

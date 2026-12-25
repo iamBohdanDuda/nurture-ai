@@ -17,7 +17,7 @@ const logs = {
   hydration: [
     { id: 'w1', amount_ml: 250, logged_at: at(5, 0, 10) },
     { id: 'w2', amount_ml: 500, logged_at: at(5, 23, 50) },
-    { id: 'w3', amount_ml: 250, logged_at: at(6, 0, 10) },
+    { id: 'w3', amount_ml: 300, logged_at: at(6, 0, 10) },
   ],
   symptoms: [{ id: 's1', symptom_name: 'Nausea', severity: 3, logged_at: at(5, 0, 20) }],
   meals: [{ id: 'm1', meal_name: 'Porridge', calories: 351, logged_at: at(5, 8) }],

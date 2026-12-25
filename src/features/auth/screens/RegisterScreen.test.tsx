@@ -1,5 +1,6 @@
 import React from 'react';
 import { RegisterScreen } from './RegisterScreen';
+import { router } from 'expo-router';
 import { useAuth } from '../hooks/useAuth';
 import { LEGAL_POLICY_VERSION } from '@/content/legalDocuments';
 import { fireEvent, renderWithProviders, waitFor } from '../../../../test/testUtils';
@@ -63,6 +64,19 @@ describe('RegisterScreen', () => {
       legal_policy_version: LEGAL_POLICY_VERSION,
     });
     expect(await screen.findByText(/check your email to confirm/)).toBeTruthy();
+  });
+
+  it('names each consent box and ticks it from its text, but not from the links in the text', async () => {
+    const screen = await renderWithProviders(<RegisterScreen />);
+    const box = (name: RegExp) => screen.getByRole('checkbox', { name });
+
+    await fireEvent.press(screen.getByText(/^I confirm that I am at least 18/));
+    expect(box(/at least 18/).props.accessibilityState).toMatchObject({ checked: true });
+    expect(box(/third-party AI providers/).props.accessibilityState).toMatchObject({ checked: false });
+
+    await fireEvent.press(screen.getByText('Privacy Policy'));
+    expect(router.push).toHaveBeenCalledWith('/(modals)/legal?doc=privacy');
+    expect(box(/Terms of Service and Privacy Policy/).props.accessibilityState).toMatchObject({ checked: false });
   });
 
   it('toggles password visibility independently for password and confirm password', async () => {

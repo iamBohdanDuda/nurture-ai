@@ -26,12 +26,7 @@ export const resetPasswordSchema = z.object({
   path: ['confirmPassword'],
 });
 
-export const onboardingNameSchema = z.object({
-  firstName: z.string().min(1, 'Please enter your name').max(50),
-});
-
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;
-export type OnboardingNameData = z.infer<typeof onboardingNameSchema>;

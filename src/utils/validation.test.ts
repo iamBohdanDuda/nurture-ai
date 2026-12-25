@@ -1,7 +1,6 @@
 import {
   forgotPasswordSchema,
   loginSchema,
-  onboardingNameSchema,
   registerSchema,
   resetPasswordSchema,
 } from './validation';
@@ -81,24 +80,5 @@ describe('authentication validation', () => {
       path: ['email'],
       message: 'Please enter a valid email',
     });
-  });
-});
-
-describe('onboarding name validation', () => {
-  it('accepts names at the length boundaries', () => {
-    expect(onboardingNameSchema.parse({ firstName: 'A' })).toEqual({ firstName: 'A' });
-    expect(onboardingNameSchema.parse({ firstName: 'a'.repeat(50) })).toEqual({
-      firstName: 'a'.repeat(50),
-    });
-  });
-
-  it('rejects missing, empty, non-string, and overlong names', () => {
-    expect(issuesFor(onboardingNameSchema, { firstName: '' })[0]).toMatchObject({
-      path: ['firstName'],
-      message: 'Please enter your name',
-    });
-    expect(onboardingNameSchema.safeParse({}).success).toBe(false);
-    expect(onboardingNameSchema.safeParse({ firstName: 42 }).success).toBe(false);
-    expect(onboardingNameSchema.safeParse({ firstName: 'a'.repeat(51) }).success).toBe(false);
   });
 });

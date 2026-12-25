@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import {
-  BellIcon,
   CalendarIcon,
   ExportIcon,
   FingerprintIcon,

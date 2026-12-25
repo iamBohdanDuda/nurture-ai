@@ -30,7 +30,6 @@ export function Input({
   ...textInputProps
 }: InputProps) {
   const theme = useTheme<Theme>();
-  const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const borderProgress = useSharedValue(0);
 
@@ -47,13 +46,11 @@ export function Input({
   }));
 
   const handleFocus = (e: any) => {
-    setIsFocused(true);
     borderProgress.value = withTiming(1, { duration: 200 });
     onFocus?.(e);
   };
 
   const handleBlur = (e: any) => {
-    setIsFocused(false);
     borderProgress.value = withTiming(0, { duration: 200 });
     onBlur?.(e);
   };
@@ -75,7 +72,7 @@ export function Input({
             borderRadius: theme.borderRadii.l,
             borderWidth: 1.5,
             paddingHorizontal: theme.spacing.m,
-            height: 52,
+            minHeight: 52,
           },
           animatedBorderStyle,
         ]}

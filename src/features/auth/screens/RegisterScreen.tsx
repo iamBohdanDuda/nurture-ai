@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Pressable } from 'react-native';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
@@ -13,10 +14,12 @@ import { type Theme } from '@/theme/theme';
 import { LEGAL_POLICY_VERSION } from '@/content/legalDocuments';
 
 function ConsentCheckbox({
+  label,
   checked,
   onToggle,
   children,
 }: {
+  label: string;
   checked: boolean;
   onToggle: () => void;
   children: React.ReactNode;
@@ -24,7 +27,13 @@ function ConsentCheckbox({
   const theme = useTheme<Theme>();
   return (
     <Box flexDirection="row" alignItems="flex-start" gap="s">
-      <Touchable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+      <Touchable
+        onPress={onToggle}
+        hitSlop={12}
+        accessibilityRole="checkbox"
+        accessibilityLabel={label}
+        accessibilityState={{ checked }}
+      >
         <Box
           width={22}
           height={22}
@@ -39,7 +48,10 @@ function ConsentCheckbox({
           {checked && <CheckIcon size={14} color={theme.colors.textInverse} weight="bold" />}
         </Box>
       </Touchable>
-      <Box flex={1}>{children}</Box>
+      {/* Not one accessible element, so a screen reader can still reach the links in the text. */}
+      <Pressable onPress={onToggle} accessible={false} style={{ flex: 1 }}>
+        {children}
+      </Pressable>
     </Box>
   );
 }
@@ -180,13 +192,21 @@ export function RegisterScreen() {
           gap="m"
           marginBottom="m"
         >
-          <ConsentCheckbox checked={ageConfirmed} onToggle={() => setAgeConfirmed((v) => !v)}>
+          <ConsentCheckbox
+            label="I confirm that I am at least 18 years old, or the age of majority in my jurisdiction"
+            checked={ageConfirmed}
+            onToggle={() => setAgeConfirmed((v) => !v)}
+          >
             <Text variant="caption" color="textSecondary">
               I confirm that I am at least 18 years old (or the age of majority in my jurisdiction).
             </Text>
           </ConsentCheckbox>
 
-          <ConsentCheckbox checked={termsAccepted} onToggle={() => setTermsAccepted((v) => !v)}>
+          <ConsentCheckbox
+            label="I agree to the Terms of Service and Privacy Policy"
+            checked={termsAccepted}
+            onToggle={() => setTermsAccepted((v) => !v)}
+          >
             <Text variant="caption" color="textSecondary">
               I agree to the{' '}
               <Text
@@ -212,7 +232,12 @@ export function RegisterScreen() {
             </Text>
           </ConsentCheckbox>
 
-          <ConsentCheckbox checked={healthAiConsent} onToggle={() => setHealthAiConsent((v) => !v)}>
+          <ConsentCheckbox
+            // The whole sentence: consent must not be given on a shortened version of it.
+            label="I explicitly consent to NurtureAI processing my pregnancy and wellness data and sending chat and meal-photo inputs to third-party AI providers, Google Gemini and Groq, for informational guidance, and I acknowledge the Medical and AI Disclaimer"
+            checked={healthAiConsent}
+            onToggle={() => setHealthAiConsent((v) => !v)}
+          >
             <Text variant="caption" color="textSecondary">
               I explicitly consent to NurtureAI processing my pregnancy & wellness data and sending chat and meal-photo inputs to third-party AI providers (Google Gemini / Groq) for informational guidance, and I acknowledge the{' '}
               <Text

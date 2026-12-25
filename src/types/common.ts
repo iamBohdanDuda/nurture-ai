@@ -5,8 +5,6 @@ import {
   type GlucoseUnit,
   type HealthLogProposal,
   type MultiplesType,
-  type PregnancyStatus,
-  type SizeDisplayMode,
 } from './database';
 
 // Re-export database types

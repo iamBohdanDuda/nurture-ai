@@ -34,7 +34,7 @@ export function Button({
   const theme = useTheme<Theme>();
 
   const sizeStyles: Record<ButtonSize, { height: number; paddingH: keyof Theme['spacing']; textVariant: 'button' | 'buttonSmall' }> = {
-    sm: { height: 36, paddingH: 's', textVariant: 'buttonSmall' },
+    sm: { height: 44, paddingH: 's', textVariant: 'buttonSmall' },
     md: { height: 48, paddingH: 'm', textVariant: 'button' },
     lg: { height: 56, paddingH: 'l', textVariant: 'button' },
   };
@@ -64,7 +64,7 @@ export function Button({
       <Box
         backgroundColor={disabled && variant !== 'ghost' ? 'disabledBackground' : bg}
         borderRadius="l"
-        height={height}
+        minHeight={height}
         paddingHorizontal={paddingH}
         flexDirection="row"
         alignItems="center"

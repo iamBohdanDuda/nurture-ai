@@ -3,7 +3,6 @@ import {
   DIETARY_PREFERENCES,
   HEALTH_CONDITIONS,
   LABOR_SIGNS_GUIDE,
-  PRENATAL_VITAMINS,
   getMultipleWeekNote,
   getWeekInfo,
   hasGdmCondition,
@@ -89,12 +88,11 @@ describe('pregnancy utilities', () => {
   });
 
   it('keeps choice lists free of duplicate labels and empty values', () => {
-    const lists = [COMMON_SYMPTOMS, PRENATAL_VITAMINS, DIETARY_PREFERENCES, HEALTH_CONDITIONS];
+    const lists = [COMMON_SYMPTOMS, DIETARY_PREFERENCES, HEALTH_CONDITIONS];
     for (const list of lists) {
       expect(new Set(list).size).toBe(list.length);
       expect(list.every((item) => item.trim().length > 0)).toBe(true);
     }
     expect(HEALTH_CONDITIONS).toContain('None of the above');
-    expect(PRENATAL_VITAMINS).toContain('Folic Acid');
   });
 });

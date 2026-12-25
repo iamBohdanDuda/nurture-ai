@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet, Text as RNText, ScrollView } from 'react-native';
+import { View, StyleSheet, Text as RNText } from 'react-native';
 import { useTheme } from '@shopify/restyle';
 import appTheme, { type Theme } from '@/theme/theme';
 import { FONT_FAMILIES, ITALIC_FONT_FAMILIES, TYPE_SCALE } from '@/theme/typography';
@@ -220,40 +220,6 @@ function parseMarkdownBlocks(rawText: string): Block[] {
   }
 
   return blocks;
-}
-
-function computeColumnWidths(headers: string[], rows: string[][], containerWidth: number = 320): number[] {
-  const colCount = headers.length;
-  if (colCount === 0) return [];
-
-  const maxLens = headers.map((h, i) => {
-    let len = (h || '').length;
-    for (const row of rows) {
-      if (row[i]) {
-        const clean = row[i].replace(/<[^>]+>/g, ' ');
-        len = Math.max(len, clean.length);
-      }
-    }
-    return len;
-  });
-
-  const rawWidths = maxLens.map((len, idx) => {
-    // If it's the first column and content is concise (e.g. food group / category name)
-    if (idx === 0 && len <= 16) return 85;
-    if (len <= 14) return 90;
-    if (len <= 30) return 120;
-    if (len <= 70) return 155;
-    return 180;
-  });
-
-  const totalRaw = rawWidths.reduce((a, b) => a + b, 0);
-
-  if (totalRaw < containerWidth) {
-    const scale = containerWidth / totalRaw;
-    return rawWidths.map(w => Math.round(w * scale));
-  }
-
-  return rawWidths;
 }
 
 function renderTableCellContent(
@@ -630,14 +596,6 @@ const styles = StyleSheet.create({
   tableWrapper: {
     marginVertical: 8,
   },
-  tableTopBar: {
-    marginBottom: 6,
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-  },
-  tableScrollView: {
-    borderRadius: 12,
-  },
   tableContainer: {
     borderRadius: 12,
     borderWidth: 1,
@@ -662,17 +620,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
     justifyContent: 'flex-start',
-  },
-  scrollHintPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  scrollHintText: {
-    ...TYPE_SCALE.micro,
-    fontFamily: FONT_FAMILIES.semibold,
   },
   codeBlockContainer: {
     padding: 10,
