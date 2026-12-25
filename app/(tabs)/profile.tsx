@@ -2,7 +2,6 @@ import React from 'react';
 import { Image, Alert } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import RevenueCatUI from 'react-native-purchases-ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/layout/Screen';
 import { Box, Text, Card } from '@/theme/restyleComponents';
@@ -10,6 +9,7 @@ import { Touchable } from '@/components/primitives/Touchable';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
+import { manageSubscription } from '@/hooks/useRevenueCat';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { formatDate } from '@/utils/date';
 import { BellIcon, CameraIcon, CaretRightIcon, DiamondIcon, GearIcon, IdentificationCardIcon, LeafIcon, SparkleIcon } from 'phosphor-react-native';
@@ -22,7 +22,7 @@ export default function ProfileScreen() {
   const avatarUri = useAuthStore((s) => s.avatarUri);
   const setAvatarUri = useAuthStore((s) => s.setAvatarUri);
   const tier = useSubscriptionStore((s) => s.tier);
-  const { gestationalLabel, dueDate, isObLocked } = usePregnancyWeek();
+  const { gestationalLabel, dueDate, isObLocked, isPausedLoss } = usePregnancyWeek();
   const { signOut } = useAuth();
 
   const handlePickAvatar = async () => {
@@ -61,7 +61,7 @@ export default function ProfileScreen() {
   const menuItems = [
     { icon: GearIcon, label: 'Settings', route: '/(modals)/settings', },
     { icon: BellIcon, label: 'Reminders & Insights', route: '/(modals)/reminders' },
-    { icon: IdentificationCardIcon, label: 'Pregnancy Card', route: '/(modals)/pregnancy-card' },
+    { icon: IdentificationCardIcon, label: isPausedLoss ? 'Health Card' : 'Pregnancy Card', route: '/(modals)/pregnancy-card' },
   ];
 
   return (
@@ -189,43 +189,52 @@ export default function ProfileScreen() {
           padding="l"
           style={{ borderRadius: 24 }}
         >
-          <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+          {isPausedLoss ? (
             <Box alignItems="center">
-              <Text variant="overline">
-                CURRENT WEEK
-              </Text>
-              <Text variant="statValue" color="primary" marginTop="xs">
-                {gestationalLabel}
+              <Text variant="h3" color="textPrimary">Your timeline is paused</Text>
+              <Text variant="bodySmall" color="textSecondary" textAlign="center" marginTop="xs">
+                Your records are kept in Settings, where you can export or delete them.
               </Text>
             </Box>
+          ) : (
+            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+              <Box alignItems="center">
+                <Text variant="overline">
+                  CURRENT WEEK
+                </Text>
+                <Text variant="statValue" color="primary" marginTop="xs">
+                  {gestationalLabel}
+                </Text>
+              </Box>
 
-            {/* Timeline connector */}
-            <Box flex={1} marginHorizontal="m" alignItems="center">
-              <Box
-                width="100%"
-                height={4}
-                backgroundColor="border"
-                borderRadius="full"
-                overflow="hidden"
-              >
-                <LinearGradient
-                  colors={GRADIENTS.primary}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ flex: 1, borderRadius: 9999 }}
-                />
+              {/* Timeline connector */}
+              <Box flex={1} marginHorizontal="m" alignItems="center">
+                <Box
+                  width="100%"
+                  height={4}
+                  backgroundColor="border"
+                  borderRadius="full"
+                  overflow="hidden"
+                >
+                  <LinearGradient
+                    colors={GRADIENTS.primary}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ flex: 1, borderRadius: 9999 }}
+                  />
+                </Box>
+              </Box>
+
+              <Box alignItems="center">
+                <Text variant="overline">
+                  {isObLocked ? 'CONFIRMED DUE' : 'ESTIMATED DUE'}
+                </Text>
+                <Text variant="statValue" color="primary" marginTop="xs">
+                  {dueDate ? formatDate(dueDate, 'MMM d') : '—'}
+                </Text>
               </Box>
             </Box>
-
-            <Box alignItems="center">
-              <Text variant="overline">
-                {isObLocked ? 'CONFIRMED DUE' : 'ESTIMATED DUE'}
-              </Text>
-              <Text variant="statValue" color="primary" marginTop="xs">
-                {dueDate ? formatDate(dueDate, 'MMM d') : '—'}
-              </Text>
-            </Box>
-          </Box>
+          )}
         </Card>
 
         {/* Inset Grouped Settings List (Apple HIG style) */}
@@ -276,7 +285,7 @@ export default function ProfileScreen() {
           <Touchable 
             onPress={() => {
               if (isPremium) {
-                RevenueCatUI.presentCustomerCenter();
+                manageSubscription();
               } else {
                 router.push('/(modals)/paywall');
               }

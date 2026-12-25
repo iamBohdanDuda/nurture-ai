@@ -7,6 +7,8 @@ import { useChatStore } from '@/stores/chatStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useOnboardingStore } from '@/stores/onboardingStore';
+import { useAuthStore } from '@/stores/authStore';
+import { queryClient } from '@/services/api';
 
 jest.mock('@/config/supabase', () => ({
   supabase: {
@@ -131,6 +133,7 @@ describe('authService', () => {
   it('deletes the account through the edge function before signing out locally and clearing biometrics', async () => {
     const clearSpy = jest.spyOn(biometricAuthService, 'clearCredentials').mockResolvedValue(undefined);
     invoke.mockResolvedValue({ ok: true });
+    auth.signOut.mockResolvedValue({ error: null } as never);
     await authService.deleteAccount();
     expect(invoke).toHaveBeenCalledWith('delete-account', {});
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
@@ -147,5 +150,56 @@ describe('authService', () => {
     await authService.updatePassword('new-secret12');
     expect(auth.updateUser).toHaveBeenCalledWith({ password: 'new-secret12' });
     expect(clearSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the health data from the phone when signing out without a connection', async () => {
+    auth.signOut.mockResolvedValue({ error: new Error('Network request failed') } as never);
+    useTrackingStore.setState({ todayWater: 750 });
+    queryClient.setQueryData(['chats', 'user-1'], [{ id: 'chat-1' }]);
+    await AsyncStorage.setItem('nurtureai-local-user-memory-user-1', 'Penicillin allergy');
+
+    await authService.signOut();
+
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(useTrackingStore.getState().todayWater).toBe(0);
+    expect(queryClient.getQueryData(['chats', 'user-1'])).toBeUndefined();
+    expect(await AsyncStorage.getItem('nurtureai-local-user-memory-user-1')).toBeNull();
+  });
+
+  it('reports a failed sign-out from all devices, because nothing was signed out', async () => {
+    auth.signOut.mockResolvedValue({ error: new Error('Network request failed') } as never);
+    useTrackingStore.setState({ todayWater: 750 });
+
+    await expect(authService.signOut('global')).rejects.toThrow('Network request failed');
+    expect(useTrackingStore.getState().todayWater).toBe(750);
+  });
+
+  describe('refreshProfile', () => {
+    const active = { id: 'user-1', pregnancy_status: 'active' };
+
+    it('follows a pregnancy paused on another device', async () => {
+      useAuthStore.setState({ user: active as never });
+      from.mockReturnValue(queryChain({ data: { ...active, pregnancy_status: 'paused_loss' }, error: null }));
+      await authService.refreshProfile('user-1');
+      expect(useAuthStore.getState().user?.pregnancy_status).toBe('paused_loss');
+    });
+
+    it('does not undo an edit made while it was loading', async () => {
+      useAuthStore.setState({ user: active as never });
+      from.mockReturnValue(queryChain({ data: active, error: null }));
+      const pending = authService.refreshProfile('user-1');
+      useAuthStore.setState({ user: { ...active, first_name: 'New name' } as never });
+      await pending;
+      expect(useAuthStore.getState().user?.first_name).toBe('New name');
+    });
+
+    it('does not bring a signed-out user back', async () => {
+      useAuthStore.setState({ user: active as never });
+      from.mockReturnValue(queryChain({ data: { ...active, first_name: 'Alex' }, error: null }));
+      const pending = authService.refreshProfile('user-1');
+      useAuthStore.getState().signOut();
+      await pending;
+      expect(useAuthStore.getState().user).toBeNull();
+    });
   });
 });

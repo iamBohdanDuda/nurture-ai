@@ -11,13 +11,15 @@ import {
 import { Box, Card, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { LABOR_SIGNS_GUIDE } from '@/utils/pregnancy';
-import { type PregnancyPhase } from '@/utils/date';
+import { type ExpectedDeliveryWindow, type PregnancyPhase } from '@/utils/date';
 import { type Theme } from '@/theme/theme';
 
 interface WaitingModeCardProps {
   gestationalLabel: string;
   daysPastDue: number;
   phase: PregnancyPhase;
+  babyCount: 1 | 2 | 3;
+  expectedDeliveryWindow: ExpectedDeliveryWindow;
   stillWaitingConfirmedAt: string | null;
   onConfirmStillWaiting: () => void | Promise<void>;
   isSaving?: boolean;
@@ -27,6 +29,8 @@ export function WaitingModeCard({
   gestationalLabel,
   daysPastDue,
   phase,
+  babyCount,
+  expectedDeliveryWindow,
   stillWaitingConfirmedAt,
   onConfirmStillWaiting,
   isSaving = false,
@@ -36,6 +40,27 @@ export function WaitingModeCard({
 
   const isExtended = phase === 'extended';
   const confirmed = Boolean(stillWaitingConfirmedAt);
+  const babies = babyCount === 3 ? 'triplets' : babyCount === 2 ? 'twins' : 'baby';
+  const notYetLabel = babyCount > 1 ? "No, the babies haven't arrived yet" : "No, baby hasn't arrived yet";
+  // Multiples are planned earlier, so passing their usual window is a reason to talk to the care team.
+  const { title, body } =
+    babyCount > 1
+      ? {
+          title: isExtended
+            ? `Past ${babyCount === 3 ? 36 : 39} weeks with ${babies}: check in with your care team`
+            : `Past the usual window for ${babies}`,
+          body: `The general planning window for ${babies} is ${expectedDeliveryWindow.label}. ${
+            isExtended
+              ? 'If you have not already agreed a birth plan with your OB or MFM, contact them today.'
+              : 'Your OB or MFM may have a different plan for you. Confirm with them when birth is planned.'
+          } Your logs and timeline stay active.`,
+        }
+      : {
+          title: isExtended ? 'Past 42 weeks — gentle provider check-in' : 'Waiting calmly for baby',
+          body: isExtended
+            ? 'Your logs and timeline stay active with no reset. If you have not already spoken with your provider or midwife about monitoring options, check in today.'
+            : 'It is completely normal to pass your estimated due date. Your timeline and daily logs continue gently until baby arrives—no sudden resets or assumptions.',
+        };
 
   return (
     <Card
@@ -75,21 +100,19 @@ export function WaitingModeCard({
           </Text>
         </Box>
 
-        <Text variant="caption" weight="semibold" color="textSecondary">
-          +{daysPastDue} {daysPastDue === 1 ? 'day' : 'days'}
-        </Text>
+        {daysPastDue > 0 && (
+          <Text variant="caption" weight="semibold" color="textSecondary">
+            +{daysPastDue} {daysPastDue === 1 ? 'day' : 'days'}
+          </Text>
+        )}
       </Box>
 
       {/* Calm Title & Reassurance */}
       <Text variant="h3" color="textPrimary" marginBottom="xs">
-        {isExtended
-          ? 'Past 42 weeks — gentle provider check-in'
-          : 'Waiting calmly for baby'}
+        {title}
       </Text>
       <Text variant="bodySmall" color="textSecondary" marginBottom="m">
-        {isExtended
-          ? 'Your logs and timeline stay active with no reset. If you have not already spoken with your provider or midwife about monitoring options, check in today.'
-          : 'It is completely normal to pass your estimated due date. Your timeline and daily logs continue gently until baby arrives—no sudden resets or assumptions.'}
+        {body}
       </Text>
 
       {/* Explicit "Not born yet" confirmation control */}
@@ -114,7 +137,7 @@ export function WaitingModeCard({
           disabled={isSaving}
           activeScale={0.97}
           accessibilityRole="button"
-          accessibilityLabel="No, baby hasn't arrived yet"
+          accessibilityLabel={notYetLabel}
           style={{ marginBottom: 12 }}
         >
           <Box
@@ -132,7 +155,7 @@ export function WaitingModeCard({
           >
             <HandHeartIcon size={18} color={theme.colors.primary} weight="fill" />
             <Text variant="buttonSmall" color="primaryDark">
-              {isSaving ? 'Saving...' : "No, baby hasn't arrived yet"}
+              {isSaving ? 'Saving...' : notYetLabel}
             </Text>
           </Box>
         </Touchable>

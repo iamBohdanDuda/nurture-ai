@@ -109,10 +109,11 @@ export const chatService = {
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
 
-      if (!error && data) {
-        remoteChats = data;
-      }
+      if (error) throw error;
+      remoteChats = data ?? [];
     } catch (err: any) {
+      // Nothing cached either: an empty list would look like the conversations were lost.
+      if (localChats.length === 0) throw err;
       console.warn('[ChatService] getChats remote notice:', err?.message || err);
     }
 
@@ -190,10 +191,10 @@ export const chatService = {
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
-      if (!error && data) {
-        remoteMsgs = data;
-      }
+      if (error) throw error;
+      remoteMsgs = data ?? [];
     } catch (err: any) {
+      if (localMsgs.length === 0) throw err;
       console.warn('[ChatService] getMessages network error:', err?.message || err);
     }
 
@@ -499,14 +500,17 @@ export const chatService = {
         .from('user_memory')
         .select('markdown_summary')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
 
-      if (!error && data?.markdown_summary) {
+      if (error) throw error;
+      if (data?.markdown_summary) {
         // Sync to local cache
         await AsyncStorage.setItem(`${LOCAL_MEMORY_KEY_PREFIX}${userId}`, data.markdown_summary);
         return data.markdown_summary;
       }
     } catch (err: any) {
+      // Shown as "no notes yet", a failed load would invite the user to save over the real notes.
+      if (!localMemory) throw err;
       console.warn('[ChatService] getUserMemory network error:', err?.message || err);
     }
 
@@ -515,39 +519,39 @@ export const chatService = {
 
   /**
    * Save or update the user's persistent memory notes (manual edits from the Memory screen).
-   * Persists immediately to local AsyncStorage and updates Supabase user_memory table.
+   * Throws when the server refuses: the AI reads the server copy, so a local-only edit has no effect.
    */
   async updateUserMemory(userId: string, markdownSummary: string): Promise<string> {
     console.log(`[DB: chatService] updateUserMemory (user: ${userId})`);
     const cleanSummary = (markdownSummary || '').trim();
 
-    // 1. Save locally immediately
-    try {
-      await AsyncStorage.setItem(`${LOCAL_MEMORY_KEY_PREFIX}${userId}`, cleanSummary);
-    } catch (e) {
-      console.warn('[ChatService] Error saving local memory:', e);
-    }
+    const { error } = await supabase
+      .from('user_memory')
+      .upsert(
+        {
+          user_id: userId,
+          markdown_summary: cleanSummary,
+          last_updated: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      );
+    if (error) throw error;
 
-    // 2. Persist to Supabase
-    try {
-      const { error } = await supabase
-        .from('user_memory')
-        .upsert(
-          {
-            user_id: userId,
-            markdown_summary: cleanSummary,
-            last_updated: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
-
-      if (error) {
-        console.warn('[ChatService] Supabase updateUserMemory notice:', error.message);
-      }
-    } catch (err: any) {
-      console.warn('[ChatService] Supabase updateUserMemory network notice:', err?.message || err);
-    }
-
+    await AsyncStorage.setItem(`${LOCAL_MEMORY_KEY_PREFIX}${userId}`, cleanSummary).catch((e) =>
+      console.warn('[ChatService] Error saving local memory:', e)
+    );
     return cleanSummary;
+  },
+
+  /** Stores an AI reply the user reported, for safety review. */
+  async reportAiResponse(userId: string, messageId: string, content: string): Promise<void> {
+    // A reply that never reached the history has a device-made id such as "ai-1767000000000".
+    const isSavedMessage = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(messageId);
+    const { error } = await supabase.from('ai_response_reports').insert({
+      user_id: userId,
+      message_id: isSavedMessage ? messageId : null,
+      content: content.slice(0, 20000),
+    });
+    if (error) throw error;
   },
 };

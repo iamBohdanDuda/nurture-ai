@@ -17,7 +17,7 @@ function table(result: { data?: unknown; error?: unknown }) {
   const chain: Record<string, unknown> = {};
   chain.then = (onFulfilled: unknown, onRejected: unknown) =>
     Promise.resolve(result).then(onFulfilled as never, onRejected as never);
-  for (const method of ['select', 'eq', 'gte', 'lt', 'lte', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'single']) {
+  for (const method of ['select', 'eq', 'gte', 'lt', 'lte', 'order', 'limit', 'range', 'insert', 'upsert', 'update', 'delete', 'single', 'maybeSingle']) {
     chain[method] = jest.fn(() => chain);
   }
   return chain;
@@ -351,6 +351,42 @@ describe('trackingService', () => {
       rpc.mockReturnValue({ maybeSingle: jest.fn(async () => ({ data: null, error: new Error('offline') })) });
 
       await expect(trackingService.getWeeklyScans()).rejects.toThrow('offline');
+    });
+  });
+
+  it('updates the same row when a reading with a known id is saved again', async () => {
+    const query = table({ data: { id: 'proposal-1' }, error: null });
+    from.mockImplementation(() => query);
+
+    await trackingService.logGlucose('user-1', 98, 'fasting', 21, { id: 'proposal-1' });
+    await trackingService.logBloodPressure('user-1', 120, 80, 21, { id: 'proposal-2' });
+    expect(query.insert).not.toHaveBeenCalled();
+    expect((query.upsert as jest.Mock).mock.calls.map(([row]) => row.id)).toEqual(['proposal-1', 'proposal-2']);
+
+    await trackingService.logGlucose('user-1', 98, 'fasting', 21);
+    expect(query.insert).toHaveBeenCalledWith(expect.not.objectContaining({ id: expect.anything() }));
+  });
+
+  describe('exportAccountData', () => {
+    it('includes messages past the first 1000 and the reported replies', async () => {
+      const pages = [Array.from({ length: 1000 }, (_, id) => ({ id })), [{ id: 1000 }]];
+      const history = table({ data: [], error: null });
+      history.then = (ok: never, fail: never) => Promise.resolve({ data: pages.shift() ?? [], error: null }).then(ok, fail);
+      from.mockImplementation((name: string) =>
+        name === 'chat_history' ? history : table({ data: name === 'ai_response_reports' ? [{ id: 'r-1' }] : [], error: null })
+      );
+
+      const data = await trackingService.exportAccountData('user-1');
+
+      expect(data.chat_history).toHaveLength(1001);
+      expect(data.ai_response_reports).toEqual([{ id: 'r-1' }]);
+    });
+
+    it.each(['users', 'reminders', 'blood_pressure_logs'])('fails instead of leaving out %s', async (broken) => {
+      from.mockImplementation((name: string) =>
+        table(name === broken ? { data: null, error: new Error('offline') } : { data: [], error: null })
+      );
+      await expect(trackingService.exportAccountData('user-1')).rejects.toThrow('offline');
     });
   });
 });

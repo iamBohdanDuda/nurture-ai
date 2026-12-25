@@ -5,6 +5,7 @@ import { subscribeToNotificationResponses, takeLastNotificationResponse } from '
 import { useAuthStore } from '@/stores/authStore';
 import { useNotificationPreferencesStore } from '@/stores/notificationPreferencesStore';
 import { getAllVitamins, useTrackingStore } from '@/stores/trackingStore';
+import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { toISODateKey } from '@/utils/date';
 import { cancelManagedNotifications } from '../services/notificationScheduler';
@@ -66,7 +67,7 @@ function reportFailedAction(error: unknown) {
 }
 
 /**
- * Keeps the on-device logs and reminder schedule in sync with the server and handles
+ * Keeps the profile, on-device logs and reminder schedule in sync with the server and handles
  * notification taps / quick actions. Local-only V1: no push token is registered.
  */
 export function useNotificationBootstrap() {
@@ -78,6 +79,8 @@ export function useNotificationBootstrap() {
     const sync = async () => {
       if (!user?.id) return;
       useTrackingStore.getState().checkAndResetIfNewDay();
+      // Before the schedule: a pregnancy paused on another device must not keep ringing here.
+      await authService.refreshProfile(user.id).catch((error) => console.warn('[Auth] profile refresh failed', error));
       try {
         // Logs first: the schedule skips pills already taken, including those ticked on another device.
         if (Date.now() - lastLogSync > LOG_SYNC_INTERVAL_MS) {

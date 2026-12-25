@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@shopify/restyle';
 import { router } from 'expo-router';
 import { Box, Text } from '@/theme/restyleComponents';
+import { Button } from '@/components/ui/Button';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { ChatBubble } from '../components/ChatBubble';
@@ -63,7 +64,6 @@ export function ChatScreen() {
     weeklyMessageLimit,
     isPremium,
     showSuggestions,
-    isSending,
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,
@@ -71,10 +71,17 @@ export function ChatScreen() {
     handleDismissProposals,
     canSendMessage,
     chats,
+    isChatsError,
+    refetchChats,
+    isHistoryError,
+    refetchHistory,
     activeChatId,
     setActiveChatId,
+    reportResponse,
     deleteChat,
     userMemory,
+    isMemoryError,
+    refetchMemory,
     updateUserMemory,
     isUpdatingMemory,
   } = useChat();
@@ -112,7 +119,7 @@ export function ChatScreen() {
   }, [activeChatId]);
 
   const onPickImage = useCallback(async () => {
-    if (isSending || isStreaming || !canSendMessage) return;
+    if (isStreaming || !canSendMessage) return;
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -131,7 +138,7 @@ export function ChatScreen() {
       console.warn('Failed to pick chat image:', err?.message || err);
       Alert.alert('Could not attach image', 'Please try choosing the image again.');
     }
-  }, [isSending, isStreaming, canSendMessage]);
+  }, [isStreaming, canSendMessage]);
 
   const onSend = useCallback(() => {
     const trimmed = inputText.trim();
@@ -226,6 +233,16 @@ export function ChatScreen() {
         </View>
       );
     }
+    if (isHistoryError) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Text variant="body" textAlign="center" color="textPrimary" marginBottom="m">
+            This conversation could not be loaded. Check your connection and try again.
+          </Text>
+          <Button title="Try Again" onPress={() => refetchHistory()} variant="outline" size="sm" />
+        </View>
+      );
+    }
 
     return (
       <View style={styles.emptyContainer}>
@@ -263,7 +280,7 @@ export function ChatScreen() {
         </Text>
       </View>
     );
-  }, [isLoadingHistory, theme.colors.primary, theme.colors.shadow, theme.colors.border]);
+  }, [isLoadingHistory, isHistoryError, refetchHistory, theme.colors.primary, theme.colors.shadow, theme.colors.border]);
 
   return (
     <KeyboardAvoidingView
@@ -528,6 +545,7 @@ export function ChatScreen() {
             onLongPressAt={onLongPressMessage}
             onConfirmProposals={handleConfirmProposals}
             onDismissProposals={handleDismissProposals}
+            onReport={reportResponse}
           />
         )}
         renderFooter={renderFooter}
@@ -574,7 +592,7 @@ export function ChatScreen() {
           onChangeText={setInputText}
           onSend={onSend}
           disabled={!canSendMessage}
-          isSending={isSending || isStreaming}
+          isSending={isStreaming}
           inputRef={inputRef}
           isEditing={isEditing}
           onCancelEdit={cancelEdit}
@@ -585,7 +603,12 @@ export function ChatScreen() {
       </Box>
 
       {/* Chat List Modal */}
-      <Modal visible={isChatListVisible} animationType="slide" transparent>
+      <Modal
+        visible={isChatListVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setChatListVisible(false)}
+      >
         <Box flex={1} backgroundColor="overlay" justifyContent="flex-end">
           <Box 
             backgroundColor="mainBackground" 
@@ -625,7 +648,14 @@ export function ChatScreen() {
             </TouchableOpacity>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
-              {chats.length === 0 ? (
+              {chats.length === 0 && isChatsError ? (
+                <Box alignItems="center" paddingVertical="xl" paddingHorizontal="m">
+                  <Text variant="body" color="textPrimary" textAlign="center" marginBottom="m">
+                    Your chats could not be loaded. Check your connection and try again.
+                  </Text>
+                  <Button title="Try Again" onPress={() => refetchChats()} variant="outline" size="sm" />
+                </Box>
+              ) : chats.length === 0 ? (
                 <Box alignItems="center" justifyContent="center" paddingVertical="xl" paddingHorizontal="m">
                   <Box
                     width={56}
@@ -738,6 +768,7 @@ export function ChatScreen() {
                                     }
                                   } catch (err) {
                                     console.warn('Failed to delete chat:', err);
+                                    Alert.alert('Not deleted', 'Check your connection and try again.');
                                   }
                                 },
                               },
@@ -746,6 +777,8 @@ export function ChatScreen() {
                         }}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         style={{ padding: 4 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete chat ${chat.title}`}
                       >
                         <TrashIcon size={18} color={theme.colors.textMuted} />
                       </TouchableOpacity>
@@ -765,6 +798,8 @@ export function ChatScreen() {
         userMemory={userMemory}
         onSaveMemory={updateUserMemory}
         isSaving={isUpdatingMemory}
+        loadFailed={isMemoryError}
+        onRetry={refetchMemory}
       />
     </Box>
   </KeyboardAvoidingView>

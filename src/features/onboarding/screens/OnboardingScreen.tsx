@@ -103,6 +103,7 @@ export function OnboardingScreen() {
     ultrasoundGaDays: data.ultrasoundGaDays ?? 0,
   });
 
+  const [isSaving, setIsSaving] = useState(false);
   const [prePregWeightInput, setPrePregWeightInput] = useState(
     data.prePregnancyWeightKg ? String(data.prePregnancyWeightKg) : ''
   );
@@ -131,9 +132,17 @@ export function OnboardingScreen() {
   };
 
   const handleComplete = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     try {
-      const session = useAuthStore.getState().session;
-      if (!session?.user) return;
+      // After an app restart only the secure storage still has the session.
+      const session = useAuthStore.getState().session ?? (await authService.getSession());
+      if (!session?.user) {
+        Alert.alert('Please sign in again', 'Your session has ended. Sign in to finish setting up your account.', [
+          { text: 'OK', onPress: () => router.replace('/(auth)/login') },
+        ]);
+        return;
+      }
 
       const resolvedDating = datingPayload ?? {
         pregnancy_start_date: format(new Date(), 'yyyy-MM-dd'),
@@ -197,6 +206,8 @@ export function OnboardingScreen() {
     } catch (err: any) {
       console.warn('Onboarding completion failed:', err);
       Alert.alert('Could not finish setup', err?.message ?? 'Please check your connection and try again.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -365,7 +376,7 @@ export function OnboardingScreen() {
               })}
             </Box>
             <Text variant="caption" color="textMuted" marginTop="xs">
-              General planning window: ~36–37 weeks for twins (37–38w DCDA, 36–37w MCDA). Always confirm your plan with your OB or MFM.
+              General planning window: ~36–37 weeks for twins (37–38w DCDA, 36–37w MCDA, 32–34w MCMA). Always confirm your plan with your OB or MFM.
             </Text>
           </Box>
         )}
@@ -726,6 +737,7 @@ export function OnboardingScreen() {
             title={isLastStep ? "Let's Go!" : 'Continue'}
             onPress={isLastStep ? handleComplete : handleNext}
             disabled={!canProceed}
+            loading={isSaving}
             size="lg"
           />
         </Box>

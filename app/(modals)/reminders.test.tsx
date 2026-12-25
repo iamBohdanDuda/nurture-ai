@@ -304,4 +304,32 @@ describe('RemindersScreen', () => {
 
     await waitFor(() => expect(deleteReminder).toHaveBeenCalledWith('rem-1'));
   });
+
+  it('hides the switches when loading fails, so defaults cannot overwrite the real settings', async () => {
+    loadDashboard.mockRejectedValueOnce(new Error('offline'));
+    const screen = await renderWithProviders(<RemindersScreen />);
+
+    const retry = await screen.findByRole('button', { name: 'Try Again' });
+    expect(screen.queryByLabelText('Pill & vitamin reminders')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save Preferences' })).toBeNull();
+
+    await fireEvent.press(retry);
+    expect(await screen.findByLabelText('Pill & vitamin reminders')).toBeTruthy();
+  });
+
+  it('warns when reminders are on but the phone blocks them', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    (requestNotificationPermission as jest.Mock).mockResolvedValue(false);
+    loadDashboard.mockResolvedValue(
+      makeDashboard({ preferences: { ...DEFAULT_PREFERENCES, user_id: 'user-1', notifications_enabled: true } })
+    );
+    const screen = await renderWithProviders(<RemindersScreen />);
+
+    expect(await screen.findByText(/This phone is blocking notifications/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Enable Notifications' }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Notifications are off', expect.any(String), expect.any(Array)));
+    const buttons = alert.mock.calls.at(-1)?.[2] as Array<{ text: string }>;
+    expect(buttons.map((button) => button.text)).toContain('Open Settings');
+  });
 });

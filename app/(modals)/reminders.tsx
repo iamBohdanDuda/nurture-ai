@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Switch, TextInput, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Switch, TextInput, useWindowDimensions, AppState, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@shopify/restyle';
 import {
@@ -429,6 +429,7 @@ export default function RemindersScreen() {
   const [proposals, setProposals] = useState<HabitProposal[]>([]);
   const [summary, setSummary] = useState<HabitTrendSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [quietStart, setQuietStart] = useState('22:00');
@@ -470,26 +471,32 @@ export default function RemindersScreen() {
     );
   }, [applyPreferences, userId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        if (!userId) return;
-        await refresh();
-        const granted = await hasNotificationPermission();
-        if (!cancelled) setPermissionGranted(granted);
-      } catch (error) {
-        console.warn('[Reminders] load failed', error);
-        if (!cancelled) Alert.alert('Could not load', 'Check your connection and try again.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      await refresh();
+      setPermissionGranted(await hasNotificationPermission());
+    } catch (error) {
+      console.warn('[Reminders] load failed', error);
+      // The switches must stay hidden: they would show defaults, and touching one would save those defaults.
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
     }
+  }, [refresh]);
+
+  useEffect(() => {
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refresh, userId]);
+  }, [load]);
+
+  // The permission can change in the phone's settings while this screen is open.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') hasNotificationPermission().then(setPermissionGranted).catch(() => {});
+    });
+    return () => subscription.remove();
+  }, []);
 
   const savePreferences = async (patch: Partial<NotificationPreferences>) => {
     if (!userId) return;
@@ -511,7 +518,10 @@ export default function RemindersScreen() {
       const granted = await requestNotificationPermission();
       setPermissionGranted(granted);
       if (!granted) {
-        Alert.alert('Notifications are off', 'Enable notifications for NurtureAI in your device settings, then try again.');
+        Alert.alert('Notifications are off', 'Allow notifications for NurtureAI in your phone settings.', [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ]);
         return;
       }
     }
@@ -708,9 +718,16 @@ export default function RemindersScreen() {
         <Box flex={1} alignItems="center" justifyContent="center">
           <ActivityIndicator color={theme.colors.primary} />
         </Box>
+      ) : loadFailed ? (
+        <Box flex={1} alignItems="center" justifyContent="center" padding="l">
+          <Text variant="body" textAlign="center" marginBottom="m">
+            Your reminders could not be loaded. Check your connection and try again.
+          </Text>
+          <Button title="Try Again" onPress={load} variant="outline" size="sm" />
+        </Box>
       ) : (
         <Box padding="m" gap="m" width="100%">
-              {!preferences.notifications_enabled && (
+              {(!preferences.notifications_enabled || !permissionGranted) && (
                 <Card
                   variant="elevated"
                   marginBottom="m"
@@ -733,7 +750,9 @@ export default function RemindersScreen() {
                       <Text variant="caption" color="textMuted">
                         {permissionGranted
                           ? 'Notifications are paused. Turn them on below.'
-                          : 'Allow notifications so reminders can reach you.'}
+                          : preferences.notifications_enabled
+                            ? 'This phone is blocking notifications, so your reminders cannot reach you.'
+                            : 'Allow notifications so reminders can reach you.'}
                       </Text>
                     </Box>
                   </Box>
@@ -749,7 +768,7 @@ export default function RemindersScreen() {
               <Card variant="elevated" marginBottom="m" style={{ borderRadius: 20 }}>
                 <Text variant="h3" marginBottom="xs">Your Notification Rhythm</Text>
                 <Text variant="caption" color="textMuted" marginBottom="s">
-                  Choose what you’d like to hear about and when you’d like some quiet. Everything stays on this device.
+                  Choose what you’d like to hear about and when you’d like some quiet. Your choices are saved to your account, and this phone schedules the reminders itself.
                 </Text>
                 <ToggleRow
                   label="Reminders enabled"

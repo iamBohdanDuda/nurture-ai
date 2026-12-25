@@ -1,6 +1,6 @@
 export type LegalDocumentKey = 'terms' | 'privacy' | 'disclaimer' | 'licenses';
 
-export const LEGAL_POLICY_VERSION = '2026-12-22.3';
+export const LEGAL_POLICY_VERSION = '2026-12-25.1';
 
 export interface LegalSection {
   heading: string;
@@ -41,7 +41,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         heading: '5. Account Termination & Data Deletion',
-        body: 'You may delete your account at any time from Settings > Delete Account. Upon deletion, your profile, tracking logs, chat history, and AI memory notes are permanently removed from our servers.',
+        body: 'You may delete your account at any time from Settings > Delete Account. Upon deletion, your profile, tracking logs, chat history, reported AI replies, and AI memory notes are permanently removed from our servers.',
       },
       {
         heading: '6. Intellectual Property & Acceptable Use',
@@ -58,7 +58,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
     sections: [
       {
         heading: '1. Data We Collect',
-        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated or doctor-confirmed (OB-Lock) due date, optional ultrasound dating scan date and gestational age, dating source preference, baby count (singleton, twins, or triplets), baby labels, optional multiples type, pregnancy status (including paused after loss), size display preference, optional health conditions and dietary preferences, optional pre-pregnancy weight and height, glucose unit and clinician-entered reference targets, optional waiting-mode confirmation timestamp, blood type, emergency contact, and optional allergies or medical notes (if provided).\n• Daily Tracking Logs: Hydration, meals and calories/macros, symptoms and severity, vitamins, weight, fetal kick-count sessions (tagged per baby for multiples), blood glucose logs (with meal context and carbs), and blood pressure logs (with pulse, position, and associated symptoms).\n• Previous Pregnancy Archives: If you pause after a pregnancy loss, a snapshot of that pregnancy is stored in your archive history so you can export it or delete it individually.\n• Reminders & Preferences: Reminder titles, times, days, hydration and calorie goals, quiet hours, post-meal glucose timer schedules, and notification toggles you configure.\n• AI Interactions: Chat messages, persistent AI memory notes, meal photos submitted for nutritional analysis, chat images attached for analysis (both meal photos and chat images are processed transiently and not stored as persistent image blobs; chat history keeps only a text placeholder), AI-extracted glucose/blood pressure proposals awaiting your confirmation, and habit suggestions generated for you.',
+        body: '• Account Identity: Email address and first name.\n• Pregnancy & Wellness Profile: Pregnancy start date, estimated or doctor-confirmed (OB-Lock) due date, optional ultrasound dating scan date and gestational age, dating source preference, baby count (singleton, twins, or triplets), baby labels, optional multiples type, pregnancy status (including paused after loss), size display preference, optional health conditions and dietary preferences, optional pre-pregnancy weight and height, glucose unit and clinician-entered reference targets, optional waiting-mode confirmation timestamp, blood type, emergency contact, and optional allergies or medical notes (if provided).\n• Daily Tracking Logs: Hydration, meals and calories/macros, symptoms and severity, vitamins, weight, fetal kick-count sessions (tagged per baby for multiples), blood glucose logs (with meal context and carbs), and blood pressure logs (with pulse, position, and associated symptoms).\n• Previous Pregnancy Archives: If you pause after a pregnancy loss, a snapshot of that pregnancy is stored in your archive history so you can export it or delete it individually.\n• Reminders & Preferences: Reminder titles, times, days, hydration and calorie goals, quiet hours, post-meal glucose timer schedules, and notification toggles you configure.\n• AI Interactions: Chat messages, persistent AI memory notes, meal photos submitted for nutritional analysis, chat images attached for analysis (both meal photos and chat images are processed transiently and not stored as persistent image blobs; chat history keeps only a text placeholder), AI-extracted glucose/blood pressure proposals awaiting your confirmation, the text of AI replies you choose to report (kept for safety review until you delete your account, even if you delete the chat), and habit suggestions generated for you.',
       },
       {
         heading: '2. How We Use Your Data',
@@ -70,7 +70,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentKey, LegalDocument> = {
       },
       {
         heading: '4. Your Privacy Rights (GDPR, UK GDPR & US State Laws)',
-        body: 'You have the right to:\n• Access & Portability: Export a copy of your profile, memory notes, chats, tracking logs, reminders, notification preferences, and habit suggestions anytime in Settings > Export My Data.\n• Rectification: Edit your profile details, reminders, and AI memory notes directly in the app.\n• Erasure: Permanently delete your account and server-side data in Settings > Delete Account. Scheduled local notifications are also removed from the device on sign-out and deletion.\n• Withdraw Consent: You may stop using AI features, turn off notifications, or delete your account at any time.',
+        body: 'You have the right to:\n• Access & Portability: Export a copy of your profile, memory notes, chats, tracking logs, reminders, notification preferences, habit suggestions, and reported AI replies anytime in Settings > Export My Data.\n• Rectification: Edit your profile details, reminders, and AI memory notes directly in the app.\n• Erasure: Permanently delete your account and server-side data in Settings > Delete Account. Scheduled local notifications are also removed from the device on sign-out and deletion.\n• Withdraw Consent: You may stop using AI features, turn off notifications, or delete your account at any time.',
       },
       {
         heading: '5. Security & Data Retention',

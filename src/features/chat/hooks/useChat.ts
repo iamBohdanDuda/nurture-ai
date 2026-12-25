@@ -63,13 +63,20 @@ export function useChat() {
   } = useChatStore();
 
   const [localMessages, setLocalMessages] = useState<ChatMessageUI[]>([]);
-  const { data: dbMessages, isLoading: isLoadingHistory } = useChatMessages(activeChatId);
-  const { data: chats } = useChats();
-  const { data: memoryMd } = useUserMemory();
+  const {
+    data: dbMessages,
+    isLoading: isLoadingHistory,
+    isError: isHistoryError,
+    refetch: refetchHistory,
+  } = useChatMessages(activeChatId);
+  const { data: chats, isError: isChatsError, refetch: refetchChats } = useChats();
+  const { data: memoryMd, isError: isMemoryError, refetch: refetchMemory } = useUserMemory();
   const sendMessageMutation = useSendMessage();
   const deleteChatMutation = useDeleteChat();
   const updateUserMemoryMutation = useUpdateUserMemory();
   const isMidSendRef = useRef(false);
+  // Counts sends and chat switches, so a reply can tell that its chat is no longer on screen.
+  const turnRef = useRef(0);
   const syncedChatIdRef = useRef<string | null>(null);
 
   // Sync messages when activeChatId or dbMessages changes. Switching to another chat clears
@@ -111,7 +118,20 @@ export function useChat() {
     };
   }, [isPremium, userId, setWeeklyMessageCount]);
 
-  const showSuggestions = localMessages.length === 0 && !isLoadingHistory;
+  const showSuggestions = localMessages.length === 0 && !isLoadingHistory && !isHistoryError;
+
+  /** Opens another chat. A reply still on its way is saved to the chat it was asked in, not shown here. */
+  const switchChat = useCallback(
+    (chatId: string | null) => {
+      if (chatId && chatId === activeChatId) return;
+      turnRef.current += 1;
+      isMidSendRef.current = false;
+      setStreaming(false);
+      setLocalMessages([]);
+      setActiveChatId(chatId);
+    },
+    [activeChatId, setActiveChatId, setStreaming]
+  );
 
   /**
    * Replace the latest user turn (and its reply) with `content` and ask again.
@@ -120,6 +140,8 @@ export function useChat() {
   const handleRegenerate = useCallback(
     async (content: string) => {
       if (!activeChatId || isStreaming || isMidSendRef.current) return;
+      const turn = (turnRef.current += 1);
+      const isOnScreen = () => turnRef.current === turn;
 
       const thinkingMsg: ChatMessageUI = {
         _id: `thinking-${Date.now()}`,
@@ -151,6 +173,7 @@ export function useChat() {
         queryClient.invalidateQueries({
           queryKey: queryKeys.chats(userId || 'current-user'),
         });
+        if (!isOnScreen()) return;
         const aiMsg = toUIMessage(aiResponse);
 
         setLocalMessages((prev) => {
@@ -172,6 +195,7 @@ export function useChat() {
             queryKey: queryKeys.chats(userId || 'current-user'),
           }),
         ]);
+        if (!isOnScreen()) return;
         const errorMsg: ChatMessageUI = {
           _id: `error-${Date.now()}`,
           text: error?.message === 'free_limit_reached'
@@ -185,8 +209,10 @@ export function useChat() {
           ...prev.filter((item) => !item.pending),
         ]);
       } finally {
-        setStreaming(false);
-        isMidSendRef.current = false;
+        if (isOnScreen()) {
+          setStreaming(false);
+          isMidSendRef.current = false;
+        }
       }
     },
     [
@@ -208,6 +234,8 @@ export function useChat() {
     async (messages: ChatMessageUI[]) => {
       const message = messages[0];
       if (!message || isMidSendRef.current || isStreaming) return;
+      const turn = (turnRef.current += 1);
+      const isOnScreen = () => turnRef.current === turn;
 
       const rawText = message.text ?? '';
       const hasImage = !!message.imageBase64;
@@ -249,7 +277,7 @@ export function useChat() {
           const title = titleText ? `${titleText.substring(0, 30)}...` : 'Photo chat';
           const newChat = await chatService.createChat(effectiveUserId, title);
           currentChatId = newChat.id;
-          setActiveChatId(currentChatId);
+          if (isOnScreen()) setActiveChatId(currentChatId);
         }
 
         const aiResponse = await sendMessageMutation.mutateAsync({
@@ -271,6 +299,7 @@ export function useChat() {
           setUserMemory(freshMemory);
         }
 
+        if (!isOnScreen()) return { blocked: false };
         // Add AI response to local state
         const aiMsg = toUIMessage(aiResponse);
         setLocalMessages((prev) => [
@@ -282,6 +311,7 @@ export function useChat() {
         if (error?.message === 'free_limit_reached') {
           setWeeklyMessageCount(weeklyMessageLimit);
         }
+        if (!isOnScreen()) return { blocked: false };
         // Add error message
         const errorMsg: ChatMessageUI = {
           _id: `error-${Date.now()}`,
@@ -296,10 +326,11 @@ export function useChat() {
           ...prev.filter((item) => !item.pending),
         ]);
       } finally {
-        setStreaming(false);
-        console.log('[useChat] Streaming set to false');
-        // The post-send refetch lands after this and replaces the optimistic messages with DB rows.
-        isMidSendRef.current = false;
+        if (isOnScreen()) {
+          setStreaming(false);
+          // The post-send refetch lands after this and replaces the optimistic messages with DB rows.
+          isMidSendRef.current = false;
+        }
       }
 
       return { blocked: false };
@@ -353,26 +384,22 @@ export function useChat() {
       for (const proposal of pending) {
         const payload = parseHealthLogProposal(proposal);
         if (!payload) throw new Error('This reading is incomplete or out of range.');
-        const loggedAt = payload.logged_at;
+        // Same id and time on every attempt: if marking the card confirmed fails, trying again
+        // must not save the reading a second time.
+        const saved = { id: proposal.id, loggedAt: payload.logged_at ?? proposal.created_at };
 
         if (proposal.kind === 'glucose') {
           const glucose = payload as GlucoseProposalPayload;
-          const log = loggedAt
-            ? await trackingService.logGlucose(userId, glucose.value_mgdl, glucose.context, currentWeek, { loggedAt })
-            : await trackingService.logGlucose(userId, glucose.value_mgdl, glucose.context, currentWeek);
+          const log = await trackingService.logGlucose(userId, glucose.value_mgdl, glucose.context, currentWeek, saved);
           useTrackingStore.getState().addGlucoseLog(log);
         } else {
           const bp = payload as BloodPressureProposalPayload;
-          const options = {
-            pulseBpm: bp.pulse_bpm ?? null,
-            ...(loggedAt ? { loggedAt } : {}),
-          };
           const log = await trackingService.logBloodPressure(
             userId,
             bp.systolic_mmhg,
             bp.diastolic_mmhg,
             currentWeek,
-            options
+            { ...saved, pulseBpm: bp.pulse_bpm ?? null }
           );
           useTrackingStore.getState().addBloodPressureLog(log);
           const notice = getBloodPressureNotice(
@@ -422,6 +449,14 @@ export function useChat() {
     [userId, activeChatId, queryClient, updateProposalStatus]
   );
 
+  const reportResponse = useCallback(
+    async (messageId: string, content: string) => {
+      if (!userId) throw new Error('Please sign in to report a reply.');
+      await chatService.reportAiResponse(userId, messageId, content);
+    },
+    [userId]
+  );
+
   return {
     messages: localMessages,
     isStreaming,
@@ -430,7 +465,6 @@ export function useChat() {
     weeklyMessageLimit,
     isPremium,
     showSuggestions,
-    isSending: sendMessageMutation.isPending,
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,
@@ -438,10 +472,17 @@ export function useChat() {
     handleDismissProposals,
     canSendMessage: isPremium || canSendMessage(),
     chats: chats ?? [],
+    isChatsError,
+    refetchChats,
+    isHistoryError,
+    refetchHistory,
     activeChatId,
-    setActiveChatId,
+    setActiveChatId: switchChat,
+    reportResponse,
     deleteChat: deleteChatMutation.mutateAsync,
     userMemory: memoryMd || userMemoryMd,
+    isMemoryError: isMemoryError && !memoryMd,
+    refetchMemory,
     updateUserMemory: updateUserMemoryMutation.mutateAsync,
     isUpdatingMemory: updateUserMemoryMutation.isPending,
   };

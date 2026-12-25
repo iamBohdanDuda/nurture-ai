@@ -68,7 +68,7 @@ describe('ResetPasswordScreen', () => {
     expect(updatePassword).not.toHaveBeenCalled();
   });
 
-  it('updates the password, signs out and returns to sign in', async () => {
+  it('updates the password, signs out every device and returns to sign in', async () => {
     useAuthStore.setState({ isPasswordRecovery: true, isPasswordRecoveryReady: true });
     const screen = await renderWithProviders(<ResetPasswordScreen />);
     await screen.findByRole('button', { name: 'Update Password' });
@@ -77,7 +77,7 @@ describe('ResetPasswordScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Update Password' }));
 
     await waitFor(() => expect(updatePassword).toHaveBeenCalledWith('secret12'));
-    expect(serviceSignOut).toHaveBeenCalled();
+    expect(serviceSignOut).toHaveBeenCalledWith('global');
     expect(useAuthStore.getState().isPasswordRecovery).toBe(false);
     expect(router.replace).toHaveBeenCalledWith('/(auth)/login');
   });

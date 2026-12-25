@@ -156,7 +156,10 @@ describe('useChat', () => {
 
     await act(async () => { await result.current.handleConfirmProposals([glucoseProposal]); });
 
-    expect(logGlucose).toHaveBeenCalledWith('user-1', 98, 'fasting', expect.any(Number));
+    expect(logGlucose).toHaveBeenCalledWith('user-1', 98, 'fasting', expect.any(Number), {
+      id: 'proposal-1',
+      loggedAt: glucoseProposal.created_at,
+    });
     expect(useTrackingStore.getState().glucoseLogs).toEqual([log]);
     expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-1', 'confirmed');
     expect(result.current.messages[0].proposedLogs?.[0].status).toBe('confirmed');
@@ -186,14 +189,54 @@ describe('useChat', () => {
     await act(async () => { await result.current.handleConfirmProposals([datedGlucose, datedBp]); });
 
     expect(logGlucose).toHaveBeenCalledWith('user-1', 98, 'fasting', expect.any(Number), {
+      id: 'proposal-1',
       loggedAt: '2026-12-20T17:00:00.000Z',
     });
     expect(logBloodPressure).toHaveBeenCalledWith('user-1', 120, 80, expect.any(Number), {
+      id: 'proposal-2',
       pulseBpm: null,
       loggedAt: '2026-12-20T17:00:00.000Z',
     });
     expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-1', 'confirmed');
     expect(resolveProposal).toHaveBeenCalledWith('user-1', 'proposal-2', 'confirmed');
+  });
+
+  it('saves the same row again, not a second one, when confirming has to be retried', async () => {
+    logGlucose.mockResolvedValue({ id: 'proposal-1', value_mgdl: 98, logged_at: glucoseProposal.created_at });
+    resolveProposal.mockRejectedValueOnce(new Error('offline'));
+    const { result } = await renderHook(() => useChat(), { wrapper });
+
+    await act(async () => {
+      await expect(result.current.handleConfirmProposals([glucoseProposal])).rejects.toThrow('offline');
+    });
+    await act(async () => { await result.current.handleConfirmProposals([glucoseProposal]); });
+
+    expect(logGlucose).toHaveBeenCalledTimes(2);
+    expect(logGlucose.mock.calls[1]).toEqual(logGlucose.mock.calls[0]);
+    expect(useTrackingStore.getState().glucoseLogs).toHaveLength(1);
+  });
+
+  it('does not show a late reply in the chat opened meanwhile', async () => {
+    useChatStore.setState({ activeChatId: 'chat-1' });
+    let answer: (reply: ChatMessage) => void = () => {};
+    sendMutation.mutateAsync.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = await renderHook(() => useChat(), { wrapper });
+    const ask = (text: string) => result.current.handleSend([{ _id: '1', text, createdAt: new Date(), user: { _id: 'current-user' } }]);
+
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => { first = ask('first question'); });
+    await act(async () => { result.current.setActiveChatId(null); });
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.isStreaming).toBe(false);
+
+    await act(async () => { answer(aiReply('late answer')); await first; });
+    expect(result.current.messages).toEqual([]);
+    expect(useChatStore.getState().activeChatId).toBeNull();
+    expect(useChatStore.getState().weeklyMessageCount).toBe(1);
+
+    sendMutation.mutateAsync.mockResolvedValue(aiReply('new answer'));
+    await act(async () => { await ask('second question'); });
+    expect(result.current.messages.map((message) => message.text)).toEqual(['new answer', 'second question']);
   });
 
   it('dismisses a proposed reading without logging it', async () => {

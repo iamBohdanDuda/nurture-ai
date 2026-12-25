@@ -14,7 +14,7 @@ It never touches a stack it did not start: if a local stack is already running, 
 
 The auth container is deliberately excluded: the `auth` schema and `auth.users` come from the Postgres image itself, and the fixtures omit `email_confirmed_at` because `auth.users.confirmed_at` is a generated column that cannot be inserted.
 
-Each file declares an exact pgTAP plan (`plan(186)` and `plan(74)`). Adding or removing an assertion means updating the plan, otherwise the suite fails with "you planned N tests but ran M". Helpers must return their TAP lines (`RETURN NEXT is(...)` in a `SETOF text` function): a `PERFORM` discards the line, and the test numbering then skips ahead and the file is reported as broken.
+Each file declares an exact pgTAP plan (for example `plan(103)`). Adding or removing an assertion means updating the plan, otherwise the suite fails with "you planned N tests but ran M". Helpers must return their TAP lines (`RETURN NEXT is(...)` in a `SETOF text` function): a `PERFORM` discards the line, and the test numbering then skips ahead and the file is reported as broken.
 
 CLI startup, status, reset, and diagnostic output is captured because it can contain generated local keys or connection strings. No `.env` file or hosted credential is needed. Each SQL test rolls back its own fixtures as an additional safeguard.
 
@@ -33,4 +33,4 @@ CLI startup, status, reset, and diagnostic output is captured because it can con
 
 Account deletion is tested at its real Postgres boundary by deleting `auth.users`, which is the final operation in the `delete-account` Edge Function. The HTTP function, JWT issuance, and best-effort RevenueCat API deletion are not exercised by this SQL suite. No external AI, billing, email, or production service is contacted.
 
-If Docker is unavailable, the runner exits with a clear "not run" message rather than reporting success. Exit codes: `0` passed, `1` failed, `2` skipped (Docker or the Supabase CLI unavailable) — a CI job should treat `2` as a skip.
+If Docker is unavailable, the runner exits with a clear "not run" message rather than reporting success. Exit codes: `0` passed, `1` failed, `2` skipped (Docker or the Supabase CLI unavailable) — the CI job fails on `2` too, because a skipped run has checked nothing.

@@ -92,6 +92,23 @@ jest.mock('expo-secure-store', () => ({
   }),
 }));
 
+// Neither store SDK runs under Jest. Tests that need plans or an active subscription override these.
+jest.mock('react-native-purchases', () => ({
+  __esModule: true,
+  default: {
+    PURCHASES_ERROR_CODE: { PAYMENT_PENDING_ERROR: '20' },
+    getOfferings: jest.fn(async () => ({ current: null })),
+    getCustomerInfo: jest.fn(async () => ({ entitlements: { active: {} } })),
+    isConfigured: jest.fn(async () => true),
+    purchasePackage: jest.fn(async () => ({})),
+    restorePurchases: jest.fn(async () => ({})),
+  },
+}));
+jest.mock('react-native-purchases-ui', () => ({
+  __esModule: true,
+  default: { presentCustomerCenter: jest.fn(async () => undefined) },
+}));
+
 jest.mock('expo-local-authentication', () => ({
   AuthenticationType: {
     FINGERPRINT: 1,

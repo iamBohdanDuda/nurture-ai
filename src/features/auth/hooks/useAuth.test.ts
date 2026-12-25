@@ -111,7 +111,7 @@ describe('useAuth', () => {
     expect(result.current.error).toMatch(/rate limit/i);
   });
 
-  it('clears the local identity only after the server sign-out succeeds', async () => {
+  it('clears the local identity on sign-out', async () => {
     useAuthStore.setState({ user: profile, session, isAuthenticated: true });
     service.signOut.mockResolvedValue(undefined);
     const { result } = await renderHook(() => useAuth());
@@ -124,7 +124,7 @@ describe('useAuth', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 
-  it('keeps the local identity when the server sign-out fails', async () => {
+  it('leaves the account even when sign-out reports a problem', async () => {
     useAuthStore.setState({ user: profile, session, isAuthenticated: true });
     service.signOut.mockRejectedValue(new Error('Network request failed'));
     const { result } = await renderHook(() => useAuth());
@@ -132,8 +132,8 @@ describe('useAuth', () => {
     await act(async () => { await result.current.signOut(); });
 
     expect(result.current.error).toBe('Network request failed');
-    expect(useAuthStore.getState().user).toEqual(profile);
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 
   it('deletes the account server-side and only then wipes the local identity', async () => {

@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, ScrollView, Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Purchases, { type PurchasesOffering } from 'react-native-purchases';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CameraIcon, ChatCircleDotsIcon, HeartbeatIcon, LockIcon, ShieldCheckIcon, SparkleIcon, type Icon } from 'phosphor-react-native';
+import { BellIcon, CameraIcon, ChatCircleDotsIcon, LockIcon, ShieldCheckIcon, SparkleIcon, type Icon } from 'phosphor-react-native';
 import { useTheme } from '@shopify/restyle';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { Touchable } from '@/components/primitives/Touchable';
 import { Box, Text } from '@/theme/restyleComponents';
 import { Button } from '@/components/ui/Button';
+import { FREE_MESSAGE_LIMIT, FREE_PHOTO_LIMIT } from '@/core/constants';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import appTheme, { type Theme, GRADIENTS } from '@/theme/theme';
 
@@ -19,26 +20,27 @@ interface FeatureItem {
   subtitle: string;
 }
 
+// Only what the server really limits on the free plan. Tracking, reminders and the calendar are free for everyone.
 const PRO_FEATURES: FeatureItem[] = [
   {
     icon: ChatCircleDotsIcon,
     title: 'Unlimited AI Wellness Chat',
-    subtitle: '24/7 supportive pregnancy guidance & informational Q&A',
+    subtitle: `The free plan includes ${FREE_MESSAGE_LIMIT} messages a week`,
   },
   {
     icon: CameraIcon,
-    title: 'Smart Meal & Nutrition Scanner',
-    subtitle: 'AI-assisted food safety checks, macros & micronutrient estimates',
-  },
-  {
-    icon: HeartbeatIcon,
-    title: 'Complete Movement & Wellness Logs',
-    subtitle: 'Track kick counts, symptoms, hydration, vitamins & weight daily',
+    title: 'Unlimited Meal Scans',
+    subtitle: `The free plan includes ${FREE_PHOTO_LIMIT} photo scans a week`,
   },
   {
     icon: SparkleIcon,
-    title: 'Tailored Week-by-Week Roadmap',
-    subtitle: 'Personalized wellness milestones & prenatal checkup reminders',
+    title: 'Weekly AI Habit Review',
+    subtitle: 'Up to 3 suggestions a week, based on your own trends',
+  },
+  {
+    icon: BellIcon,
+    title: 'Reminder Suggestions in Chat',
+    subtitle: 'Ask the AI to propose a reminder, then approve it yourself',
   },
 ];
 
@@ -47,32 +49,37 @@ export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const setTier = useSubscriptionStore((s) => s.setTier);
 
-  const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
+  const [chosenPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
-  const [offeringsLoaded, setOfferingsLoaded] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [busy, setBusy] = useState<'subscribe' | 'restore' | null>(null);
 
-  useEffect(() => {
-    Purchases.getOfferings()
-      .then((o) => setOffering(o.current))
-      .catch(() => {}) // not configured (Expo Go / dev): keep the preview prices
-      .finally(() => setOfferingsLoaded(true));
+  const loadOffering = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      setOffering((await Purchases.getOfferings()).current);
+    } catch (err) {
+      console.warn('[Paywall] could not load plans', err);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  // Prices and trial come from the store; the fallbacks only preview the design in dev without RevenueCat
+  useEffect(() => {
+    loadOffering();
+  }, [loadOffering]);
+
+  // Prices and the trial come only from the store.
   const annual = offering?.annual?.product;
   const monthly = offering?.monthly?.product;
-  const annualPrice = annual?.priceString ?? '$59.99';
-  const annualPerMonth = annual?.pricePerMonthString ?? '$4.99';
-  const monthlyPrice = monthly?.priceString ?? '$8.99';
-  const savePercent = annual && monthly ? Math.round((1 - annual.price / (monthly.price * 12)) * 100) : 45;
+  const selectedPlan = chosenPlan === 'annual' && !annual && monthly ? 'monthly' : chosenPlan;
+  const selected = selectedPlan === 'annual' ? annual : monthly;
+  const savePercent = annual && monthly ? Math.round((1 - annual.price / (monthly.price * 12)) * 100) : 0;
   const intro = annual?.introPrice;
-  const trial = !offering
-    ? (__DEV__ ? '7 days' : null)
-    : intro?.price === 0
+  const trial =
+    intro?.price === 0
       ? `${intro.periodNumberOfUnits} ${intro.periodUnit.toLowerCase()}${intro.periodNumberOfUnits === 1 ? '' : 's'}`
       : null;
-  const isStoreReady = Boolean(offering && (selectedPlan === 'annual' ? annual : monthly));
-  const canPurchase = __DEV__ || isStoreReady;
 
   const handleDismiss = () => {
     router.back();
@@ -87,33 +94,46 @@ export default function PaywallScreen() {
   };
 
   const handleSubscribe = async () => {
+    setBusy('subscribe');
     try {
       // ponytail: dev-only shortcut to preview Pro UI when RevenueCat isn't configured
       if (__DEV__ && !(await Purchases.isConfigured())) {
         setTier('premium');
         return handleDismiss();
       }
-      const offering = (await Purchases.getOfferings()).current;
       const pkg = selectedPlan === 'annual' ? offering?.annual : offering?.monthly;
       if (!pkg) throw new Error('This plan is not available right now.');
       await Purchases.purchasePackage(pkg);
-      if (await syncTier()) handleDismiss();
+      // Paid from here on, so nothing below may say that the purchase failed.
+      if (await syncTier().catch(() => false)) return handleDismiss();
+      Alert.alert(
+        'Payment received',
+        'Pro is not active on this phone yet. Wait a minute, then tap Restore Purchases. You will not be charged again.'
+      );
     } catch (err: any) {
-      if (!err?.userCancelled) Alert.alert('Purchase failed', err?.message ?? 'Please try again later.');
+      if (err?.code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
+        Alert.alert('Payment pending', 'Pro will switch on once the store approves the payment.');
+      } else if (!err?.userCancelled) {
+        Alert.alert('Purchase failed', err?.message ?? 'Please try again later.');
+      }
+    } finally {
+      setBusy(null);
     }
   };
 
   const handleRestore = async () => {
+    setBusy('restore');
     try {
       await Purchases.restorePurchases();
       if (await syncTier()) return handleDismiss();
       Alert.alert('No subscription found', 'There is no active Nurture Pro subscription for this account.');
     } catch (err: any) {
       Alert.alert('Restore failed', err?.message ?? 'Please try again later.');
+    } finally {
+      setBusy(null);
     }
   };
 
-  // If in custom preview (or Expo Go), render the bespoke high-craft design
   return (
     <View style={styles.container}>
       {/* Background Gradient */}
@@ -173,7 +193,7 @@ export default function PaywallScreen() {
             textAlign="center"
             color="textPrimary"
           >
-            Empower Your Pregnancy with Confident Care
+            More Help from Your AI Companion
           </Text>
 
           <Text
@@ -183,7 +203,7 @@ export default function PaywallScreen() {
             marginTop="xs"
             style={{ maxWidth: 300 }}
           >
-            Complete AI guidance, personalized safety checks, and continuous wellness tracking.
+            Tracking stays free. Pro lifts the weekly AI limits and adds a habit review.
           </Text>
         </Box>
 
@@ -236,148 +256,170 @@ export default function PaywallScreen() {
 
         {/* Plan Selection Cards */}
         <Box gap="s" marginBottom="l">
-          {/* Annual Plan (Best Value) */}
-          <Touchable onPress={() => setSelectedPlan('annual')}>
-            <Box
-              backgroundColor="surfaceElevated"
-              borderRadius="xl"
-              padding="m"
-              borderWidth={selectedPlan === 'annual' ? 2 : 1}
-              borderColor={selectedPlan === 'annual' ? 'primary' : 'border'}
-              style={[
-                styles.planCard,
-                selectedPlan === 'annual' && styles.selectedPlanCard,
-              ]}
+          {annual && (
+            <Touchable
+              onPress={() => setSelectedPlan('annual')}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedPlan === 'annual' }}
             >
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                <Box flexDirection="row" alignItems="center" flex={1}>
-                  <Box
-                    width={20}
-                    height={20}
-                    borderRadius="full"
-                    borderWidth={selectedPlan === 'annual' ? 6 : 2}
-                    borderColor={selectedPlan === 'annual' ? 'primary' : 'border'}
-                    backgroundColor="white"
-                    marginRight="m"
-                  />
-                  <Box>
-                    <Box flexDirection="row" alignItems="center" gap="xs">
-                      <Text variant="body" weight="bold" color="textPrimary">
-                        Annual Access
-                      </Text>
-                      {savePercent > 0 && (
-                        <Box
-                          backgroundColor="warmSurfaceSoft"
-                          borderRadius="full"
-                          paddingHorizontal="s"
-                          paddingVertical="xs"
-                        >
-                          <Text
-                            variant="micro"
-                            color="success"
-                            weight="bold"
+              <Box
+                backgroundColor="surfaceElevated"
+                borderRadius="xl"
+                padding="m"
+                borderWidth={selectedPlan === 'annual' ? 2 : 1}
+                borderColor={selectedPlan === 'annual' ? 'primary' : 'border'}
+                style={[
+                  styles.planCard,
+                  selectedPlan === 'annual' && styles.selectedPlanCard,
+                ]}
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Box flexDirection="row" alignItems="center" flex={1}>
+                    <Box
+                      width={20}
+                      height={20}
+                      borderRadius="full"
+                      borderWidth={selectedPlan === 'annual' ? 6 : 2}
+                      borderColor={selectedPlan === 'annual' ? 'primary' : 'border'}
+                      backgroundColor="white"
+                      marginRight="m"
+                    />
+                    <Box>
+                      <Box flexDirection="row" alignItems="center" gap="xs">
+                        <Text variant="body" weight="bold" color="textPrimary">
+                          Annual Access
+                        </Text>
+                        {savePercent > 0 && (
+                          <Box
+                            backgroundColor="warmSurfaceSoft"
+                            borderRadius="full"
+                            paddingHorizontal="s"
+                            paddingVertical="xs"
                           >
-                            SAVE {savePercent}%
-                          </Text>
-                        </Box>
-                      )}
+                            <Text
+                              variant="micro"
+                              color="success"
+                              weight="bold"
+                            >
+                              SAVE {savePercent}%
+                            </Text>
+                          </Box>
+                        )}
+                      </Box>
+                      <Text variant="caption" color="textMuted" marginTop="xs">
+                        {annual.pricePerMonthString ? `${annual.pricePerMonthString} / month · ` : ''}Billed {annual.priceString} annually
+                      </Text>
                     </Box>
-                    <Text variant="caption" color="textMuted" marginTop="xs">
-                      {annualPerMonth} / month · Billed {annualPrice} annually
+                  </Box>
+
+                  <Box alignItems="flex-end">
+                    <Text variant="body" weight="bold" color="primaryDark">
+                      {trial ? `${trial} free` : annual.priceString}
+                    </Text>
+                    <Text variant="caption" color="textMuted">
+                      {trial ? `Then ${annual.priceString}/yr` : 'per year'}
                     </Text>
                   </Box>
                 </Box>
-
-                <Box alignItems="flex-end">
-                  <Text variant="body" weight="bold" color="primaryDark">
-                    {trial ? `${trial} free` : annualPrice}
-                  </Text>
-                  <Text variant="caption" color="textMuted">
-                    {trial ? `Then ${annualPrice}/yr` : 'per year'}
-                  </Text>
-                </Box>
               </Box>
-            </Box>
-          </Touchable>
+            </Touchable>
+          )}
 
-          {/* Monthly Plan */}
-          <Touchable onPress={() => setSelectedPlan('monthly')}>
-            <Box
-              backgroundColor="surfaceElevated"
-              borderRadius="xl"
-              padding="m"
-              borderWidth={selectedPlan === 'monthly' ? 2 : 1}
-              borderColor={selectedPlan === 'monthly' ? 'primary' : 'border'}
-              style={[
-                styles.planCard,
-                selectedPlan === 'monthly' && styles.selectedPlanCard,
-              ]}
+          {monthly && (
+            <Touchable
+              onPress={() => setSelectedPlan('monthly')}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedPlan === 'monthly' }}
             >
-              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                <Box flexDirection="row" alignItems="center" flex={1}>
-                  <Box
-                    width={20}
-                    height={20}
-                    borderRadius="full"
-                    borderWidth={selectedPlan === 'monthly' ? 6 : 2}
-                    borderColor={selectedPlan === 'monthly' ? 'primary' : 'border'}
-                    backgroundColor="white"
-                    marginRight="m"
-                  />
-                  <Box>
+              <Box
+                backgroundColor="surfaceElevated"
+                borderRadius="xl"
+                padding="m"
+                borderWidth={selectedPlan === 'monthly' ? 2 : 1}
+                borderColor={selectedPlan === 'monthly' ? 'primary' : 'border'}
+                style={[
+                  styles.planCard,
+                  selectedPlan === 'monthly' && styles.selectedPlanCard,
+                ]}
+              >
+                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                  <Box flexDirection="row" alignItems="center" flex={1}>
+                    <Box
+                      width={20}
+                      height={20}
+                      borderRadius="full"
+                      borderWidth={selectedPlan === 'monthly' ? 6 : 2}
+                      borderColor={selectedPlan === 'monthly' ? 'primary' : 'border'}
+                      backgroundColor="white"
+                      marginRight="m"
+                    />
+                    <Box>
+                      <Text variant="body" weight="bold" color="textPrimary">
+                        Monthly Access
+                      </Text>
+                      <Text variant="caption" color="textMuted" marginTop="xs">
+                        Flexible monthly renewal
+                      </Text>
+                    </Box>
+                  </Box>
+
+                  <Box alignItems="flex-end">
                     <Text variant="body" weight="bold" color="textPrimary">
-                      Monthly Access
+                      {monthly.priceString}
                     </Text>
-                    <Text variant="caption" color="textMuted" marginTop="xs">
-                      Flexible monthly renewal
+                    <Text variant="caption" color="textMuted">
+                      per month
                     </Text>
                   </Box>
                 </Box>
-
-                <Box alignItems="flex-end">
-                  <Text variant="body" weight="bold" color="textPrimary">
-                    {monthlyPrice}
-                  </Text>
-                  <Text variant="caption" color="textMuted">
-                    per month
-                  </Text>
-                </Box>
               </Box>
+            </Touchable>
+          )}
+
+          {!annual && !monthly && !isLoading && (
+            <Box alignItems="center" padding="m">
+              <Text variant="bodySmall" color="textSecondary" textAlign="center" marginBottom="m">
+                Plans could not be loaded from the store. Check your connection and try again.
+              </Text>
+              <Button title="Try Again" onPress={loadOffering} variant="outline" size="sm" />
             </Box>
-          </Touchable>
+          )}
         </Box>
 
         {/* Action Button */}
         <Box gap="s" marginBottom="m">
           <Button
             title={
-              !canPurchase
-                ? offeringsLoaded
-                  ? 'Subscription Unavailable'
-                  : 'Loading Plans...'
-                : selectedPlan === 'annual'
-                  ? trial ? `Start ${trial} Free Trial` : `Subscribe for ${annualPrice}/year`
-                  : `Subscribe for ${monthlyPrice}/month`
+              isLoading
+                ? 'Loading Plans...'
+                : !selected
+                  ? __DEV__ ? 'Preview Pro (development only)' : 'Subscription Unavailable'
+                  : selectedPlan === 'annual' && trial
+                    ? `Start ${trial} Free Trial`
+                    : `Subscribe for ${selected.priceString}/${selectedPlan === 'annual' ? 'year' : 'month'}`
             }
             onPress={handleSubscribe}
-            disabled={!canPurchase}
+            loading={busy === 'subscribe'}
+            disabled={busy !== null || isLoading || (!selected && !__DEV__)}
             variant="primary"
             size="lg"
           />
 
-          <Text
-            variant="micro"
-            weight="regular"
-            textAlign="center"
-            color="textMuted"
-          >
-            {selectedPlan === 'annual' && trial
-              ? `After your ${trial} free trial, your subscription automatically renews at ${annualPrice}/year unless cancelled at least 24 hours before the end of the current period.`
-              : `Subscription automatically renews at ${selectedPlan === 'annual' ? `${annualPrice}/year` : `${monthlyPrice}/month`} unless cancelled at least 24 hours before the end of the current period.`}{' '}
-            {Platform.OS === 'ios'
-              ? 'Manage or cancel anytime in your Apple ID App Store Account Settings.'
-              : 'Manage or cancel anytime in Google Play Subscriptions.'}
-          </Text>
+          {selected && (
+            <Text
+              variant="micro"
+              weight="regular"
+              textAlign="center"
+              color="textMuted"
+            >
+              {selectedPlan === 'annual' && trial
+                ? `After your ${trial} free trial, your subscription automatically renews at ${selected.priceString}/year unless cancelled at least 24 hours before the end of the current period.`
+                : `Subscription automatically renews at ${selected.priceString}/${selectedPlan === 'annual' ? 'year' : 'month'} unless cancelled at least 24 hours before the end of the current period.`}{' '}
+              {Platform.OS === 'ios'
+                ? 'Manage or cancel anytime in your Apple ID App Store Account Settings.'
+                : 'Manage or cancel anytime in Google Play Subscriptions.'}
+            </Text>
+          )}
         </Box>
 
         {/* Trust Badges */}
@@ -410,9 +452,9 @@ export default function PaywallScreen() {
           gap="m"
           marginTop="s"
         >
-          <Touchable onPress={handleRestore}>
+          <Touchable onPress={handleRestore} disabled={busy !== null} accessibilityRole="button">
             <Text variant="micro" weight="regular" color="textMuted" style={{ textDecorationLine: 'underline' }}>
-              Restore Purchases
+              {busy === 'restore' ? 'Restoring...' : 'Restore Purchases'}
             </Text>
           </Touchable>
           <Text variant="micro" color="textMuted">•</Text>

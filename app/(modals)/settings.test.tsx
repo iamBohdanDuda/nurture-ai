@@ -1,8 +1,11 @@
 import React from 'react';
 import { Alert, Share } from 'react-native';
+import { router } from 'expo-router';
+import RevenueCatUI from 'react-native-purchases-ui';
 import SettingsScreen from './settings';
 import { supabase } from '@/config/supabase';
 import { useAuthStore } from '@/stores/authStore';
+import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
@@ -84,6 +87,7 @@ const EXPORT_DATA: Record<string, unknown> = {
   notification_preferences: { daily_water_goal_ml: 2500 },
   habit_proposals: [{ id: 'prop-1', title: 'Hydration nudge' }],
   health_log_proposals: [{ id: 'hlp-1', kind: 'glucose' }],
+  ai_response_reports: [{ id: 'report-1', content: 'Reported reply' }],
 };
 
 function tableQuery(table: string) {
@@ -92,6 +96,7 @@ function tableQuery(table: string) {
     select: () => query,
     eq: () => query,
     order: () => query,
+    range: () => query,
     maybeSingle: async () => result,
     then: (resolve: (value: typeof result) => unknown, reject?: (reason: unknown) => unknown) =>
       Promise.resolve(result).then(resolve, reject),
@@ -207,6 +212,7 @@ describe('SettingsScreen biometric security toggle', () => {
     expect(payload.notification_preferences).toEqual({ daily_water_goal_ml: 2500 });
     expect(payload.habit_proposals).toEqual([{ id: 'prop-1', title: 'Hydration nudge' }]);
     expect(payload.health_log_proposals).toEqual([{ id: 'hlp-1', kind: 'glucose' }]);
+    expect(payload.ai_response_reports).toEqual([{ id: 'report-1', content: 'Reported reply' }]);
   });
 
   it('displays OB-Lock ultrasound details and saves updated dating preferences', async () => {
@@ -306,9 +312,33 @@ describe('SettingsScreen pregnancy changes', () => {
   });
 
   it('keeps the typed baby names when the same number of babies is tapped again', async () => {
+    useAuthStore.setState({ user: { ...pausedUser, pregnancy_status: 'active' } });
     const screen = await renderWithProviders(<SettingsScreen />);
     await fireEvent.press(screen.getByText('Twins'));
     expect(mockAuthService.updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('shows no week, due date or baby settings after a loss', async () => {
+    const screen = await renderWithProviders(<SettingsScreen />);
+    expect(screen.queryByText('Pregnancy Details')).toBeNull();
+    expect(screen.queryByText(/Due Date/)).toBeNull();
+    expect(screen.queryByText('Twins')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start a New Journey' })).toBeTruthy();
+  });
+
+  it('opens subscription management for Pro members, not the sales page', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    const open = RevenueCatUI.presentCustomerCenter as jest.Mock;
+    open.mockRejectedValueOnce(new Error('not configured'));
+    useSubscriptionStore.setState({ tier: 'premium', isPremium: true });
+    const screen = await renderWithProviders(<SettingsScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Manage Subscription' }));
+
+    expect(open).toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalledWith('/(modals)/paywall');
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not open your subscription', expect.any(String)));
+    useSubscriptionStore.setState(useSubscriptionStore.getInitialState(), true);
   });
 
   it('saves the baseline weight in the chosen unit and never clears it on a typo', async () => {

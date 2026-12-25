@@ -1,7 +1,7 @@
 \set QUIET on
 \pset pager off
 BEGIN;
-SELECT plan(246);
+SELECT plan(259);
 
 -- Both GUC forms are set on purpose. The Postgres image ships auth.uid() reading only
 -- the legacy singular 'request.jwt.claim.sub'; a stack that has run GoTrue's migrations
@@ -60,6 +60,11 @@ INSERT INTO public.health_log_proposals (id, user_id, chat_id, message_id, kind,
   ('e1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
    '10000000-0000-4000-8000-00000000000b', '20000000-0000-4000-8000-00000000000b',
    'blood_pressure', '{"systolic_mmhg": 120, "diastolic_mmhg": 80}');
+INSERT INTO public.ai_response_reports (id, user_id, message_id, content) VALUES
+  ('f1000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   '20000000-0000-4000-8000-00000000000a', 'A reported reply'),
+  ('f1000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+   '20000000-0000-4000-8000-00000000000b', 'B reported reply');
 INSERT INTO public.reminders (id, user_id, title, reminder_type) VALUES
   ('30000000-0000-4000-8000-00000000000a', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A reminder', 'medication'),
   ('30000000-0000-4000-8000-00000000000b', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'B reminder', 'hydration');
@@ -120,7 +125,7 @@ BEGIN
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
     'notification_preferences', 'habit_proposals', 'health_log_proposals', 'glucose_logs',
-    'blood_pressure_logs', 'archived_pregnancies'
+    'blood_pressure_logs', 'archived_pregnancies', 'ai_response_reports'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I WHERE user_id = %L', table_name, user_id)
       INTO owned_count;
@@ -145,8 +150,9 @@ SELECT results_eq(
     ('users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
      'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
      'edge_rate_limits', 'domain_knowledge', 'notification_preferences', 'habit_proposals',
-     'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies') ORDER BY tablename$$,
-  $$VALUES ('ai_usage'), ('archived_pregnancies'), ('blood_pressure_logs'), ('chat_history'),
+     'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies',
+     'ai_response_reports') ORDER BY tablename$$,
+  $$VALUES ('ai_response_reports'), ('ai_usage'), ('archived_pregnancies'), ('blood_pressure_logs'), ('chat_history'),
     ('chats'), ('domain_knowledge'), ('edge_rate_limits'), ('glucose_logs'), ('habit_proposals'),
     ('health_log_proposals'), ('hydration_logs'), ('kick_logs'), ('meal_logs'),
     ('notification_preferences'), ('reminders'), ('symptom_logs'), ('user_memory'), ('users'),
@@ -181,7 +187,7 @@ BEGIN
     'users', 'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs', 'ai_usage',
     'edge_rate_limits', 'notification_preferences', 'habit_proposals', 'health_log_proposals',
-    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
+    'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies', 'ai_response_reports'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_count;
     RETURN NEXT is(visible_count, 0::bigint, table_name || ': anonymous reads are denied');
@@ -300,7 +306,7 @@ BEGIN
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
     'notification_preferences', 'habit_proposals', 'health_log_proposals', 'glucose_logs',
-    'blood_pressure_logs', 'archived_pregnancies'
+    'blood_pressure_logs', 'archived_pregnancies', 'ai_response_reports'
   ] LOOP
     EXECUTE format('UPDATE public.%I SET user_id = %L WHERE user_id = %L', table_name,
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
@@ -341,7 +347,7 @@ DECLARE
     'user_memory', 'chats', 'chat_history', 'reminders', 'hydration_logs',
     'symptom_logs', 'meal_logs', 'vitamin_logs', 'weight_logs', 'kick_logs',
     'ai_usage', 'edge_rate_limits', 'notification_preferences', 'habit_proposals',
-    'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies'
+    'health_log_proposals', 'glucose_logs', 'blood_pressure_logs', 'archived_pregnancies', 'ai_response_reports'
   ];
   commands text[] := ARRAY[
     $cmd$INSERT INTO public.user_memory (user_id, markdown_summary)
@@ -381,7 +387,9 @@ DECLARE
     $cmd$INSERT INTO public.blood_pressure_logs (user_id, systolic_mmhg, diastolic_mmhg)
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 120, 80)$cmd$,
     $cmd$INSERT INTO public.archived_pregnancies (user_id, label, status, pregnancy_start_date)
-      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged', 'paused_loss', '2025-01-01')$cmd$
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged', 'paused_loss', '2025-01-01')$cmd$,
+    $cmd$INSERT INTO public.ai_response_reports (user_id, content)
+      VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'forged')$cmd$
   ];
   i integer;
 BEGIN
@@ -391,6 +399,22 @@ BEGIN
   END LOOP;
 END $$;
 SELECT * FROM pg_temp.check_forbidden_inserts('user A');
+
+-- A report is written once and may only point at the caller's own message.
+SELECT lives_ok($$
+  INSERT INTO public.ai_response_reports (user_id, message_id, content)
+  VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '20000000-0000-4000-8000-00000000000a', 'unsafe reply')
+$$, 'a user can report a reply from their own chat');
+SELECT throws_ok($$
+  INSERT INTO public.ai_response_reports (user_id, message_id, content)
+  VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '20000000-0000-4000-8000-00000000000b', 'forged')
+$$, '42501', NULL, 'a report cannot reference another user''s message');
+WITH changed AS (
+  UPDATE public.ai_response_reports SET content = 'changed' WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' RETURNING id
+) SELECT is(count(*), 0::bigint, 'reports have no client UPDATE policy') FROM changed;
+WITH changed AS (
+  DELETE FROM public.ai_response_reports WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' RETURNING id
+) SELECT is(count(*), 0::bigint, 'reports have no client DELETE policy') FROM changed;
 
 -- Chat messages must belong to both the caller and one of the caller's chats.
 SELECT throws_ok($$

@@ -40,7 +40,7 @@ function findNodes(node: JsonNode | JsonNode[] | null, predicate: (n: JsonNode) 
 }
 
 jest.mock('@/features/auth/services/authService', () => ({
-  authService: { createUserProfile: jest.fn(), initUserMemory: jest.fn() },
+  authService: { createUserProfile: jest.fn(), initUserMemory: jest.fn(), getSession: jest.fn() },
 }));
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } }));
@@ -95,6 +95,29 @@ describe('OnboardingScreen', () => {
     initUserMemory.mockReset();
     createUserProfile.mockResolvedValue(profile);
     initUserMemory.mockResolvedValue(undefined);
+  });
+
+  it('finishes after an app restart, when only the secure storage has the session', async () => {
+    (authService.getSession as jest.Mock).mockResolvedValue(useAuthStore.getState().session);
+    useAuthStore.setState({ session: null });
+    const screen = await renderWithProviders(<OnboardingScreen />);
+
+    await fireEvent.press(screen.getByText("Let's Go!"));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(tabs)/home'));
+    expect(createUserProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1' }));
+  });
+
+  it('asks to sign in again when the session has ended', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    (authService.getSession as jest.Mock).mockResolvedValue(null);
+    useAuthStore.setState({ session: null });
+    const screen = await renderWithProviders(<OnboardingScreen />);
+
+    await fireEvent.press(screen.getByText("Let's Go!"));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Please sign in again', expect.any(String), expect.any(Array)));
+    expect(createUserProfile).not.toHaveBeenCalled();
   });
 
   it('creates the profile with the consent timestamps and opens the app', async () => {

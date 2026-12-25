@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import Purchases from 'react-native-purchases';
+import RevenueCatUI from 'react-native-purchases-ui';
 import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 
@@ -10,6 +11,21 @@ const API_KEYS = {
   google: process.env.EXPO_PUBLIC_RC_GOOGLE_KEY ?? '',
   testStore: process.env.EXPO_PUBLIC_RC_TEST_STORE_KEY ?? process.env.RC_API_KEY ?? '',
 };
+
+/** Opens RevenueCat's own screen for changing or cancelling the subscription. */
+export async function manageSubscription() {
+  try {
+    await RevenueCatUI.presentCustomerCenter();
+  } catch (error) {
+    console.warn('[Subscription] customer center failed', error);
+    Alert.alert(
+      'Could not open your subscription',
+      Platform.OS === 'ios'
+        ? 'You can manage it in Settings > Apple ID > Subscriptions.'
+        : 'You can manage it in Google Play > Payments & subscriptions.'
+    );
+  }
+}
 
 export function useRevenueCat() {
   const user = useAuthStore((s) => s.user);

@@ -15,7 +15,6 @@ import {
   SparkleIcon,
   UserIcon,
 } from 'phosphor-react-native';
-import { supabase } from '@/config/supabase';
 import { Screen } from '@/components/layout/Screen';
 import { ModalHeader } from '@/components/layout/ModalHeader';
 import { CloseButton } from '@/components/layout/CloseButton';
@@ -32,6 +31,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { usePregnancyWeek } from '@/hooks/usePregnancyWeek';
+import { manageSubscription } from '@/hooks/useRevenueCat';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { authService } from '@/features/auth/services/authService';
 import { biometricAuthService, type BiometricStatus } from '@/features/auth/services/biometricAuthService';
@@ -418,68 +418,7 @@ export default function SettingsScreen() {
     if (!user?.id) return;
     try {
       setIsExporting(true);
-      const userId = user.id;
-      const [
-        profileRes,
-        memoryRes,
-        chatsRes,
-        chatHistoryRes,
-        hydrationRes,
-        symptomsRes,
-        mealsRes,
-        vitaminsRes,
-        weightRes,
-        kicksRes,
-        glucoseRes,
-        bloodPressureRes,
-        archivedRes,
-        remindersRes,
-        notificationPreferencesRes,
-        habitProposalsRes,
-        healthLogProposalsRes,
-      ] = await Promise.all([
-        supabase.from('users').select('*').eq('id', userId).maybeSingle(),
-        supabase.from('user_memory').select('*').eq('user_id', userId).maybeSingle(),
-        supabase.from('chats').select('*').eq('user_id', userId),
-        supabase.from('chat_history').select('*').eq('user_id', userId),
-        supabase.from('hydration_logs').select('*').eq('user_id', userId),
-        supabase.from('symptom_logs').select('*').eq('user_id', userId),
-        supabase.from('meal_logs').select('*').eq('user_id', userId),
-        supabase.from('vitamin_logs').select('*').eq('user_id', userId),
-        supabase.from('weight_logs').select('*').eq('user_id', userId),
-        supabase.from('kick_logs').select('*').eq('user_id', userId),
-        supabase.from('glucose_logs').select('*').eq('user_id', userId),
-        supabase.from('blood_pressure_logs').select('*').eq('user_id', userId),
-        supabase.from('archived_pregnancies').select('*').eq('user_id', userId),
-        supabase.from('reminders').select('*').eq('user_id', userId),
-        supabase.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
-        supabase.from('habit_proposals').select('*').eq('user_id', userId),
-        supabase.from('health_log_proposals').select('*').eq('user_id', userId),
-      ]);
-
-      const exportPayload = {
-        exported_at: new Date().toISOString(),
-        profile: profileRes.data ?? null,
-        ai_memory: memoryRes.data ?? null,
-        chats: chatsRes.data ?? [],
-        chat_history: chatHistoryRes.data ?? [],
-        tracking_logs: {
-          hydration: hydrationRes.data ?? [],
-          symptoms: symptomsRes.data ?? [],
-          meals: mealsRes.data ?? [],
-          vitamins: vitaminsRes.data ?? [],
-          weight: weightRes.data ?? [],
-          kicks: kicksRes.data ?? [],
-          glucose: glucoseRes.data ?? [],
-          blood_pressure: bloodPressureRes.data ?? [],
-        },
-        archived_pregnancies: archivedRes.data ?? [],
-        reminders: remindersRes.data ?? [],
-        notification_preferences: notificationPreferencesRes.data ?? null,
-        habit_proposals: habitProposalsRes.data ?? [],
-        health_log_proposals: healthLogProposalsRes.data ?? [],
-      };
-
+      const exportPayload = await trackingService.exportAccountData(user.id);
       await Share.share({
         title: 'NurtureAI Data Export',
         message: JSON.stringify(exportPayload, null, 2),
@@ -595,216 +534,218 @@ export default function SettingsScreen() {
         }}
       >
         {/* Pregnancy Tracker Settings Card */}
-        <Card variant="elevated" style={styles.card}>
-          <Box flexDirection="row" alignItems="center" marginBottom="m">
-            <Box
-              width={34}
-              height={34}
-              borderRadius="full"
-              backgroundColor="primaryLight"
-              alignItems="center"
-              justifyContent="center"
-              marginRight="s"
-            >
-              <CalendarIcon size={18} color={theme.colors.primary} weight="fill" />
-            </Box>
-            <Box>
-              <Text variant="h3" color="textPrimary">
-                Pregnancy Details
-              </Text>
-              <Text variant="caption" color="textMuted">
-                Milestone dates & due week tracking
-              </Text>
-            </Box>
-          </Box>
-
-          <Box
-            backgroundColor="mainBackground"
-            borderRadius="l"
-            padding="m"
-            gap="s"
-            marginBottom="m"
-            borderWidth={1}
-            borderColor="border"
-          >
-            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">Dating Method</Text>
+        {!isPausedLoss && (
+          <Card variant="elevated" style={styles.card}>
+            <Box flexDirection="row" alignItems="center" marginBottom="m">
               <Box
-                flexDirection="row"
-                alignItems="center"
-                gap="xs"
-                backgroundColor={isObLocked ? 'primaryLight' : 'warmSurfaceSoft'}
+                width={34}
+                height={34}
                 borderRadius="full"
-                paddingHorizontal="s"
-                paddingVertical="xs"
-              >
-                {isObLocked && <LockIcon size={12} color={theme.colors.primary} weight="fill" />}
-                <Text
-                  variant="caption"
-                  weight="semibold"
-                  color={isObLocked ? 'primaryDark' : 'textPrimary'}
-                >
-                  {datingBadgeLabel}
-                </Text>
-              </Box>
-            </Box>
-            {datingSource === 'ultrasound' && user?.ultrasound_date && user?.ultrasound_ga_days != null && (
-              <>
-                <Box height={1} backgroundColor="border" />
-                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                  <Text variant="bodySmall" color="textSecondary">Ultrasound Anchor</Text>
-                  <Text variant="bodySmall" weight="semibold" color="textPrimary">
-                    {formatDate(user.ultrasound_date, 'MMM d, yyyy')} at {formatGaDays(user.ultrasound_ga_days)}
-                  </Text>
-                </Box>
-              </>
-            )}
-            <Box height={1} backgroundColor="border" />
-            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">Start Date (Day 0)</Text>
-              <Text variant="bodySmall" weight="semibold" color="textPrimary">
-                {user?.pregnancy_start_date ? formatDate(user.pregnancy_start_date, 'MMM d, yyyy') : 'Not set'}
-              </Text>
-            </Box>
-            <Box height={1} backgroundColor="border" />
-            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">Current Stage</Text>
-              <Box
                 backgroundColor="primaryLight"
-                borderRadius="full"
-                paddingHorizontal="s"
-                paddingVertical="xs"
+                alignItems="center"
+                justifyContent="center"
+                marginRight="s"
               >
-                <Text
-                  variant="caption"
-                  weight="bold"
-                  color="primaryDark"
-                >
-                  {isWaitingMode ? `Week ${gestationalLabel} · Waiting` : `Week ${gestationalLabel}`}
+                <CalendarIcon size={18} color={theme.colors.primary} weight="fill" />
+              </Box>
+              <Box>
+                <Text variant="h3" color="textPrimary">
+                  Pregnancy Details
+                </Text>
+                <Text variant="caption" color="textMuted">
+                  Milestone dates & due week tracking
                 </Text>
               </Box>
             </Box>
-            <Box height={1} backgroundColor="border" />
-            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-              <Text variant="bodySmall" color="textSecondary">
-                {isObLocked ? 'Confirmed Due Date' : 'Estimated Due Date'}
-              </Text>
-              <Text variant="bodySmall" weight="semibold" color="primaryDark">
-                {dueDate ? formatDate(dueDate, 'MMMM d, yyyy') : '—'}
-              </Text>
-            </Box>
-            {isWaitingMode && stillWaitingConfirmedAt && (
-              <>
-                <Box height={1} backgroundColor="border" />
-                <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-                  <Text variant="bodySmall" color="textSecondary">Waiting Status</Text>
-                  <Text variant="caption" weight="semibold" color="primaryDark">
-                    Confirmed still waiting
+
+            <Box
+              backgroundColor="mainBackground"
+              borderRadius="l"
+              padding="m"
+              gap="s"
+              marginBottom="m"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                <Text variant="bodySmall" color="textSecondary">Dating Method</Text>
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="xs"
+                  backgroundColor={isObLocked ? 'primaryLight' : 'warmSurfaceSoft'}
+                  borderRadius="full"
+                  paddingHorizontal="s"
+                  paddingVertical="xs"
+                >
+                  {isObLocked && <LockIcon size={12} color={theme.colors.primary} weight="fill" />}
+                  <Text
+                    variant="caption"
+                    weight="semibold"
+                    color={isObLocked ? 'primaryDark' : 'textPrimary'}
+                  >
+                    {datingBadgeLabel}
                   </Text>
                 </Box>
-              </>
-            )}
-          </Box>
-
-          <Button
-            title="Update Due Date / OB-Lock"
-            onPress={handleOpenDatePicker}
-            variant="outline"
-            size="sm"
-          />
-
-          <Box marginTop="m" gap="s">
-            <Text variant="label" color="textSecondary">Babies in this pregnancy</Text>
-            <Box flexDirection="row" gap="s">
-              {([
-                { count: 1 as const, label: 'Singleton' },
-                { count: 2 as const, label: 'Twins' },
-                { count: 3 as const, label: 'Triplets' },
-              ]).map((opt) => {
-                const selected = babyCount === opt.count;
-                return (
-                  <Touchable key={opt.count} style={{ flex: 1 }} flex={1} onPress={() => handleSetBabyCount(opt.count)}>
-                    <Box
-                      alignItems="center"
-                      paddingVertical="xs"
-                      borderRadius="full"
-                      borderWidth={1}
-                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
-                      borderColor={selected ? 'primary' : 'border'}
-                    >
-                      <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
-                        {opt.label}
-                      </Text>
-                    </Box>
-                  </Touchable>
-                );
-              })}
-            </Box>
-
-            {babyCount >= 2 && (
-              <Box gap="s" marginTop="s">
-                <Text variant="label" color="textSecondary">Baby names or labels (optional)</Text>
-                {defaultBabyLabels(babyCount).map((fallback, index) => (
-                  <Input
-                    key={fallback}
-                    label={fallback}
-                    placeholder={`e.g. ${fallback}`}
-                    value={babyLabelsDraft[index] === fallback ? '' : (babyLabelsDraft[index] ?? '')}
-                    onChangeText={(text) => {
-                      setBabyLabelsDraft((prev) => {
-                        const next = [...defaultBabyLabels(babyCount)];
-                        for (let i = 0; i < next.length; i += 1) {
-                          if (prev[i]) next[i] = prev[i];
-                        }
-                        next[index] = text;
-                        return next;
-                      });
-                    }}
-                    maxLength={24}
-                  />
-                ))}
-                <Button
-                  title="Save Baby Names"
-                  onPress={handleSaveBabyLabels}
-                  loading={isSavingBabyLabels}
-                  variant="outline"
-                  size="sm"
-                />
               </Box>
-            )}
-
-            <Text variant="label" color="textSecondary" marginTop="s">Size Display Style</Text>
-            <Box flexDirection="row" gap="s">
-              {([
-                { value: 'clinical' as SizeDisplayMode, label: 'Clinical (cm / g)' },
-                { value: 'comparison' as SizeDisplayMode, label: 'Size comparison' },
-              ]).map((opt) => {
-                const selected = sizeDisplayMode === opt.value;
-                return (
-                  <Touchable
-                    key={opt.value}
-                    style={{ flex: 1 }}
-                    flex={1}
-                    onPress={() => handleUpdateProfileField({ size_display_mode: opt.value })}
+              {datingSource === 'ultrasound' && user?.ultrasound_date && user?.ultrasound_ga_days != null && (
+                <>
+                  <Box height={1} backgroundColor="border" />
+                  <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                    <Text variant="bodySmall" color="textSecondary">Ultrasound Anchor</Text>
+                    <Text variant="bodySmall" weight="semibold" color="textPrimary">
+                      {formatDate(user.ultrasound_date, 'MMM d, yyyy')} at {formatGaDays(user.ultrasound_ga_days)}
+                    </Text>
+                  </Box>
+                </>
+              )}
+              <Box height={1} backgroundColor="border" />
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                <Text variant="bodySmall" color="textSecondary">Start Date (Day 0)</Text>
+                <Text variant="bodySmall" weight="semibold" color="textPrimary">
+                  {user?.pregnancy_start_date ? formatDate(user.pregnancy_start_date, 'MMM d, yyyy') : 'Not set'}
+                </Text>
+              </Box>
+              <Box height={1} backgroundColor="border" />
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                <Text variant="bodySmall" color="textSecondary">Current Stage</Text>
+                <Box
+                  backgroundColor="primaryLight"
+                  borderRadius="full"
+                  paddingHorizontal="s"
+                  paddingVertical="xs"
+                >
+                  <Text
+                    variant="caption"
+                    weight="bold"
+                    color="primaryDark"
                   >
-                    <Box
-                      alignItems="center"
-                      paddingVertical="xs"
-                      borderRadius="full"
-                      borderWidth={1}
-                      backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
-                      borderColor={selected ? 'primary' : 'border'}
-                    >
-                      <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
-                        {opt.label}
-                      </Text>
-                    </Box>
-                  </Touchable>
-                );
-              })}
+                    {isWaitingMode ? `Week ${gestationalLabel} · Waiting` : `Week ${gestationalLabel}`}
+                  </Text>
+                </Box>
+              </Box>
+              <Box height={1} backgroundColor="border" />
+              <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                <Text variant="bodySmall" color="textSecondary">
+                  {isObLocked ? 'Confirmed Due Date' : 'Estimated Due Date'}
+                </Text>
+                <Text variant="bodySmall" weight="semibold" color="primaryDark">
+                  {dueDate ? formatDate(dueDate, 'MMMM d, yyyy') : '—'}
+                </Text>
+              </Box>
+              {isWaitingMode && stillWaitingConfirmedAt && (
+                <>
+                  <Box height={1} backgroundColor="border" />
+                  <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+                    <Text variant="bodySmall" color="textSecondary">Waiting Status</Text>
+                    <Text variant="caption" weight="semibold" color="primaryDark">
+                      Confirmed still waiting
+                    </Text>
+                  </Box>
+                </>
+              )}
             </Box>
-          </Box>
-        </Card>
+
+            <Button
+              title="Update Due Date / OB-Lock"
+              onPress={handleOpenDatePicker}
+              variant="outline"
+              size="sm"
+            />
+
+            <Box marginTop="m" gap="s">
+              <Text variant="label" color="textSecondary">Babies in this pregnancy</Text>
+              <Box flexDirection="row" gap="s">
+                {([
+                  { count: 1 as const, label: 'Singleton' },
+                  { count: 2 as const, label: 'Twins' },
+                  { count: 3 as const, label: 'Triplets' },
+                ]).map((opt) => {
+                  const selected = babyCount === opt.count;
+                  return (
+                    <Touchable key={opt.count} style={{ flex: 1 }} flex={1} onPress={() => handleSetBabyCount(opt.count)}>
+                      <Box
+                        alignItems="center"
+                        paddingVertical="xs"
+                        borderRadius="full"
+                        borderWidth={1}
+                        backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                        borderColor={selected ? 'primary' : 'border'}
+                      >
+                        <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
+                          {opt.label}
+                        </Text>
+                      </Box>
+                    </Touchable>
+                  );
+                })}
+              </Box>
+
+              {babyCount >= 2 && (
+                <Box gap="s" marginTop="s">
+                  <Text variant="label" color="textSecondary">Baby names or labels (optional)</Text>
+                  {defaultBabyLabels(babyCount).map((fallback, index) => (
+                    <Input
+                      key={fallback}
+                      label={fallback}
+                      placeholder={`e.g. ${fallback}`}
+                      value={babyLabelsDraft[index] === fallback ? '' : (babyLabelsDraft[index] ?? '')}
+                      onChangeText={(text) => {
+                        setBabyLabelsDraft((prev) => {
+                          const next = [...defaultBabyLabels(babyCount)];
+                          for (let i = 0; i < next.length; i += 1) {
+                            if (prev[i]) next[i] = prev[i];
+                          }
+                          next[index] = text;
+                          return next;
+                        });
+                      }}
+                      maxLength={24}
+                    />
+                  ))}
+                  <Button
+                    title="Save Baby Names"
+                    onPress={handleSaveBabyLabels}
+                    loading={isSavingBabyLabels}
+                    variant="outline"
+                    size="sm"
+                  />
+                </Box>
+              )}
+
+              <Text variant="label" color="textSecondary" marginTop="s">Size Display Style</Text>
+              <Box flexDirection="row" gap="s">
+                {([
+                  { value: 'clinical' as SizeDisplayMode, label: 'Clinical (cm / g)' },
+                  { value: 'comparison' as SizeDisplayMode, label: 'Size comparison' },
+                ]).map((opt) => {
+                  const selected = sizeDisplayMode === opt.value;
+                  return (
+                    <Touchable
+                      key={opt.value}
+                      style={{ flex: 1 }}
+                      flex={1}
+                      onPress={() => handleUpdateProfileField({ size_display_mode: opt.value })}
+                    >
+                      <Box
+                        alignItems="center"
+                        paddingVertical="xs"
+                        borderRadius="full"
+                        borderWidth={1}
+                        backgroundColor={selected ? 'primary' : 'warmSurfaceSoft'}
+                        borderColor={selected ? 'primary' : 'border'}
+                      >
+                        <Text variant="caption" weight="semibold" color={selected ? 'textInverse' : 'textSecondary'}>
+                          {opt.label}
+                        </Text>
+                      </Box>
+                    </Touchable>
+                  );
+                })}
+              </Box>
+            </Box>
+          </Card>
+        )}
 
         {/* Conditions & Measurements Card */}
         <Card variant="elevated" style={styles.card}>
@@ -1261,7 +1202,7 @@ export default function SettingsScreen() {
 
           <Button
             title={tier === 'premium' ? 'Manage Subscription' : 'Upgrade to Pro'}
-            onPress={() => router.push('/(modals)/paywall')}
+            onPress={tier === 'premium' ? manageSubscription : () => router.push('/(modals)/paywall')}
             variant={tier === 'premium' ? 'outline' : 'primary'}
             size="sm"
           />

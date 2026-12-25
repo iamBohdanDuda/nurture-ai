@@ -3,6 +3,8 @@ import * as Linking from 'expo-linking';
 import { supabase, invokeFunction } from '@/config/supabase';
 import { cancelAllScheduledNotifications } from '@/config/notifications';
 import { type User } from '@/types/database';
+import { queryClient } from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useTrackingStore } from '@/stores/trackingStore';
 import { useSubscriptionStore } from '@/stores/subscriptionStore';
@@ -57,9 +59,7 @@ export const authService = {
 
   /** Finishes recovery with a local-only sign-out, which also works without a network connection. */
   async finishPasswordRecovery() {
-    const { error } = await supabase.auth.signOut({ scope: 'local' });
-    if (error) throw error;
-    await this.clearLocalData();
+    await this.signOut();
   },
 
   /** Exchanges the supported Supabase recovery callback credentials for a session. */
@@ -105,10 +105,13 @@ export const authService = {
     throw new Error('This password reset link is invalid or incomplete. Please request a new link.');
   },
 
-  async signOut() {
-    console.log(`[DB: authService] SIGN OUT`);
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+  /** Signs out this device, with or without a connection. `global` also ends the sessions on other devices. */
+  async signOut(scope: 'local' | 'global' = 'local') {
+    console.log(`[DB: authService] SIGN OUT (${scope})`);
+    const { error } = await supabase.auth.signOut({ scope });
+    // A `local` error only means the server could not be told: the session is already gone from this
+    // phone, so the health data has to go too. A failed `global` sign-out has changed nothing.
+    if (error && scope === 'global') throw error;
     await this.clearLocalData();
   },
 
@@ -118,6 +121,7 @@ export const authService = {
     await cancelAllScheduledNotifications().catch((error) =>
       console.warn('Could not cancel scheduled notifications', error)
     );
+    queryClient.clear();
     useChatStore.setState(useChatStore.getInitialState(), true);
     useTrackingStore.setState(useTrackingStore.getInitialState(), true);
     useSubscriptionStore.setState(useSubscriptionStore.getInitialState(), true);
@@ -140,6 +144,15 @@ export const authService = {
       .single();
     if (error && error.code !== 'PGRST116') throw error;
     return data;
+  },
+
+  /** Picks up profile changes made on another device, such as a pregnancy paused after a loss. */
+  async refreshProfile(userId: string): Promise<void> {
+    const before = useAuthStore.getState().user;
+    const profile = await this.getUserProfile(userId);
+    // Edited here or signed out while loading: this copy is already out of date.
+    if (!profile || useAuthStore.getState().user !== before) return;
+    if (JSON.stringify(profile) !== JSON.stringify(before)) useAuthStore.getState().setUser(profile);
   },
 
   async createUserProfile(profile: {

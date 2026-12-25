@@ -375,6 +375,30 @@ export interface Database {
         };
         Relationships: [];
       };
+      ai_response_reports: {
+        Row: {
+          id: string;
+          user_id: string;
+          message_id: string | null;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          message_id?: string | null;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          message_id?: string | null;
+          content?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       domain_knowledge: {
         Row: {
           id: string;

@@ -114,9 +114,10 @@ export function useAuth() {
   const signOut = useCallback(async () => {
     try {
       await authService.signOut();
-      clearStore();
     } catch (err: any) {
       setError(err.message ?? 'Sign out failed');
+    } finally {
+      clearStore();
     }
   }, [clearStore]);
 

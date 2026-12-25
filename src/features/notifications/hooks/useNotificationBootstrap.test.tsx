@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import { act, renderHook, waitFor } from '../../../../test/testUtils';
 import { subscribeToNotificationResponses, takeLastNotificationResponse } from '@/config/notifications';
+import { authService } from '@/features/auth/services/authService';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { useAuthStore } from '@/stores/authStore';
 import { useTrackingStore } from '@/stores/trackingStore';
@@ -15,6 +16,10 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/config/notifications', () => ({
   subscribeToNotificationResponses: jest.fn(() => ({ remove: jest.fn() })),
   takeLastNotificationResponse: jest.fn(async () => null),
+}));
+
+jest.mock('@/features/auth/services/authService', () => ({
+  authService: { refreshProfile: jest.fn(async () => undefined) },
 }));
 
 jest.mock('@/features/tracking/services/trackingService', () => ({
@@ -141,8 +146,12 @@ describe('useNotificationBootstrap', () => {
     expect(afterVitaminLogged).not.toHaveBeenCalled();
   });
 
-  it('refreshes the logs before planning reminders, and still plans them when that fails', async () => {
+  it('refreshes the profile and logs before planning reminders, and still plans them when that fails', async () => {
     const order: string[] = [];
+    (authService.refreshProfile as jest.Mock).mockImplementationOnce(async () => {
+      order.push('profile');
+      throw new Error('offline');
+    });
     syncLogs.mockImplementation(async () => {
       order.push('logs');
       throw new Error('offline');
@@ -155,7 +164,7 @@ describe('useNotificationBootstrap', () => {
 
     renderHook(() => useNotificationBootstrap());
 
-    await waitFor(() => expect(order).toEqual(['logs', 'reminders']));
+    await waitFor(() => expect(order).toEqual(['profile', 'logs', 'reminders']));
   });
 
   it('routes a cold-start notification tap after the session is available', async () => {

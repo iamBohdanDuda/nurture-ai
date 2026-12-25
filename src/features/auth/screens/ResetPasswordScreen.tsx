@@ -104,7 +104,7 @@ export function ResetPasswordScreen() {
       await updatePassword(result.data.password);
       passwordUpdated = true;
       try {
-        await authService.signOut();
+        await authService.signOut('global');
       } catch {
         await authService.finishPasswordRecovery();
       }

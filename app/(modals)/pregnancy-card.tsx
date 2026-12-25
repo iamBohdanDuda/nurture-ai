@@ -40,7 +40,9 @@ export default function PregnancyCardScreen() {
     isMultiple,
     expectedDeliveryWindow,
     sizeDisplayMode,
+    isPausedLoss,
   } = usePregnancyWeek();
+  const cardName = isPausedLoss ? 'Health Card' : 'Pregnancy Card';
   const weekInfo = getWeekInfo(currentWeek);
 
   const dueWeekText = dueDate
@@ -48,7 +50,9 @@ export default function PregnancyCardScreen() {
     : 'Not set';
   const trimesterLabel = formatTrimesterLabel(trimester);
   const statusValue = isWaitingMode
-    ? `+${daysPastDue}d (Waiting)`
+    ? daysPastDue > 0
+      ? `${daysPastDue} days past due date`
+      : `Past ${expectedDeliveryWindow.label}`
     : daysRemaining === 0
     ? 'Due date'
     : `${daysRemaining} Days`;
@@ -90,7 +94,7 @@ export default function PregnancyCardScreen() {
       });
       setUser(updated);
       setIsEditing(false);
-      Alert.alert('Saved', 'Your pregnancy card health details have been updated.');
+      Alert.alert('Saved', 'Your health details have been updated.');
     } catch (err: any) {
       Alert.alert('Error', err.message ?? 'Failed to update health info');
     } finally {
@@ -104,23 +108,26 @@ export default function PregnancyCardScreen() {
         sizeDisplayMode === 'comparison'
           ? `${weekInfo.comparisonName} (${weekInfo.babyLength} ${weekInfo.lengthBasis.toUpperCase()}, ${weekInfo.babyWeight})`
           : `${weekInfo.babyLength} ${weekInfo.lengthBasis.toUpperCase()}, ${weekInfo.babyWeight}`;
-      const shareMessage = `NurtureAI Digital Pregnancy Card\n\n` +
+      const pregnancyLines = isPausedLoss
+        ? ''
+        : `Status: Week ${gestationalLabel} (${trimesterLabel})\n` +
+          `Babies: ${babyCount} (${babyLabels.join(', ')})\n` +
+          `Dating: ${datingLabel}\n` +
+          `Estimated Size: ${sizeLine}\n` +
+          `${isMultiple ? `Typical Delivery Window: ${expectedDeliveryWindow.label}\n` : ''}` +
+          `Expected Due Week: ${dueWeekText}\n` +
+          `${isWaitingMode ? 'Waiting Status' : 'Days Remaining'}: ${statusValue}\n`;
+      const shareMessage = `NurtureAI Digital ${cardName}\n\n` +
         `Name: ${user?.first_name?.trim() || 'Not set'}\n` +
-        `Status: Week ${gestationalLabel} (${trimesterLabel})\n` +
-        `Babies: ${babyCount} (${babyLabels.join(', ')})\n` +
-        `Dating: ${datingLabel}\n` +
-        `Estimated Size: ${sizeLine}\n` +
-        `${isMultiple ? `Typical Delivery Window: ${expectedDeliveryWindow.label}\n` : ''}` +
-        `Expected Due Week: ${dueWeekText}\n` +
+        pregnancyLines +
         `Blood Type: ${user?.blood_type ?? 'Not set'}\n` +
         `Emergency Contact: ${user?.emergency_contact ?? 'Not set'}\n` +
         `${user?.medical_notes?.trim() ? `Allergies & Notes: ${user.medical_notes.trim()}\n` : ''}` +
-        `${isWaitingMode ? `Waiting Status: ${daysPastDue} days past EDD` : `Days Remaining: ${statusValue}`}\n\n` +
-        `Logged with NurtureAI`;
+        `\nLogged with NurtureAI`;
 
       await Share.share({
         message: shareMessage,
-        title: `${user?.first_name?.trim() ? `${user.first_name.trim()}'s ` : ''}Pregnancy Card`,
+        title: `${user?.first_name?.trim() ? `${user.first_name.trim()}'s ` : ''}${cardName}`,
       });
     } catch (err) {
       console.warn('Share error:', err);
@@ -130,10 +137,10 @@ export default function PregnancyCardScreen() {
   return (
     <Screen scrollable={false} padded={false} safeTop={false} hasTabBar={false} backgroundColor="mainBackground">
       <ModalHeader
-        title="Pregnancy Card"
+        title={cardName}
         icon={IdentificationCardIcon}
         onClose={() => router.back()}
-        closeLabel="Close pregnancy card"
+        closeLabel="Close card"
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -168,7 +175,7 @@ export default function PregnancyCardScreen() {
             paddingVertical="xs"
           >
             <Text variant="micro" color="textInverse" weight="bold">
-              ACTIVE
+              {isPausedLoss ? 'PAUSED' : 'ACTIVE'}
             </Text>
           </Box>
         </Box>
@@ -198,7 +205,7 @@ export default function PregnancyCardScreen() {
 
           <Box flex={1}>
             <Text variant="h2" color="white" weight="bold">
-              {user?.first_name?.trim() || 'Pregnancy Pass'}
+              {user?.first_name?.trim() || cardName}
             </Text>
             <Text variant="bodySmall" color="onPrimaryMuted">
               {user?.email ?? ''}
@@ -207,73 +214,75 @@ export default function PregnancyCardScreen() {
         </Box>
 
         {/* Key Metrics Grid */}
-        <Box
-          backgroundColor="white"
-          borderRadius="xl"
-          padding="m"
-          marginBottom="m"
-          borderWidth={1}
-          borderColor="border"
-        >
-          <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
-            <Box flex={1}>
-              <Text variant="overline">CURRENT WEEK</Text>
-              <Text variant="h2" color="primary">Week {gestationalLabel}</Text>
+        {!isPausedLoss && (
+          <Box
+            backgroundColor="white"
+            borderRadius="xl"
+            padding="m"
+            marginBottom="m"
+            borderWidth={1}
+            borderColor="border"
+          >
+            <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
+              <Box flex={1}>
+                <Text variant="overline">CURRENT WEEK</Text>
+                <Text variant="h2" color="primary">Week {gestationalLabel}</Text>
+              </Box>
+
+              <Box flex={1} alignItems="flex-end">
+                <Text variant="overline">TRIMESTER</Text>
+                <Text variant="h3" color="textPrimary">{trimesterLabel}</Text>
+              </Box>
             </Box>
 
-            <Box flex={1} alignItems="flex-end">
-              <Text variant="overline">TRIMESTER</Text>
-              <Text variant="h3" color="textPrimary">{trimesterLabel}</Text>
-            </Box>
-          </Box>
+            <Box height={1} backgroundColor="border" marginBottom="m" />
 
-          <Box height={1} backgroundColor="border" marginBottom="m" />
-
-          <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
-            <Box flex={1}>
-              <Text variant="overline">{isMultiple ? 'EST. SIZE (EACH)' : 'ESTIMATED SIZE'}</Text>
-              <Text variant="bodySmall" weight="bold" color="textPrimary">
-                {sizeDisplayMode === 'comparison'
-                  ? weekInfo.comparisonName
-                  : `${weekInfo.babyLength} · ${weekInfo.babyWeight}`}
-              </Text>
-            </Box>
-
-            <Box flex={1} alignItems="flex-end">
-              <Text variant="overline">{isWaitingMode ? 'STATUS' : 'DAYS REMAINING'}</Text>
-              <Text variant="bodySmall" weight="bold" color="primaryDark">
-                {statusValue}
-              </Text>
-            </Box>
-          </Box>
-
-          <Box height={1} backgroundColor="border" marginBottom="m" />
-
-          <Box flexDirection="row" justifyContent="space-between" alignItems="center">
-            <Box flex={1}>
-              <Text variant="overline">{isObLocked ? 'CONFIRMED DUE WEEK' : 'EXPECTED DUE WEEK'}</Text>
-              <Text variant="bodySmall" weight="bold" color="primaryDark">
-                {dueWeekText}
-              </Text>
-            </Box>
-            {isObLocked && (
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                gap="xs"
-                backgroundColor="primaryLight"
-                paddingHorizontal="s"
-                paddingVertical="xs"
-                borderRadius="full"
-              >
-                <LockIcon size={11} color={theme.colors.primary} weight="fill" />
-                <Text variant="micro" weight="bold" color="primaryDark">
-                  OB-LOCK
+            <Box flexDirection="row" justifyContent="space-between" marginBottom="m">
+              <Box flex={1}>
+                <Text variant="overline">{isMultiple ? 'EST. SIZE (EACH)' : 'ESTIMATED SIZE'}</Text>
+                <Text variant="bodySmall" weight="bold" color="textPrimary">
+                  {sizeDisplayMode === 'comparison'
+                    ? weekInfo.comparisonName
+                    : `${weekInfo.babyLength} · ${weekInfo.babyWeight}`}
                 </Text>
               </Box>
-            )}
+
+              <Box flex={1} alignItems="flex-end">
+                <Text variant="overline">{isWaitingMode ? 'STATUS' : 'DAYS REMAINING'}</Text>
+                <Text variant="bodySmall" weight="bold" color="primaryDark">
+                  {statusValue}
+                </Text>
+              </Box>
+            </Box>
+
+            <Box height={1} backgroundColor="border" marginBottom="m" />
+
+            <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+              <Box flex={1}>
+                <Text variant="overline">{isObLocked ? 'CONFIRMED DUE WEEK' : 'EXPECTED DUE WEEK'}</Text>
+                <Text variant="bodySmall" weight="bold" color="primaryDark">
+                  {dueWeekText}
+                </Text>
+              </Box>
+              {isObLocked && (
+                <Box
+                  flexDirection="row"
+                  alignItems="center"
+                  gap="xs"
+                  backgroundColor="primaryLight"
+                  paddingHorizontal="s"
+                  paddingVertical="xs"
+                  borderRadius="full"
+                >
+                  <LockIcon size={11} color={theme.colors.primary} weight="fill" />
+                  <Text variant="micro" weight="bold" color="primaryDark">
+                    OB-LOCK
+                  </Text>
+                </Box>
+              )}
+            </Box>
           </Box>
-        </Box>
+        )}
 
         {/* Pass ID QR Code Container */}
         <Box alignItems="center" marginTop="s">
@@ -307,7 +316,7 @@ export default function PregnancyCardScreen() {
             PASS ID: {passIdSlug}
           </Text>
           <Text variant="micro" weight="regular" color="onPrimaryMuted" style={{ marginTop: 2 }}>
-            Personal pregnancy summary card (not a medical record)
+            Personal summary card (not a medical record)
           </Text>
         </Box>
       </Box>

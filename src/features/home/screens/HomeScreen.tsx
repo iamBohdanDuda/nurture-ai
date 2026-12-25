@@ -175,10 +175,10 @@ export function HomeScreen() {
   };
 
   const trimesterLabel = formatTrimesterLabel(trimester);
+  // Twins and triplets reach waiting mode before their due date.
+  const waitingLabel = daysPastDue > 0 ? `+${daysPastDue}d past EDD` : `Past ${expectedDeliveryWindow.label}`;
   const progressStatusText = isWaitingMode
-    ? phase === 'extended'
-      ? `+${daysPastDue}d past EDD · Check in`
-      : `+${daysPastDue}d past EDD · Waiting`
+    ? `${waitingLabel} · ${phase === 'extended' ? 'Check in' : 'Waiting'}`
     : isMultiple && !isObLocked
       ? daysToWindowStart > 0
         ? `${daysToWindowStart}d to ${expectedDeliveryWindow.label}`
@@ -550,6 +550,8 @@ export function HomeScreen() {
               gestationalLabel={gestationalLabel}
               daysPastDue={daysPastDue}
               phase={phase}
+              babyCount={babyCount}
+              expectedDeliveryWindow={expectedDeliveryWindow}
               stillWaitingConfirmedAt={stillWaitingConfirmedAt}
               onConfirmStillWaiting={handleConfirmStillWaiting}
               isSaving={isConfirmingWaiting}

@@ -39,6 +39,15 @@ type LogTable =
   | 'glucose_logs'
   | 'blood_pressure_logs';
 
+type OwnedTable =
+  | 'chats'
+  | 'chat_history'
+  | 'archived_pregnancies'
+  | 'reminders'
+  | 'habit_proposals'
+  | 'health_log_proposals'
+  | 'ai_response_reports';
+
 /** `from` is inclusive, `to` exclusive (ISO timestamps); `limit` keeps the newest rows of each kind. */
 interface LogRange {
   from?: string;
@@ -68,6 +77,23 @@ async function fetchTable<T>(table: LogTable, userId: string, range: LogRange): 
   }
 }
 
+/** Every row the user owns in a table without a `logged_at`, oldest first. */
+async function fetchOwned(table: OwnedTable, userId: string): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at')
+      .order('id')
+      .range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) return rows;
+  }
+}
+
 const SYNCED_KEYS = [
   'hydrationLogs',
   'symptomLogs',
@@ -94,6 +120,44 @@ export const trackingService = {
       fetchTable<BloodPressureLog>('blood_pressure_logs', userId, range),
     ]);
     return { hydration, symptoms, meals, vitamins, weight, kicks, glucose, bloodPressure };
+  },
+
+  /** Everything stored for this user, for "Export My Data". Throws if any part fails: a partial copy looks complete. */
+  async exportAccountData(userId: string) {
+    const single = async (table: 'users' | 'user_memory' | 'notification_preferences', column: 'id' | 'user_id') => {
+      const { data, error } = await supabase.from(table).select('*').eq(column as never, userId).maybeSingle();
+      if (error) throw error;
+      return data;
+    };
+    const [profile, memory, preferences, logs, chats, history, archived, reminders, habits, healthLogs, reports] =
+      await Promise.all([
+        single('users', 'id'),
+        single('user_memory', 'user_id'),
+        single('notification_preferences', 'user_id'),
+        this.fetchLogs(userId),
+        fetchOwned('chats', userId),
+        fetchOwned('chat_history', userId),
+        fetchOwned('archived_pregnancies', userId),
+        fetchOwned('reminders', userId),
+        fetchOwned('habit_proposals', userId),
+        fetchOwned('health_log_proposals', userId),
+        fetchOwned('ai_response_reports', userId),
+      ]);
+    const { bloodPressure, ...otherLogs } = logs;
+    return {
+      exported_at: new Date().toISOString(),
+      profile,
+      ai_memory: memory,
+      chats,
+      chat_history: history,
+      tracking_logs: { ...otherLogs, blood_pressure: bloodPressure },
+      archived_pregnancies: archived,
+      reminders,
+      notification_preferences: preferences,
+      habit_proposals: habits,
+      health_log_proposals: healthLogs,
+      ai_response_reports: reports,
+    };
   },
 
   /** Fills the on-device history from the server, so a new phone or a fresh sign-in doesn't look empty. */
@@ -307,20 +371,21 @@ export const trackingService = {
     valueMgdl: number,
     measurementContext: GlucoseContext,
     pregnancyWeek: number,
-    options?: { mealLogId?: string | null; carbsG?: number | null; notes?: string | null; loggedAt?: string }
+    options?: { id?: string; mealLogId?: string | null; carbsG?: number | null; notes?: string | null; loggedAt?: string }
   ): Promise<GlucoseLog> {
-    const { data, error } = await supabase
-      .from('glucose_logs')
-      .insert({
-        user_id: userId,
-        value_mgdl: Math.round(valueMgdl * 10) / 10,
-        measurement_context: measurementContext,
-        meal_log_id: options?.mealLogId ?? null,
-        carbs_g: options?.carbsG ?? null,
-        pregnancy_week: pregnancyWeek,
-        notes: options?.notes ?? null,
-        logged_at: options?.loggedAt ?? new Date().toISOString(),
-      })
+    const row = {
+      user_id: userId,
+      value_mgdl: Math.round(valueMgdl * 10) / 10,
+      measurement_context: measurementContext,
+      meal_log_id: options?.mealLogId ?? null,
+      carbs_g: options?.carbsG ?? null,
+      pregnancy_week: pregnancyWeek,
+      notes: options?.notes ?? null,
+      logged_at: options?.loggedAt ?? new Date().toISOString(),
+    };
+    const table = supabase.from('glucose_logs');
+    // A caller that may retry passes the id, so saving twice updates one row instead of adding another.
+    const { data, error } = await (options?.id ? table.upsert({ ...row, id: options.id }) : table.insert(row))
       .select()
       .single();
     if (error) throw error;
@@ -342,6 +407,7 @@ export const trackingService = {
     diastolicMmhg: number,
     pregnancyWeek: number,
     options?: {
+      id?: string;
       pulseBpm?: number | null;
       position?: BloodPressurePosition | null;
       symptoms?: string[];
@@ -349,19 +415,19 @@ export const trackingService = {
       loggedAt?: string;
     }
   ): Promise<BloodPressureLog> {
-    const { data, error } = await supabase
-      .from('blood_pressure_logs')
-      .insert({
-        user_id: userId,
-        systolic_mmhg: Math.round(systolicMmhg),
-        diastolic_mmhg: Math.round(diastolicMmhg),
-        pulse_bpm: options?.pulseBpm ? Math.round(options.pulseBpm) : null,
-        position: options?.position ?? null,
-        symptoms: options?.symptoms ?? [],
-        pregnancy_week: pregnancyWeek,
-        notes: options?.notes ?? null,
-        logged_at: options?.loggedAt ?? new Date().toISOString(),
-      })
+    const row = {
+      user_id: userId,
+      systolic_mmhg: Math.round(systolicMmhg),
+      diastolic_mmhg: Math.round(diastolicMmhg),
+      pulse_bpm: options?.pulseBpm ? Math.round(options.pulseBpm) : null,
+      position: options?.position ?? null,
+      symptoms: options?.symptoms ?? [],
+      pregnancy_week: pregnancyWeek,
+      notes: options?.notes ?? null,
+      logged_at: options?.loggedAt ?? new Date().toISOString(),
+    };
+    const table = supabase.from('blood_pressure_logs');
+    const { data, error } = await (options?.id ? table.upsert({ ...row, id: options.id }) : table.insert(row))
       .select()
       .single();
     if (error) throw error;

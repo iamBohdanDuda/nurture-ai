@@ -326,4 +326,39 @@ describe('chatService', () => {
       expect(from).toHaveBeenCalledWith('user_memory');
     });
   });
+
+  describe('when the server cannot be reached', () => {
+    const failed = { data: null, error: new Error('offline') };
+    beforeEach(() => from.mockImplementation(() => table(failed)));
+
+    it('does not pass a failed load off as "no chats", "no messages" or "no notes"', async () => {
+      await expect(chatService.getChats('user-1')).rejects.toThrow('offline');
+      await expect(chatService.getMessages('user-1', 'chat-1')).rejects.toThrow('offline');
+      await expect(chatService.getUserMemory('user-1')).rejects.toThrow('offline');
+    });
+
+    it('does not say the notes were saved', async () => {
+      await AsyncStorage.setItem('nurtureai-local-user-memory-user-1', 'old notes');
+      await expect(chatService.updateUserMemory('user-1', 'new notes')).rejects.toThrow('offline');
+      expect(await AsyncStorage.getItem('nurtureai-local-user-memory-user-1')).toBe('old notes');
+    });
+
+    it('does not say a report was stored', async () => {
+      await expect(chatService.reportAiResponse('user-1', 'ai-1', 'text')).rejects.toThrow('offline');
+    });
+  });
+
+  it('stores a reported reply, linked to its message when that one is saved', async () => {
+    const reports = table({ data: null, error: null });
+    from.mockImplementation(() => reports);
+
+    await chatService.reportAiResponse('user-1', '20000000-0000-4000-8000-00000000000d', 'Unsafe advice');
+    await chatService.reportAiResponse('user-1', 'ai-1767000000000', 'Unsafe advice');
+
+    expect(from).toHaveBeenCalledWith('ai_response_reports');
+    expect((reports.insert as jest.Mock).mock.calls.map(([row]) => row)).toEqual([
+      { user_id: 'user-1', message_id: '20000000-0000-4000-8000-00000000000d', content: 'Unsafe advice' },
+      { user_id: 'user-1', message_id: null, content: 'Unsafe advice' },
+    ]);
+  });
 });

@@ -16,6 +16,7 @@ import { useTheme } from '@shopify/restyle';
 import appTheme, { type Theme, GRADIENTS } from '@/theme/theme';
 import { TYPE_SCALE } from '@/theme/typography';
 import { BookmarkSimpleIcon, CheckIcon, InfoIcon, NotePencilIcon, PencilSimpleIcon, SparkleIcon, TrashIcon } from 'phosphor-react-native';
+import { Button } from '@/components/ui/Button';
 import { CloseButton } from '@/components/layout/CloseButton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -26,6 +27,8 @@ interface UserMemoryModalProps {
   userMemory: string;
   onSaveMemory: (newMemory: string) => Promise<any>;
   isSaving?: boolean;
+  loadFailed: boolean;
+  onRetry: () => unknown;
 }
 
 export function UserMemoryModal({
@@ -34,6 +37,8 @@ export function UserMemoryModal({
   userMemory,
   onSaveMemory,
   isSaving = false,
+  loadFailed,
+  onRetry,
 }: UserMemoryModalProps) {
   const theme = useTheme<Theme>();
   const [isEditing, setIsEditing] = useState(false);
@@ -182,7 +187,14 @@ export function UserMemoryModal({
             </Box>
 
             {/* Memory Content */}
-            {isEditing ? (
+            {loadFailed ? (
+              <Box alignItems="center" paddingVertical="xl" paddingHorizontal="m">
+                <Text variant="body" color="textPrimary" textAlign="center" marginBottom="m">
+                  Your notes could not be loaded. Check your connection and try again.
+                </Text>
+                <Button title="Try Again" onPress={() => onRetry()} variant="outline" size="sm" />
+              </Box>
+            ) : isEditing ? (
               <Box marginBottom="m">
                 <Text variant="bodySmall" color="textSecondary" marginBottom="xs" weight="semibold">
                   Edit Notes (Markdown supported):
