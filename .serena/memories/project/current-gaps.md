@@ -8,7 +8,7 @@ Most findings were resolved on 2026-10-23 and 2026-12-25. What's left is listed 
 - Not yet smoke-tested with a real signed-in user: chat send and meal scan against the new `get_ai_usage()`/`increment_ai_scans()`. Deployed 2026-10-23: migrations pushed first, then chat-orchestrator + meal-scanner. Both return 401 without a JWT.
 - Removing native deps (bottom-sheet, chart-kit, nitro-modules, worklets-core, expo-sharing, view-shot) needs one new dev/release build to confirm.
 - On-device log history is capped at 500 per type (`trackingStore.ts` MAX_LOGS), so averages only see the device copy. The calendar and the doctor report read the server through `trackingService.fetchLogs`.
-- Not live until the user approves it: migration `20261225001517_add_ai_response_reports.sql` (reporting an AI reply fails without it) and the `chat-orchestrator` deploy (wider urgent-symptom triage, "not checked" meals).
+- `habit-advisor` is not deployed (checked 2026-12-25), but the paywall sells a weekly AI habit review. Deploy it or take the claim off before release.
 - Needs a clinician's review: the blood pressure and urgent-symptom wording, and the twins/triplets waiting text.
 - Not checked on a real device: notification delivery, camera, purchases, Android layout.
 - Chat titles are fixed at creation (first 30 chars). The local title logic in `chatService.sendMessage` never reaches the server row.
@@ -25,6 +25,7 @@ Most findings were resolved on 2026-10-23 and 2026-12-25. What's left is listed 
   - The cached profile (blood type, emergency contact) stays in plain AsyncStorage like all other caches. If encryption is needed later, encrypt all caches together, not just the profile.
 
 ## Resolved 2026-12-25
+Live since 2026-12-25: migration `20261225001517_add_ai_response_reports.sql` and `chat-orchestrator` v22. The local `health_log_proposals` migration was renamed to `20261222153416`, the version the live history already had.
 One colour per tracker (`docs/COLORS.md`), reminders after a pill was taken, UTC/local dates, silent data loss on a new journey, screens after a loss, sign-out offline, invented prices and Pro claims on the paywall, meals by hand, undo a glass, calendar day details. See the commits on `improve/colors-and-fixes`.
 
 ## Resolved 2026-10-23
