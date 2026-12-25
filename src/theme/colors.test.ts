@@ -1,6 +1,7 @@
 import { theme } from '@/theme';
 import { appSourceFiles, findLineViolations } from '../../test/sourceFiles';
 import { FEATURES } from './features';
+import { GRADIENTS } from './theme';
 
 type ColorToken = keyof typeof theme.colors;
 
@@ -11,10 +12,14 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function ratio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** WCAG contrast ratio between two theme tokens. */
 function contrast(a: ColorToken, b: ColorToken): number {
-  const [hi, lo] = [luminance(theme.colors[a]), luminance(theme.colors[b])].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  return ratio(theme.colors[a], theme.colors[b]);
 }
 
 const TEXT_PAIRS: [ColorToken, ColorToken][] = [
@@ -30,6 +35,7 @@ const TEXT_PAIRS: [ColorToken, ColorToken][] = [
   ['success', 'successSoft'],
   ['warning', 'surfaceElevated'],
   ['warning', 'warningSoft'],
+  ['warning', 'warmSurfaceSoft'],
   ['premium', 'premiumSoft'],
   ['error', 'surfaceElevated'],
   ['error', 'errorSoft'],
@@ -43,6 +49,11 @@ describe('colour contrast', () => {
   it.each(Object.entries(FEATURES))('%s works as text on white and as an icon on its tint', (_id, feature) => {
     expect(contrast(feature.color, 'surfaceElevated')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(feature.color, feature.soft)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the chat gradients readable at both ends', () => {
+    for (const color of GRADIENTS.companion) expect(ratio(theme.colors.textInverse, color)).toBeGreaterThanOrEqual(3);
+    for (const color of GRADIENTS.chatHeader) expect(ratio(theme.colors.textSecondary, color)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

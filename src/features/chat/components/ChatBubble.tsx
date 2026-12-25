@@ -111,11 +111,13 @@ export function ChatBubble({
             }}
           />
         )}
+        // Every corner is named: gifted-chat squares off the ones between two messages in a row.
         wrapperStyle={{
           left: {
             backgroundColor: theme.colors.chatBubbleAI,
             borderRadius: 20,
-            borderBottomLeftRadius: 6,
+            borderTopLeftRadius: 20,
+            borderBottomLeftRadius: 20,
             paddingVertical: 6,
             paddingHorizontal: 8,
             marginBottom: 6,
@@ -131,7 +133,8 @@ export function ChatBubble({
           right: {
             backgroundColor: theme.colors.chatBubbleUser,
             borderRadius: 20,
-            borderBottomRightRadius: 6,
+            borderTopRightRadius: 20,
+            borderBottomRightRadius: 20,
             paddingVertical: 6,
             paddingHorizontal: 8,
             marginBottom: 6,
@@ -154,7 +157,7 @@ export function ChatBubble({
       )}
       {isAI && (
         <View style={styles.aiFooterRow}>
-          <Text variant="micro" weight="regular" color="textMuted">
+          <Text variant="caption" weight="regular" color="textMuted">
             AI-generated • Informational only
           </Text>
           <TouchableOpacity
@@ -163,13 +166,13 @@ export function ChatBubble({
                 onReport(String(props.currentMessage._id), props.currentMessage.text)
               )
             }
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            hitSlop={{ top: 14, bottom: 14, left: 8, right: 14 }}
             style={styles.reportButton}
             accessibilityRole="button"
             accessibilityLabel="Report inaccurate or unsafe AI response"
           >
-            <FlagIcon size={11} color={theme.colors.textMuted} />
-            <Text variant="micro" weight="regular" color="textMuted" style={{ marginLeft: 3 }}>
+            <FlagIcon size={12} color={theme.colors.textMuted} />
+            <Text variant="caption" weight="regular" color="textMuted" style={{ marginLeft: 3 }}>
               Report
             </Text>
           </TouchableOpacity>
@@ -186,10 +189,8 @@ const styles = StyleSheet.create({
   aiFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginLeft: 8,
-    marginBottom: 4,
+    gap: 8,
+    marginBottom: 6,
   },
   reportButton: {
     flexDirection: 'row',
@@ -204,6 +205,5 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 10,
     marginBottom: 4,
-    marginLeft: 6,
   },
 });

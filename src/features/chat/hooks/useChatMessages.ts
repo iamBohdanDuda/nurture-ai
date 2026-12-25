@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/services/api';
 import { chatService } from '../services/chatService';
 import { useAuthStore } from '@/stores/authStore';
-import { type ChatMessage } from '@/types/database';
 
 /**
  * TanStack Query hook for fetching the list of chat sessions.

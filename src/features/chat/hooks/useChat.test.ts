@@ -312,14 +312,14 @@ describe('useChat', () => {
     expect(useChatStore.getState().userMemoryMd).toContain('Due date 2027-03-01');
   });
 
-  it('offers suggestions only while the chat is empty', async () => {
+  it('tells a loading chat from an empty one, so the screen greets only in the empty one', async () => {
     useChatMessagesMock.mockReturnValue({ data: undefined, isLoading: true });
     const { result } = await renderHook(() => useChat(), { wrapper });
-    expect(result.current.showSuggestions).toBe(false);
+    expect(result.current).toMatchObject({ isLoadingHistory: true, messages: [] });
 
     useChatMessagesMock.mockReturnValue({ data: [], isLoading: false });
     const { result: empty } = await renderHook(() => useChat(), { wrapper });
-    expect(empty.current.showSuggestions).toBe(true);
+    expect(empty.current).toMatchObject({ isLoadingHistory: false, messages: [] });
   });
 
   afterEach(() => {

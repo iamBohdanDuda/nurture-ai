@@ -116,7 +116,6 @@ export function HealthLogProposalCard({ proposals, onConfirm, onDismiss }: Props
 
 const styles = StyleSheet.create({
   card: {
-    marginLeft: 8,
     marginBottom: 6,
     padding: 10,
     borderRadius: 14,

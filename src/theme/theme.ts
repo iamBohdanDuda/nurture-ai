@@ -19,6 +19,7 @@ const palette = {
   blue100: '#D6EEF5',
   blue500: '#2C7993',
   coral100: '#FDDCD1',
+  coral400: '#D0604A',
   coral500: '#B25430',
   lavender100: '#F0EBF9',
   lavender500: '#7F5CC4',
@@ -52,6 +53,10 @@ export type GradientColors = readonly [string, string, ...string[]];
 export const GRADIENTS = {
   primary: [palette.rose500, palette.rose600],
   headerSubtle: [palette.rose50, palette.peach50],
+  /** The AI companion: its avatar, the send button, its memory. Icons only, too light for text. */
+  companion: [palette.rose500, palette.coral400],
+  /** Behind the chat header; ends in `mainBackground`. */
+  chatHeader: [palette.rose200, palette.canvas],
 } as const satisfies Record<string, GradientColors>;
 
 /** Symptom severity 1-5, calm to alarming. */

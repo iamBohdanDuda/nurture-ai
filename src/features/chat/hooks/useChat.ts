@@ -118,8 +118,6 @@ export function useChat() {
     };
   }, [isPremium, userId, setWeeklyMessageCount]);
 
-  const showSuggestions = localMessages.length === 0 && !isLoadingHistory && !isHistoryError;
-
   /** Opens another chat. A reply still on its way is saved to the chat it was asked in, not shown here. */
   const switchChat = useCallback(
     (chatId: string | null) => {
@@ -464,7 +462,6 @@ export function useChat() {
     weeklyMessageCount,
     weeklyMessageLimit,
     isPremium,
-    showSuggestions,
     handleSend,
     handleRegenerate,
     handleSuggestedQuestion,

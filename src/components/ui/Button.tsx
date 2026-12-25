@@ -4,7 +4,7 @@ import { Box, Text } from '@/theme/restyleComponents';
 import { Touchable } from '@/components/primitives/Touchable';
 import { type Theme } from '@/theme/theme';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSoft' | 'outline';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
@@ -44,6 +44,7 @@ export function Button({
     secondary: { bg: 'primaryLight', textColor: 'primaryDark' },
     ghost: { bg: 'transparent', textColor: 'primary' },
     danger: { bg: 'error', textColor: 'textInverse' },
+    dangerSoft: { bg: 'errorSoft', textColor: 'error' },
     outline: { bg: 'transparent', textColor: 'primary', borderColor: 'primary' },
   };
 

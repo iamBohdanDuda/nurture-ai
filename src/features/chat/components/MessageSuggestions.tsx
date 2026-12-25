@@ -22,6 +22,7 @@ export function MessageSuggestions({ questions, onSelect }: MessageSuggestionsPr
           key={question}
           onPress={() => onSelect(question)}
           activeOpacity={0.8}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={question}
           style={[
@@ -29,8 +30,8 @@ export function MessageSuggestions({ questions, onSelect }: MessageSuggestionsPr
             { backgroundColor: theme.colors.warmSurfaceSoft, borderColor: theme.colors.border },
           ]}
         >
-          <ArrowBendDownRightIcon size={12} color={theme.colors.primary} style={styles.icon} />
-          <Text variant="caption" weight="medium" color="primary" style={styles.text} numberOfLines={2}>
+          <ArrowBendDownRightIcon size={14} color={theme.colors.primary} style={styles.icon} />
+          <Text variant="bodySmall" weight="medium" color="textSecondary" style={styles.text}>
             {question}
           </Text>
         </TouchableOpacity>
@@ -41,10 +42,9 @@ export function MessageSuggestions({ questions, onSelect }: MessageSuggestionsPr
 
 const styles = StyleSheet.create({
   list: {
-    gap: 6,
-    marginTop: 2,
-    marginLeft: 8,
-    marginBottom: 6,
+    gap: 8,
+    marginTop: 6,
+    marginBottom: 12,
     maxWidth: '94%',
   },
   chip: {
@@ -52,13 +52,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     maxWidth: '100%',
   },
   icon: {
-    marginRight: 6,
+    marginRight: 8,
   },
   text: {
     flexShrink: 1,

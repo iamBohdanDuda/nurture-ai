@@ -60,15 +60,15 @@ export function TypingIndicator({ isVisible }: TypingIndicatorProps) {
     <Box
       flexDirection="row"
       alignItems="center"
-      paddingHorizontal="m"
-      paddingVertical="s"
       marginBottom="s"
     >
       <Box
         backgroundColor="chatBubbleAI"
         borderRadius="l"
+        borderWidth={1}
+        borderColor="border"
         paddingHorizontal="m"
-        paddingVertical="s"
+        style={{ paddingVertical: 12 }}
         flexDirection="row"
         alignItems="center"
       >

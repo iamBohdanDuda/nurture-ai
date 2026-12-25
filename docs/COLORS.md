@@ -14,6 +14,8 @@ Sources of truth: [`src/theme/theme.ts`](../src/theme/theme.ts) (tokens) and [`s
 
 The quick-log marks inside a tracker (the water `+`, the vitamin tick) are part of its progress display, so they keep the tracker colour.
 
+`GRADIENTS.companion` (rose to coral) belongs to the AI companion alone: its avatar, the send button and its memory. Put icons on it, not text.
+
 Two scales live next to the tokens: `SEVERITY_COLORS` (symptom severity 1–5) and `STAGE_COLORS` (calendar periods).
 
 ## Trackers

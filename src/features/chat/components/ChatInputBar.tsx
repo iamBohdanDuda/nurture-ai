@@ -4,9 +4,9 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@shopify/restyle';
-import { ArrowUpIcon, ImagesIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
+import { ArrowUpIcon, ImageIcon, PencilSimpleIcon, XIcon } from 'phosphor-react-native';
 import { Text } from '@/theme/restyleComponents';
-import { type Theme, GRADIENTS } from '@/theme/theme';
+import appTheme, { type Theme, GRADIENTS } from '@/theme/theme';
 import { inputTextStyle } from '@/theme/typography';
 
 interface ChatInputBarProps {
@@ -24,9 +24,6 @@ interface ChatInputBarProps {
   onRemoveImage?: () => void;
 }
 
-/**
- * Premium chat input bar with gradient send button.
- */
 export function ChatInputBar({
   text,
   onChangeText,
@@ -65,92 +62,51 @@ export function ChatInputBar({
           </Pressable>
         </View>
       )}
-      <View
-        style={[
-          styles.inputRow,
-          {
-            backgroundColor: theme.colors.surfaceElevated,
-            borderColor: theme.colors.border,
-            borderWidth: 1,
-            borderRadius: 28,
-            shadowColor: theme.colors.shadow,
-            shadowOpacity: 0.05,
-            shadowOffset: { width: 0, height: 2 },
-            shadowRadius: 10,
-            elevation: 2,
-          },
-        ]}
-      >
+      <View style={styles.row}>
+        <View style={[styles.surface, styles.pill]}>
+          <TextInput
+            ref={inputRef}
+            value={text}
+            onChangeText={onChangeText}
+            placeholder={disabled ? 'Message limit reached' : 'Ask me anything...'}
+            placeholderTextColor={theme.colors.inputPlaceholder}
+            editable={!disabled}
+            multiline
+            maxLength={2000}
+            accessibilityLabel="Message"
+            style={[styles.textInput, inputTextStyle, { color: theme.colors.textPrimary }]}
+          />
+          <Pressable
+            onPress={onSend}
+            disabled={!canSend}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            accessibilityState={{ disabled: !canSend, busy: isSending }}
+          >
+            <LinearGradient
+              colors={canSend ? GRADIENTS.companion : [theme.colors.border, theme.colors.border]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.sendButton}
+            >
+              <ArrowUpIcon size={20} color={canSend ? theme.colors.textInverse : theme.colors.textMuted} />
+            </LinearGradient>
+          </Pressable>
+        </View>
+        {/* Attached images are sent transiently to the chat model and never persisted. */}
         {onPickImage && !isEditing && (
           <Pressable
             onPress={onPickImage}
             disabled={disabled || isSending}
-            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Attach image"
-            style={styles.attachButton}
+            accessibilityState={{ disabled: disabled || isSending }}
+            style={[styles.surface, styles.attachButton]}
           >
-            <ImagesIcon
-              size={22}
-              color={disabled || isSending ? theme.colors.textMuted : theme.colors.primary}
-            />
+            <ImageIcon size={24} color={disabled || isSending ? theme.colors.textMuted : theme.colors.primary} />
           </Pressable>
         )}
-        {/* Attached images are sent transiently to the chat model and never persisted. */}
-        <TextInput
-          ref={inputRef}
-          value={text}
-          onChangeText={onChangeText}
-          placeholder={
-            disabled
-              ? 'Message limit reached'
-              : 'Ask me anything...'
-          }
-          placeholderTextColor={theme.colors.inputPlaceholder}
-          editable={!disabled}
-          multiline
-          maxLength={2000}
-          style={[
-            styles.textInput,
-            inputTextStyle,
-            {
-              color: theme.colors.textPrimary,
-            },
-          ]}
-        />
-
-        {/* Gradient send button */}
-        <Pressable
-          onPress={onSend}
-          disabled={!canSend}
-          style={styles.sendButtonContainer}
-        >
-          <View style={{ borderRadius: 20, overflow: 'hidden' }}>
-            {canSend ? (
-              <LinearGradient
-                colors={GRADIENTS.primary}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.sendButton}
-              >
-                <ArrowUpIcon size={20} color={theme.colors.textInverse} weight="bold" />
-              </LinearGradient>
-            ) : (
-              <View
-                style={[
-                  styles.sendButton,
-                  { backgroundColor: theme.colors.border },
-                ]}
-              >
-                <ArrowUpIcon
-                  size={20}
-                  color={theme.colors.textMuted}
-                  weight="bold"
-                />
-              </View>
-            )}
-          </View>
-        </Pressable>
       </View>
     </Animated.View>
   );
@@ -176,43 +132,53 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 10,
   },
-  attachButton: {
-    paddingLeft: 8,
-    paddingRight: 2,
-    alignSelf: 'center',
-  },
   container: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    paddingBottom: 4,
+    paddingTop: 8,
   },
-  inputRow: {
+  row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    minHeight: 52,
+    alignItems: 'flex-end',
+    gap: 6,
   },
+  surface: {
+    minHeight: 50,
+    borderRadius: 25,
+    borderWidth: 1,
+    borderColor: appTheme.colors.border,
+    backgroundColor: appTheme.colors.surfaceElevated,
+    shadowColor: appTheme.colors.shadow,
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  pill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    padding: 4,
+  },
+  // Centred while it is one line; the send button stays at the bottom as the text grows.
   textInput: {
     flex: 1,
+    alignSelf: 'center',
     maxHeight: 120,
-    paddingLeft: 14,
+    paddingLeft: 12,
     paddingRight: 8,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingVertical: 8,
     textAlignVertical: 'center',
-    alignSelf: 'center',
-  },
-  sendButtonContainer: {
-    marginLeft: 4,
-    alignSelf: 'center',
   },
   sendButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachButton: {
+    width: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
